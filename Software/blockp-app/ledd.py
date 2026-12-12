@@ -78,7 +78,11 @@ def bind(path, group="pi"):
         pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.bind(path)
+    old = os.umask(0o177)                       # created private, never briefly open to everyone
+    try:
+        s.bind(path)
+    finally:
+        os.umask(old)
     try:
         import grp                              # Unix only, so imported here: tests also run on Windows
         os.chown(path, -1, grp.getgrnam(group).gr_gid)
