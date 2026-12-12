@@ -9,7 +9,7 @@ touches and phones never wait on the strip.
 Frames are datagrams: b"BP1", a little-endian float32 level (brightness after the gamma curve and
 power limit), then 204 x RGB bytes at full level. The server never blocks on this program: if it
 isn't running, the server just shows the on-screen preview. Run by blockp-leds.service."""
-import grp, os, signal, socket, struct, sys
+import os, signal, socket, struct, sys
 
 N = 204
 PIN, FREQ, DMA = 18, 800_000, 10          # GPIO 18 = header pin 12, PWM channel 0
@@ -80,6 +80,7 @@ def bind(path, group="pi"):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.bind(path)
     try:
+        import grp                              # Unix only, so imported here: tests also run on Windows
         os.chown(path, -1, grp.getgrnam(group).gr_gid)
         os.chmod(path, 0o660)
     except (KeyError, PermissionError):         # no "pi" group (a test machine): leave it to this user

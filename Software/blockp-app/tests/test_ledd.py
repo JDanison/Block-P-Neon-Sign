@@ -1,4 +1,6 @@
-import os, threading, time
+import os, socket, sys, threading, time
+
+import pytest
 
 import ledd
 import lights as L
@@ -35,6 +37,8 @@ def test_dither_averages_to_the_exact_level():
         assert abs(total[i] / 1000 - c * k) < 0.01
 
 
+@pytest.mark.skipif(sys.platform == "win32" or not hasattr(socket, "AF_UNIX"),
+                    reason="the LED helper's socket only exists on Linux (the Pi)")
 def test_server_link_to_helper(tmp_path):
     path = str(tmp_path / "leds.sock")
     strip = FakeStrip()

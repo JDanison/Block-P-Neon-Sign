@@ -30,3 +30,19 @@ jobs:
         run: bash -n "../Pi Setup/blockp" && sh -n kiosk.sh
       - name: Tests
         run: python -m pytest -q tests
+
+  # deploy.py runs the tests on John's Windows PC before copying, so they must pass there too
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Software/blockp-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests

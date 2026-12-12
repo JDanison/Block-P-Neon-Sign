@@ -3,7 +3,7 @@
 request is applied, so dragging a slider never queues up a backlog."""
 import asyncio, os, re, shutil, socket, subprocess, time
 
-ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
+ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{getattr(os, 'getuid', lambda: 1000)()}"),
            WAYLAND_DISPLAY=os.environ.get("WAYLAND_DISPLAY", "wayland-0"))
 
 

@@ -86,12 +86,15 @@ class StripLink:
 
     def __init__(self, path=ledd.SOCK):
         self.path, self.ok, self._next = path, False, 0.0
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self.sock.setblocking(False)
+        try:
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            self.sock.setblocking(False)
+        except (AttributeError, OSError):         # Windows has no Unix datagram sockets: preview only
+            self.sock = None
 
     def send(self, colors, k, now):
         """Send one frame. Returns True if the helper is there."""
-        if not self.ok and now < self._next:
+        if self.sock is None or (not self.ok and now < self._next):
             return False
         try:
             self.sock.sendto(ledd.pack(colors, k), self.path)
