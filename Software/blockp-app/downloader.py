@@ -63,10 +63,24 @@ def optimize(video: Path, progress=None):
     raise RuntimeError("could not convert the video for smooth playback")
 
 
+def js_runtimes() -> dict:
+    """JavaScript engines yt-dlp may use for YouTube's download "challenge". Without one it accepts,
+    YouTube slows downloads to about 100 KB/s (an hour per show). yt-dlp turned down the Pi's
+    Node.js 20 as too old, so deno, installed with pip from requirements.txt, comes first."""
+    out = {}
+    try:
+        import deno
+        out["deno"] = {"path": deno.find_deno_bin()}
+    except Exception:
+        pass
+    out["node"] = {}
+    return out
+
+
 def lookup(url: str) -> dict:
     """The link's details without downloading it (a second or two): meta.suggest() of its info."""
     opts = {"noplaylist": True, "quiet": True, "no_warnings": True, "skip_download": True,
-            "js_runtimes": {"node": {}}}
+            "js_runtimes": js_runtimes()}
     with yt_dlp.YoutubeDL(opts) as ydl:
         return meta.suggest(ydl.extract_info(url, download=False))
 
@@ -95,7 +109,7 @@ def download(url: str, title: str | None = None, year: int | None = None, clip: 
         "merge_output_format": "mp4",
         "writethumbnail": True,
         "postprocessors": [{"key": "FFmpegThumbnailsConvertor", "format": "jpg"}],
-        "js_runtimes": {"node": {}},
+        "js_runtimes": js_runtimes(),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,

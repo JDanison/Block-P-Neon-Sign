@@ -323,6 +323,15 @@ def touch_device() -> bool:
     return bool(glob.glob("/dev/input/by-id/*Waveshare*event*"))
 
 
+def _js_engine():
+    """yt-dlp needs a JavaScript engine it accepts, or YouTube throttles downloads to a crawl."""
+    try:
+        import deno
+        return True, f"deno found ({os.path.basename(deno.find_deno_bin())})"
+    except Exception:
+        return False, "no JavaScript engine (deno): YouTube will download very slowly. Run deploy.py to install it"
+
+
 async def self_check(display, lights) -> dict:
     """One line per part, so a missing connection after assembly shows up at once.
     Returns {name: {"ok": bool, "detail": str}}."""
@@ -340,6 +349,7 @@ async def self_check(display, lights) -> dict:
         "Power": (ph["flags"] is not None and not f.get("undervoltage") and not f.get("undervoltage_since_boot"),
                   "no low-voltage events" if ph["flags"] and not f.get("undervoltage_since_boot")
                   else "low voltage seen since boot" if ph["flags"] else "unknown (vcgencmd missing)"),
+        "YouTube downloads": _js_engine(),
         "Temperature": (ph["temp_c"] is not None and ph["temp_c"] < HOT_C,
                         f"{ph['temp_c']} °C" if ph["temp_c"] is not None else "unknown"),
     }
