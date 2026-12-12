@@ -45,6 +45,7 @@ if ! cmp -s app.new/requirements.txt app/requirements.txt 2>/dev/null; then
 fi
 
 rm -rf app.old; [ -d app ] && mv app app.old; mv app.new app; rm -rf app.old
+chmod 755 app/kiosk.sh                                         # belt and braces: the screen needs it
 
 reload=0
 for svc in blockp blockp-leds; do
@@ -84,8 +85,30 @@ errors=$(journalctl -u blockp --since "-20s" --no-pager | grep -iE "traceback|er
 echo "Server is up. Self-check:"
 sleep 6
 curl -sf "http://127.0.0.1/api/health?format=text" || true
-pkill -x chromium && echo "Screen reloading." || true
+if pkill -x chromium; then
+  echo "Screen reloading..."
+  ok=0
+  for i in $(seq 1 30); do sleep 1; pgrep -x chromium >/dev/null && { ok=1; break; }; done
+  if [ $ok = 1 ]; then echo "Screen is back."; else
+    echo "The screen's browser didn't come back. Restarting the kiosk session."
+    sudo systemctl restart lightdm
+  fi
+fi
 """
+
+
+EXECUTABLE = {"kiosk.sh", "pi-setup/blockp", "tools/make_font.sh"}   # run directly on the Pi
+
+
+def _add(tar, path, name):
+    """Add a file with Linux permissions and line endings set here, not taken from this computer:
+    Windows has no executable bit, and kiosk.sh must be executable or the screen stays blank."""
+    data = path.read_bytes()
+    if name.endswith((".sh", ".service")) or name == "pi-setup/blockp":
+        data = data.replace(b"\r\n", b"\n")
+    info = tarfile.TarInfo(name)
+    info.size, info.mode, info.mtime = len(data), 0o755 if name in EXECUTABLE else 0o644, int(path.stat().st_mtime)
+    tar.addfile(info, io.BytesIO(data))
 
 
 def archive() -> bytes:
@@ -95,8 +118,8 @@ def archive() -> bytes:
             rel = p.relative_to(APP)
             if any(part in SKIP_DIRS for part in rel.parts) or p.suffix == ".pyc" or not p.is_file():
                 continue
-            tar.add(p, arcname=str(rel.as_posix()))
-        tar.add(CLI, arcname="pi-setup/blockp")
+            _add(tar, p, rel.as_posix())
+        _add(tar, CLI, "pi-setup/blockp")
     return buf.getvalue()
 
 
