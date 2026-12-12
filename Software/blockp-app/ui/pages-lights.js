@@ -84,12 +84,16 @@ function drawLights(c) {
   ctx.drawImage(c._bg, 0, 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const f = app.frame, r = Math.max(1.6, w / 95), gr = r * 3.2;
+  glowBudget = GLOW_NEW_PER_FRAME;
+  warmGlows(r, gr, dpr);
   lay.positions.forEach(([x, y], i) => {
     const R = f ? f[i * 3] : 40, G = f ? f[i * 3 + 1] : 30, B = f ? f[i * 3 + 2] : 10;
     const lum = Math.max(R, G, B), px = X(x), py = Y(y);
     if (!lum) { ctx.fillStyle = '#2a2a2e'; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); return; }
     ctx.globalAlpha = lum / 255;
-    ctx.drawImage(glowSprite(R, G, B, lum, r, gr, dpr), px - gr, py - gr, 2 * gr, 2 * gr);
+    const s = glowSprite(R, G, B, lum, r, gr, dpr);
+    if (s) ctx.drawImage(s, px - gr, py - gr, 2 * gr, 2 * gr);
+    else { ctx.fillStyle = `rgb(${R},${G},${B})`; ctx.globalAlpha = 1; ctx.fillRect(px - r, py - r, 2 * r, 2 * r); }
   });
   ctx.globalAlpha = 1;
 }
@@ -98,16 +102,53 @@ function drawLights(c) {
 let resizeTimer;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => $$('canvas.leds').forEach(c => drawLights(c)), 150); });
 // Each LED's glow, drawn once per colour and size and then stamped, instead of building 204
-// gradients every frame. The colour is the LED's hue at full level (steps of 8, so a rainbow
-// needs a couple of hundred sprites at most); the level is applied with globalAlpha.
+// gradients every frame. The colour is the LED's hue at full level; the level is applied with
+// globalAlpha.
+//
+// On the Pi, making a sprite (a canvas plus a gradient) is slow, and switching effects used to make
+// hundreds at once: the 0.5 s crossfade gives nearly every LED its own in-between colour, and the
+// old cache (steps of 8, emptied at 600) kept throwing them away and rebuilding them. That made
+// effect changes stutter on the sign only (measured: frames up to 270 ms with the CPU slowed 6x).
+// Now hues snap to steps of 32, which is invisible in a soft glow and caps the whole set at about
+// 250 sprites that are never thrown away, and at most GLOW_NEW_PER_FRAME new ones are made per
+// frame; any LED still waiting for its sprite is drawn as a plain dot for that frame.
 const glows = new Map();
+const GLOW_NEW_PER_FRAME = 6;
+// Every sprite for a preview size is also built ahead of time, a few at a time while the page is
+// idle, so by the time you switch effects they all exist: 217 hues (each channel in steps of 32,
+// the brightest at full).
+const warmed = new Set();
+function warmGlows(r, gr, dpr) {
+  const size = `${gr.toFixed(2)}|${dpr}`;
+  if (warmed.has(size)) return;
+  warmed.add(size);
+  const V = [0, 32, 64, 96, 128, 160, 192, 224, 255], todo = [];
+  for (const a of V) for (const b of V) for (const c of V) if (Math.max(a, b, c) === 255) todo.push([a, b, c]);
+  const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 50));
+  const step = d => {
+    while (todo.length && d.timeRemaining() > 2) {
+      const [a, b, c] = todo.pop(), key = `${a},${b},${c}|${size}`;
+      if (!glows.has(key)) glows.set(key, makeGlow(`${a},${b},${c}`, r, gr, dpr));
+    }
+    if (todo.length) idle(step);
+  };
+  idle(step);
+}
+let glowBudget = GLOW_NEW_PER_FRAME;
 function glowSprite(R, G, B, lum, r, gr, dpr) {
-  const k = 255 / lum, q = v => Math.min(255, Math.round(v * k / 8) * 8);
+  const k = 255 / lum, q = v => Math.min(255, Math.round(v * k / 32) * 32);
   const rgb = `${q(R)},${q(G)},${q(B)}`, key = `${rgb}|${gr.toFixed(2)}|${dpr}`;
   let s = glows.get(key);
   if (s) return s;
-  if (glows.size > 600) glows.clear();
-  s = document.createElement('canvas');
+  if (glowBudget <= 0) return null;
+  glowBudget--;
+  if (glows.size > 2000) glows.clear();          // only after many preview sizes (window resizes)
+  s = makeGlow(rgb, r, gr, dpr);
+  glows.set(key, s);
+  return s;
+}
+function makeGlow(rgb, r, gr, dpr) {
+  const s = document.createElement('canvas');
   s.width = s.height = Math.ceil(2 * gr * dpr);
   const g = s.getContext('2d');
   g.setTransform(s.width / (2 * gr), 0, 0, s.width / (2 * gr), 0, 0);
@@ -118,7 +159,6 @@ function glowSprite(R, G, B, lum, r, gr, dpr) {
   g.fillStyle = grad; g.fillRect(0, 0, 2 * gr, 2 * gr);
   g.fillStyle = 'rgba(255,255,255,0.6)';
   g.beginPath(); g.arc(gr, gr, r * 0.55, 0, Math.PI * 2); g.fill();
-  glows.set(key, s);
   return s;
 }
 
