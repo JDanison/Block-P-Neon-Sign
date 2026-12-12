@@ -185,7 +185,7 @@ function bind() {
       case 'next': return cmd('next');
       case 'idle': cmd('stop'); return closeSheet();
       case 'playAll': cmd('play_videos'); return closeSheet();
-      case 'shuffleAll': cmd('play_videos', { shuffle: true }); return closeSheet();
+      case 'shuffleAll': return shuffleBox();
       case 'shufflePhotos': cmd('play_album', { shuffle: true }); return closeSheet();
       case 'videos': app.libTab = 'videos'; return go('library');
       case 'photos': app.libTab = 'photos'; return go('library');
@@ -266,6 +266,66 @@ function bind() {
       msg.textContent = r.ok ? `Restored${r.downloading ? `, downloading ${r.downloading} video${r.downloading === 1 ? '' : 's'}` : ''}.` : r.error;
     } catch { msg.textContent = 'Restore failed. Try again.'; }
   });
+}
+
+// ----- Shuffle: pick which kinds of performance and which seasons to mix -----
+// The picks are saved on the sign, so Shuffle at startup and scheduled shuffles use them too.
+const shortSeason = y => `${y}-${String(y + 1).slice(2)}`;                // 2023 -> "2023-24"
+function shuffleMix() {
+  const m = S().shuffle || {};
+  return { kinds: m.kinds?.length ? m.kinds : Object.keys(KINDS), seasons: m.seasons || [] };
+}
+function shuffleSummary() {
+  const m = shuffleMix(), years = new Set(app.lib.videos.map(v => v.year).filter(Boolean));
+  const seasons = m.seasons.filter(y => years.has(y));
+  const parts = [];
+  if (m.kinds.length < Object.keys(KINDS).length) parts.push(m.kinds.map(k => KINDS[k]).join(' + '));
+  if (seasons.length) parts.push(seasons.length === 1 ? shortSeason(seasons[0]) : `${seasons.length} seasons`);
+  return parts.join(' · ');
+}
+function shuffleBox() {
+  const vids = app.lib.videos.filter(v => v.rotation !== false);
+  const years = [...new Set(vids.map(v => v.year).filter(Boolean))].sort((a, b) => b - a);
+  const mix = shuffleMix();
+  const kinds = new Set(mix.kinds), seasons = new Set(mix.seasons.filter(y => years.includes(y)));
+  const kindOk = v => kinds.has(v.kind || 'other'), seasonOk = v => !seasons.size || seasons.has(v.year);
+  const d = document.createElement('div');
+  d.className = 'dialog';
+  const chip = (on, act, v, label, n) => `<button class="chip ${on ? 'on' : ''}" data-mix="${act}" data-v="${v}">${esc(label)} <i>${n}</i></button>`;
+  const draw = () => {
+    const n = vids.filter(v => kindOk(v) && seasonOk(v)).length;
+    d.innerHTML = `<div class="box glass mix"><b>Shuffle videos</b><p>Pick what to mix. The sign remembers your picks.</p>
+      <h4>Kind</h4><div class="mixChips">${Object.keys(KINDS).map(k =>
+        chip(kinds.has(k), 'kind', k, KINDS[k], vids.filter(v => (v.kind || 'other') === k && seasonOk(v)).length)).join('')}</div>
+      ${years.length > 1 ? `<h4>Season</h4><div class="mixChips">${chip(!seasons.size, 'season', 'all', 'All seasons', vids.filter(kindOk).length)}
+        ${years.map(y => chip(seasons.has(y), 'season', y, shortSeason(y), vids.filter(v => v.year === y && kindOk(v)).length)).join('')}</div>` : ''}
+      <div class="row"><button class="btn" data-a="cancel">Cancel</button>
+        <button class="btn primary" data-a="go" ${n ? '' : 'disabled'}>${icon('shuffle')}${n ? `Shuffle ${n} video${n === 1 ? '' : 's'}` : 'No videos match'}</button></div></div>`;
+  };
+  d.addEventListener('click', e => {
+    const m = e.target.closest('[data-mix]');
+    if (m) {
+      const v = m.dataset.v;
+      if (m.dataset.mix === 'kind') {
+        if (kinds.has(v)) { if (kinds.size > 1) kinds.delete(v); } else kinds.add(v);
+      } else if (v === 'all') seasons.clear();
+      else {
+        const y = +v;
+        seasons.has(y) ? seasons.delete(y) : seasons.add(y);
+        if (seasons.size === years.length) seasons.clear();        // every season picked is the same as all
+      }
+      return draw();
+    }
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a && e.target !== d) return;
+    if (a === 'go') {
+      cmd('play_videos', { shuffle: true, kinds: [...kinds], seasons: [...seasons] });
+      closeSheet();
+    }
+    d.remove();
+  });
+  draw();
+  document.body.append(d);
 }
 
 async function videoMenu(id) {

@@ -103,6 +103,7 @@ function settingsView() {
     </div>
     <h3>Playback</h3><div class="group">
       ${seg('When the sign starts', 'playback.startup', [['idle', 'Idle'], ['videos', 'Videos'], ['shuffle_videos', 'Shuffle'], ['photos', 'Photos']])}
+      ${S().playback.startup === 'shuffle_videos' && shuffleSummary() ? `<p class="hint" style="margin:0 16px 12px">Shuffles ${esc(shuffleSummary())}, as picked under Shuffle in Videos.</p>` : ''}
       ${seg('Each photo shows for', 'playback.slide_seconds', [[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']])}
       ${tog('Slow pan and zoom on photos', 'playback.ken_burns')}
       ${tog('Show the title when a video starts', 'playback.show_titles')}

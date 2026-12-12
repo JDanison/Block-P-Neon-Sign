@@ -110,3 +110,30 @@ def test_health_endpoint_and_font_caching():
         finally:
             await runner.cleanup()
     asyncio.run(go())
+
+
+def _vid(i, kind, year, rotation=True):
+    return {"id": f"v{i}", "url": f"/v/{i}.mp4", "title": f"Show {i}", "kind": kind, "year": year, "rotation": rotation}
+
+
+def test_shuffle_uses_and_remembers_the_mix(sign):
+    sign.lib = {"videos": [_vid(1, "halftime", 2024), _vid(2, "pregame", 2024), _vid(3, "other", 2023),
+                           _vid(4, "halftime", 2023), _vid(5, "halftime", 2022, rotation=False)], "albums": []}
+
+    async def go():
+        ids = lambda: sorted(i["id"] for i in sign.player["queue"])
+        await sign.command({"type": "play_videos", "shuffle": True})
+        assert ids() == ["v1", "v2", "v3", "v4"]                  # default mix: everything in rotation
+        await sign.command({"type": "play_videos", "shuffle": True, "kinds": ["halftime"], "seasons": []})
+        assert ids() == ["v1", "v4"] and sign.settings["shuffle"]["kinds"] == ["halftime"]
+        await sign.command({"type": "play_videos", "shuffle": True, "kinds": ["halftime", "other"], "seasons": [2023]})
+        assert ids() == ["v3", "v4"]
+        await sign.command({"type": "play_videos", "shuffle": True})           # no picks sent: the saved mix
+        assert ids() == ["v3", "v4"]
+        await sign.command({"type": "play_videos"})                            # Play all ignores the mix
+        assert ids() == ["v1", "v2", "v3", "v4"]
+        await sign.command({"type": "play_videos", "shuffle": True, "kinds": ["pregame"], "seasons": [2023]})
+        assert ids() == ["v1", "v2", "v3", "v4"]                  # nothing matched: kept playing what it was
+        await sign.command({"type": "play_videos", "shuffle": True, "kinds": []})
+        assert sign.settings["shuffle"]["kinds"] == ["halftime", "pregame", "other"]   # never an empty mix
+    asyncio.run(go())

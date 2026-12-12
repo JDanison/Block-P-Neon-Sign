@@ -436,3 +436,13 @@ body.remote #sleepCover { display: none; }
 .stKey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .vInfo .already { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #ffb020; font-weight: 600; }
 .vInfo .already .ic { width: 18px; height: 18px; }
+
+/* Shuffle picker */
+.dialog .box.mix { width: 520px; }
+.mix h4 { margin: 4px 0 10px; font-size: 14px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.mixChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.mixChips .chip { padding: 12px 16px; }
+.mixChips .chip i { font-style: normal; color: var(--text-2); margin-left: 4px; }
+.mixChips .chip.on i { color: inherit; opacity: .6; }
+.mixSum { font-size: 13px; font-weight: 500; opacity: .7; margin-left: 6px; }
+@media (max-width: 600px) { .dialog .box.mix { width: calc(100vw - 32px); } }

@@ -129,7 +129,7 @@ function libraryView() {
     const editing = app.libEdit;
     return `<div class="row">${seg}<div class="spacer" style="flex:1"></div>
       ${vids.length && !editing ? `<button class="btn primary" data-act="playAll">${icon('play')}Play all</button>
-      <button class="btn" data-act="shuffleAll">${icon('shuffle')}Shuffle</button>` : ''}
+      <button class="btn" data-act="shuffleAll">${icon('shuffle')}Shuffle${shuffleSummary() ? `<small class="mixSum">${esc(shuffleSummary())}</small>` : ''}</button>` : ''}
       ${editing ? '' : `<button class="btn" data-act="addVideo">${icon('plus')}Add</button>`}
       ${vids.length ? `<button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button>` : ''}</div>
       ${editing ? '<p class="hint">Each season lists its newest video first, by YouTube upload date. Videos switched off are skipped by Play all and at startup, but you can still play them by tapping.</p>' : ''}

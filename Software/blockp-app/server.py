@@ -7,7 +7,7 @@ from pathlib import Path
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, hw, library, lights as L, schedule as SCH, settings as S
+import downloader, hw, library, lights as L, meta as META, schedule as SCH, settings as S
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -142,6 +142,20 @@ class Sign:
         """Videos switched on for "Play all" and startup (Library, Edit mode)."""
         return [self.video_item(v) for v in self.lib["videos"] if v.get("rotation", True)]
 
+    def shuffle_items(self):
+        """Rotation videos in the saved Shuffle mix (kinds of performance, and seasons if any are picked)."""
+        mix = self.settings["shuffle"]
+        kinds, seasons = set(mix.get("kinds") or META.KINDS), set(mix.get("seasons") or [])
+        return [self.video_item(v) for v in self.lib["videos"] if v.get("rotation", True)
+                and (v.get("kind") or "other") in kinds and (not seasons or v.get("year") in seasons)]
+
+    def set_shuffle_mix(self, kinds=None, seasons=None):
+        mix = self.settings["shuffle"]
+        if kinds is not None:
+            mix["kinds"] = [k for k in META.KINDS if k in kinds] or list(META.KINDS)
+        if seasons is not None:
+            mix["seasons"] = sorted({int(y) for y in seasons if str(y).isdigit()}, reverse=True)
+
     def photo_items(self, albums):
         return [{"kind": "photo", "id": p["id"], "url": p["url"], "title": a["name"], "thumb_url": p["thumb_url"]}
                 for a in albums for p in a["photos"]]
@@ -181,7 +195,7 @@ class Sign:
         if how == "videos" and vids:
             await self.play(vids, loop=True)
         elif how == "shuffle_videos" and vids:
-            await self.play(vids, loop=True, shuffle=True)
+            await self.play(self.shuffle_items() or vids, loop=True, shuffle=True)
         elif how == "photos" and self.lib["albums"]:
             await self.play(self.photo_items(self.lib["albums"]), loop=True, shuffle=True)
 
@@ -276,7 +290,8 @@ class Sign:
         elif t == "sleep":
             await self.set_sleep(True)
         elif t in ("videos", "shuffle"):
-            await self.play(self.rotation_items(), loop=True, shuffle=t == "shuffle")
+            await self.play(self.shuffle_items() if t == "shuffle" else self.rotation_items(), loop=True,
+                            shuffle=t == "shuffle")
         elif t == "photos":
             await self.play(self.photo_items(self.lib["albums"]), loop=True, shuffle=True)
         elif t == "idle":
@@ -413,7 +428,15 @@ class Sign:
             if idx is not None:
                 await self.play(vids, start=idx, loop=bool(c.get("continue", False)))
         elif t == "play_videos":
-            await self.play(self.rotation_items(), loop=True, shuffle=c.get("shuffle", False))
+            if not c.get("shuffle"):
+                await self.play(self.rotation_items(), loop=True)
+            else:
+                if "kinds" in c or "seasons" in c:          # the Shuffle box sends its picks; remember them
+                    self.set_shuffle_mix(c.get("kinds"), c.get("seasons"))
+                    self.save_soon()
+                if not self.shuffle_items():
+                    return await self.toast("No videos match that shuffle")
+                await self.play(self.shuffle_items(), loop=True, shuffle=True)
         elif t == "play_album":
             albums = [a for a in self.lib["albums"] if a["name"] == c.get("name")] if c.get("name") else self.lib["albums"]
             await self.play(self.photo_items(albums), loop=True, shuffle=c.get("shuffle", False))

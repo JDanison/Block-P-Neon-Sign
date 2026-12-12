@@ -20,6 +20,9 @@ DEFAULTS = {
         "idle_style": "animated",     # animated | still
         "idle_clock": False,          # small clock on the idle screen
     },
+    # Which videos Shuffle picks from (also used by Shuffle at startup and by scheduled shuffles).
+    # seasons is a list of season start years; empty means every season.
+    "shuffle": {"kinds": ["halftime", "pregame", "other"], "seasons": []},
     "schedule": {"enabled": False, "off": "23:00", "on": "07:00"},
     # Saved light looks: [{"id", "name", "lights": {"on", "mode", "color", "brightness", "speed"}}]
     "presets": [],
