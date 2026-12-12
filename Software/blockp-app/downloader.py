@@ -77,6 +77,9 @@ def js_runtimes() -> dict:
     return out
 
 
+THROTTLED_BPS = 300_000                          # bytes/s; a show is 150-200 MB
+
+
 def lookup(url: str) -> dict:
     """The link's details without downloading it (a second or two): meta.suggest() of its info."""
     opts = {"noplaylist": True, "quiet": True, "no_warnings": True, "skip_download": True,
@@ -111,6 +114,12 @@ def download(url: str, title: str | None = None, year: int | None = None, clip: 
         "postprocessors": [{"key": "FFmpegThumbnailsConvertor", "format": "jpg"}],
         "js_runtimes": js_runtimes(),
         "noplaylist": True,
+        # YouTube now and then hands out a link that crawls at ~80 KB/s even with the challenge solved
+        # (seen on Dec 12 2026: the same video was 10 MB/s a minute later). Below this rate yt-dlp
+        # fetches a fresh link and carries on from where it was, instead of taking half an hour.
+        "throttledratelimit": THROTTLED_BPS,
+        "retries": 10,
+        "fragment_retries": 10,
         "quiet": True,
         "no_warnings": True,
         "progress_hooks": [hook],
