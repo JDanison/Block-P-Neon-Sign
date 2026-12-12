@@ -11,11 +11,14 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 |---|---|
 | `server.py` | The sign's server (aiohttp, port 80). It holds all state and pushes every change to every screen over a WebSocket |
 | `hw.py` | Screen brightness over HDMI (DDC/CI, `ddcutil`), volume (`wpctl`), system info, restart and shutdown |
-| `lights.py` | The 204-LED outline and its 8 effects. Speed, brightness and on/off ease smoothly, and effects and colors crossfade. It drives the strip at 60 fps once it's connected; until then it runs at 30 fps as a live preview |
+| `lights.py` | The 204-LED outline and its 8 effects. Speed, brightness and on/off ease smoothly, and effects and colors crossfade. Sends frames at 60 fps to the LED helper once it's running; until then it runs at 30 fps as a live preview. Also the strip tests |
+| `ledd.py` | The LED helper: the only part that runs as root (`blockp-leds.service`). It takes frames from the server over a local socket, dithers them and drives GPIO 18 |
+| `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
+| `tests/` | Tests that run on any computer: `python -m pytest -q tests`. GitHub runs them on every push |
 | `library.py` | Videos, photo albums and resized photo copies in `~/blockp/library` |
 | `downloader.py` | Saves a video from a link (yt-dlp) as H.264 720p at 30 fps, so it plays without the internet |
 | `settings.py` | Saved settings in `~/blockp/settings.json`, written atomically so a power cut can't corrupt them |
-| `ui/` | The interface: `index.html`, `app.css`, `app.js`, bundled icons and the Inter font. Nothing loads from the internet |
+| `ui/` | The interface: `index.html`, `app.css`, the scripts split by page (`core.js`, `playback.js`, `menu.js`, `pages-home.js`, `pages-lights.js`, `pages-settings.js`, `controls.js`), bundled icons and the Inter font (a 160 KB Latin subset, rebuilt by `tools/make_font.sh`). Nothing loads from the internet |
 | `kiosk.sh` | Starts Chromium fullscreen on the sign (run by the kiosk session) |
 | `blockp.service` | Starts the server at boot (`/etc/systemd/system/`) |
 
@@ -26,6 +29,15 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 - **Menu blur:** to keep video smooth under the menu, the blur is 28 px. The layer behind the menu has no tint. Hidden glass elements switch their blur off. Tiles sit on their own compositing layers, and the small LED preview redraws at about 4 fps. Each of these was measured. Together, video drops under 1% of frames with the menu open, and none on the Settings page.
 
 ## Install or update on the Pi
+
+From your computer, in the `Software` folder:
+
+```
+python deploy.py               # runs the tests, copies the app, restarts, checks it, reloads the screen
+python deploy.py --rollback    # puts back the version that was running before
+```
+
+It keeps the last 5 versions on the Pi in `~/blockp/backups`, and puts the old one back by itself if the new one doesn't start. By hand, it's:
 
 ```
 ~/blockp/venv/bin/pip install -r requirements.txt     # once
@@ -39,8 +51,14 @@ The kiosk session itself, including screen rotation, auto-login and the `blockp`
 ## LED strip (when it's connected)
 
 - **Wiring:** data comes from GPIO18 (PWM) through the SN74AHCT125 level shifter and a 330 Ω resistor. Strip power comes from the 5V converter, not the Pi, at both ends, with a 1000 µF capacitor.
-- **Driver:** install with `~/blockp/venv/bin/pip install rpi_ws281x`. `lights.py` finds it on the next start (`blockp restart-server`). The library needs root access to the PWM hardware, so the service may need to run as root, or use the SPI pin instead. Check this when the strip is wired.
-- **Fades and brightness:** LEDs are linear, so half the power looks much brighter than half. The strip gets each LED's level raised to the power 2.2 (`GAMMA` in `lights.py`), so fades and the brightness slider look on the strip the way they look in the preview. Full brightness is unchanged, so the tuned gold stays exactly as tuned. Lower settings now look dimmer and draw less current than before. Temporal dithering keeps slow, dim fades smooth instead of stepping.
+- **Driver and pin:** the strip stays on **GPIO 18 (header pin 12)**. The `rpi_ws281x` driver needs root for the PWM and DMA hardware, so it runs in a small separate helper, `ledd.py` (`blockp-leds.service`), and the sign server stays an ordinary user. The server sends it each frame over `/run/blockp/leds.sock` and never waits on it; if the helper isn't running, the app shows "Preview only". This also takes the 6 ms strip send off the server, so taps and phones never wait on the strip.
+- **Setup, once, when the strip is wired:**
+  1. Turn off the Pi's built-in audio, which shares GPIO 18's PWM (sound already goes through the USB dongle): add `dtparam=audio=off` to `/boot/firmware/config.txt` (replace `dtparam=audio=on` if it's there) and reboot.
+  2. `~/blockp/venv/bin/pip install rpi_ws281x`
+  3. Run `python deploy.py` from your computer (or `sudo cp blockp-leds.service /etc/systemd/system/ && sudo systemctl enable --now blockp-leds`).
+  4. `blockp status` should show `leds: active` and `ok LED strip: connected`. Then run `blockp ledtest sections` and `blockp ledtest white`.
+- **Strip tests:** `blockp ledtest sections` lights each of the 12 runs between corners in turn, 1.5 s each, with its first LED white, so a bad corner jumper or a section wired backwards shows at once. Compare it with the preview on the Lights page, which shows the same test. `blockp ledtest white` shows full white for 60 s and prints the estimated current: if your meter reads higher, raise `MA_PER_CHANNEL` in `lights.py`. Both are also on the Lights page under **Strip test**.
+- **Fades and brightness:** LEDs are linear, so half the power looks much brighter than half. The strip gets each LED's level raised to the power 2.2 (`GAMMA` in `lights.py`), so fades and the brightness slider look on the strip the way they look in the preview. Full brightness is unchanged, so the tuned gold stays exactly as tuned. Lower settings now look dimmer and draw less current than before. Temporal dithering (in the helper) keeps slow, dim fades smooth instead of stepping. While the lights are off, the strip gets one dark frame a second instead of 60.
 - **Speed:** every effect moves by its own clock, which advances by time × speed, so moving the speed slider changes the pace from that moment on without jumping.
 - **Gold:** the "Gold" color is the one you tuned on the real strip in the old `goldshimmer.py`, 195:65:0, scaled to full. That file's shimmer became the **Shimmer** effect.
 
@@ -62,3 +80,14 @@ Without Wi-Fi, everything on the sign keeps working, because the page loads only
 - **From the Pi's terminal:** `blockp add <link> --title "2023 Halftime" --year 2023`
 
 Converting a 60 fps video takes about 2.5 times its length, once, after it downloads.
+
+## Health and self-check
+
+- **At startup** the server logs one line per part: LED strip, USB audio, screen brightness control, touch, clock sync, power and temperature. `blockp status` shows the same list, and so does **Settings → System**, so a loose cable after assembly shows up at once.
+- **While running** it checks the Pi's power and heat flags every 30 s. Low voltage (a weak 5V converter or thin wires) or overheating shows a warning on every screen and in the log.
+- **Night schedule after a restart:** if the sign starts inside the night window (say a power blip at 2 AM), it turns the screen back off. It waits up to 2 minutes for the clock to sync first, since the Pi has no clock battery.
+- **Settings backup:** each start keeps a copy of the last settings file that loaded cleanly (`settings.json.bak`). If `settings.json` is ever damaged, the sign moves it to `settings.json.bad` and uses the copy.
+
+## How screens stay in sync
+
+A screen gets the full state when it connects, then only the parts that change: settings section by section (lights, schedule, events...), so dragging a slider on a phone sends a few hundred bytes instead of every preset and event. Messages go to all screens at once, and a screen that doesn't take a message within 5 s is dropped (it reconnects by itself), so one phone on weak Wi-Fi can't hold up the others.

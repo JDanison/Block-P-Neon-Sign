@@ -31,7 +31,10 @@ class Sign:
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
-        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame)
+        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame,
+                               on_status=lambda: asyncio.ensure_future(self.push_state()))
+        self.health = {"checks": {}, "alerts": []}  # startup self-check and live power/heat warnings
+        self._sent = {}                          # last state sent to every screen, by part, as JSON
         self._save_handle = None
         self._preview_due = {True: 0.0, False: 0.0}
         self._preview_task = None
@@ -40,19 +43,51 @@ class Sign:
     def public_state(self):
         return {"player": self.player, "settings": self.settings, "sleeping": self.sleeping, "wifi": self.wifi,
                 "downloads": list(self.downloads.values()), "version": VERSION,
-                "lights_connected": self.lights.strip is not None, "updater": self.updater}
+                "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
+                "alerts": self.health["alerts"], "updater": self.updater}
+
+    SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
     async def send(self, msg, to=None):
+        """Send to every screen at once, so a phone on weak Wi-Fi can't hold up the others."""
         data = json.dumps(msg)
-        for ws in list(to if to is not None else self.clients):
+        targets = list(to if to is not None else self.clients)
+
+        async def one(ws):
             try:
-                await ws.send_str(data)
+                await asyncio.wait_for(ws.send_str(data), self.SEND_TIMEOUT)
             except Exception:
                 self.clients.discard(ws)
                 self.light_watchers.pop(ws, None)
+                if not ws.closed:
+                    asyncio.ensure_future(ws.close())
+        if len(targets) == 1:
+            await one(targets[0])
+        elif targets:
+            await asyncio.gather(*(one(ws) for ws in targets))
 
-    async def push_state(self):
-        await self.send({"type": "state", "state": self.public_state()})
+    def state_patch(self, force=()):
+        """The parts of the state that changed since the last push. Settings are compared section by
+        section (lights, schedule, events...), so a slider drag sends a few bytes, not every preset and
+        event. `force` names settings sections to send anyway: a screen may have shown a change early
+        that the server then turned down, and this puts it back."""
+        st, out = self.public_state(), {}
+        for k, v in st.items():
+            parts = v.items() if k == "settings" else [(None, v)]
+            for sub, val in parts:
+                key, js = (k, sub), json.dumps(val, sort_keys=True)
+                if self._sent.get(key) != js or (sub is not None and sub in force):
+                    self._sent[key] = js
+                    if sub is None:
+                        out[k] = val
+                    else:
+                        out.setdefault("settings", {})[sub] = val
+        return out
+
+    async def push_state(self, force=()):
+        patch = self.state_patch(force)
+        if patch:
+            await self.send({"type": "patch", "state": patch})
 
     async def push_library(self):
         await self.send({"type": "library", "library": self.lib})
@@ -160,7 +195,12 @@ class Sign:
 
     async def schedule_loop(self):
         """Once a minute: the night schedule, then any scheduled events due this minute. An event due
-        while the sign was off is skipped, not run late."""
+        while the sign was off is skipped, not run late.
+
+        At startup the night schedule is checked against the whole window, not just its start and end
+        minutes, so a restart at 2 AM goes back to sleep instead of staying on until morning. The Pi
+        has no clock battery, so this waits (up to 2 minutes) for the time to sync first."""
+        await self.apply_night_window()
         last = None
         while True:
             now = datetime.now()
@@ -183,6 +223,44 @@ class Sign:
                         self.save_soon()
                         await self.push_state()
             await asyncio.sleep(20)
+
+    async def apply_night_window(self, wait=120):
+        sch = self.settings["schedule"]
+        if not sch["enabled"]:
+            return
+        for _ in range(wait // 5):
+            if await hw.clock_synced():
+                break
+            await asyncio.sleep(5)
+        else:
+            print("clock not synced; using the Pi's saved time for the night schedule", flush=True)
+        if SCH.in_night(datetime.now(), sch["off"], sch["on"]):
+            print("started inside the night schedule: screen off", flush=True)
+            await self.set_sleep(True)
+
+    # ---------- health ----------
+    async def run_self_check(self, log=False):
+        self.health["checks"] = await hw.self_check(self.display, self.lights)
+        if log:
+            for name, c in self.health["checks"].items():
+                print(f"self-check: {'ok  ' if c['ok'] else 'FAIL'} {name}: {c['detail']}", flush=True)
+        return self.health["checks"]
+
+    async def health_loop(self):
+        """Every 30 s: power and heat. A new warning shows on every screen and in the log, so a weak
+        5V converter or a hot enclosure is caught before it causes crashes."""
+        while True:
+            ph = await hw.power_and_heat()
+            self.health["power"] = ph
+            alerts = hw.alerts_from(ph)
+            if alerts != self.health["alerts"]:
+                for a in alerts:
+                    if a not in self.health["alerts"]:
+                        print("warning:", a, flush=True)
+                        await self.toast(a)
+                self.health["alerts"] = alerts
+                await self.push_state()
+            await asyncio.sleep(30)
 
     async def run_action(self, a):
         """A scheduled event's action. Anything that shows something wakes the sign from night mode first."""
@@ -357,6 +435,15 @@ class Sign:
                     st["lights"][k] = c[k]
         elif t == "settings":
             self.settings = st = S.patch(st, c.get("patch", {}))
+            self.save_soon()
+            return await self.push_state(force=tuple(c.get("patch") or {}))
+        elif t == "led_test":
+            self.lights.start_test(c.get("test"))
+            if self.lights.test:
+                await self.toast("LED test: " + ("one section at a time" if self.lights.test["kind"] == "sections"
+                                                 else "full white"))
+            await self.push_state()
+            return
         elif t == "preset_save":
             if len(st["presets"]) >= SCH.MAX_PRESETS:
                 return await self.toast("That’s the most presets the sign can keep")
@@ -505,7 +592,32 @@ async def api_state(request):
 async def api_system(request):
     info = await asyncio.get_running_loop().run_in_executor(None, hw.system_info)
     info["videos"], info["albums"] = len(sign.lib["videos"]), len(sign.lib["albums"])
+    info["checks"] = await sign.run_self_check()
     return web.json_response(info)
+
+
+async def api_health(request):
+    """For "blockp status" and "blockp ledtest": the self-check, warnings, and the light engine's
+    live numbers (estimated strip current, test progress). ?format=text is the self-check as lines,
+    and ?format=test one progress line for a running strip test ("done" when none is running)."""
+    lt = sign.lights
+    fmt = request.query.get("format")
+    if fmt == "test":
+        t = lt.test_status()
+        if not t:
+            return web.Response(text="done")
+        what = (f"section {t['section']} of {L.SECTION_COUNT}" if "section" in t
+                else f"estimated {lt.amps:.2f} A (limit {L.LED_BUDGET_A:g} A)")
+        return web.Response(text=f"{what}, {t['left']:.0f} s left" +
+                            ("" if lt.connected else "  [strip not connected: preview only]"))
+    checks = await sign.run_self_check()
+    if fmt == "text":
+        lines = [f"  {'ok  ' if c['ok'] else 'FAIL'} {k}: {c['detail']}" for k, c in checks.items()]
+        lines += [f"  WARNING {a}" for a in sign.health["alerts"]]
+        return web.Response(text="\n".join(lines) + "\n")
+    return web.json_response({"checks": checks, "alerts": sign.health["alerts"],
+                              "lights": {"connected": lt.connected, "amps": round(lt.amps, 2),
+                                         "budget_amps": L.LED_BUDGET_A, "test": lt.test_status()}})
 
 
 async def api_backup(request):
@@ -518,7 +630,7 @@ async def api_backup(request):
 async def api_restore(request):
     try:
         missing = await sign.restore(json.loads(await request.text()))
-    except (ValueError, json.JSONDecodeError) as e:
+    except (ValueError, json.JSONDecodeError):
         return web.json_response({"ok": False, "error": "That file isn’t a Block P backup."}, status=400)
     await sign.toast("Backup restored" + (f", downloading {missing} video{'s' if missing != 1 else ''}" if missing else ""))
     return web.json_response({"ok": True, "downloading": missing})
@@ -582,6 +694,7 @@ async def on_startup(app):
     await sign.rescan()
     asyncio.create_task(sign.lights.run(lambda: sign.sleeping))
     asyncio.create_task(sign.schedule_loop())
+    asyncio.create_task(sign.health_loop())
 
     def touched():                                   # any touch wakes the sign from night mode
         if sign.sleeping:
@@ -592,6 +705,8 @@ async def on_startup(app):
         await sign.display.find_bus()
         sign.display.set_brightness(sign.settings["display"]["brightness"])
         sign.audio.set(sign.settings["audio"]["volume"], sign.settings["audio"]["muted"])
+        await asyncio.sleep(5)                       # give the LED helper and the clock a moment
+        await sign.run_self_check(log=True)
     asyncio.create_task(hardware())
     await sign.startup_playback()
 
@@ -607,7 +722,13 @@ async def revalidate_ui(request, handler):
     """Make browsers check for a newer app (CSS, JS) on every load. Without this, phones and the screen
     kept running an old cached version after updates. On the home network the check costs almost nothing."""
     resp = await handler(request)
-    if request.path.startswith("/ui/") or request.path == "/":
+    if request.path.startswith("/ui/fonts/"):
+        # The font never changes in place (a new one gets a new file name), so phones keep it for a
+        # year instead of asking again on every visit
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if request.path.endswith(".woff2"):
+            resp.headers["Content-Type"] = "font/woff2"   # not in every system's MIME list
+    elif request.path.startswith("/ui/") or request.path == "/":
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -619,6 +740,7 @@ def make_app():
     app.router.add_post("/api/cmd", api_cmd)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/system", api_system)
+    app.router.add_get("/api/health", api_health)
     app.router.add_get("/api/qr.svg", api_qr)
     app.router.add_get("/api/wifi", api_wifi)
     app.router.add_post("/api/upload", api_upload)

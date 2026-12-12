@@ -65,6 +65,16 @@ Proportions come from the band's formation, counted in people. One person is 14.
 | Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes |
 | Boot and reliability | Done November 15, 2026. Logs are kept in RAM, the hardware watchdog is on, automatic updates are off, saved files survive power cuts, and the Pi is renamed to `blockp` |
 
+## Software prep for the strip (December 12, 2026)
+
+Done in software and tested on a computer; not yet on the Pi, and not yet tried with real hardware:
+
+- The strip stays on GPIO 18. A small root helper (`blockp-leds`) drives it, so the sign server doesn't need root
+- `blockp ledtest sections|white` and a **Strip test** on the Lights page, to check corner jumpers and measure the real current
+- `python deploy.py` updates the Pi in one command, with automatic rollback
+- A startup self-check, power and heat warnings, a settings backup copy, and the night schedule now holds after a restart
+- Faster syncing between screens, a font 80% smaller, tests that run on GitHub, and the app's script split by page
+
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.

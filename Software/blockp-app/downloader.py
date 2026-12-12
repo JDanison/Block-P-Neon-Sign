@@ -3,7 +3,7 @@ never depends on the internet. Saves <library>/videos/<id>.mp4, <id>.jpg and <id
 
 Command line:  python downloader.py <url> [--title "2023 Halftime"] [--year 2023] [--clip 0-30]
 """
-import argparse, json, os, re, subprocess, sys, time
+import argparse, json, os, re, subprocess, time
 from pathlib import Path
 
 import yt_dlp

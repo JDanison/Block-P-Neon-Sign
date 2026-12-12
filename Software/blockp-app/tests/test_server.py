@@ -1,0 +1,112 @@
+import asyncio
+from datetime import datetime
+
+import pytest
+
+import server
+
+
+class FakeWS:
+    def __init__(self, delay=0.0, fail=False):
+        self.delay, self.fail, self.got, self.closed = delay, fail, [], False
+
+    async def send_str(self, data):
+        if self.fail:
+            raise ConnectionResetError
+        await asyncio.sleep(self.delay)
+        self.got.append(data)
+
+    async def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def sign(monkeypatch):
+    s = server.Sign()
+    monkeypatch.setattr(s, "save_soon", lambda: None)
+    return s
+
+
+def test_state_patch_sends_only_changes(sign):
+    first = sign.state_patch()
+    assert set(first) >= {"player", "settings"} and "events" in first["settings"]
+    assert sign.state_patch() == {}
+    sign.settings["lights"]["brightness"] = 12
+    assert sign.state_patch() == {"settings": {"lights": sign.settings["lights"]}}
+    assert sign.state_patch(force=("audio",)) == {"settings": {"audio": sign.settings["audio"]}}
+
+
+def test_parallel_send_and_dropping_dead_screens(sign):
+    async def go():
+        slow, fast, dead = FakeWS(delay=0.3), FakeWS(), FakeWS(fail=True)
+        sign.clients |= {slow, fast, dead}
+        t0 = asyncio.get_running_loop().time()
+        task = asyncio.ensure_future(sign.send({"type": "toast", "text": "hi"}))
+        await asyncio.sleep(0.05)
+        assert fast.got and not slow.got                          # the fast screen didn't wait
+        await task
+        assert slow.got and dead not in sign.clients
+        assert asyncio.get_running_loop().time() - t0 < 0.5
+    asyncio.run(go())
+
+
+def test_settings_command_echoes_turned_down_changes(sign):
+    async def go():
+        ws = FakeWS()
+        sign.clients.add(ws)
+        sign.state_patch()
+        await sign.command({"type": "settings", "patch": {"audio": {"nope": 1}}})
+        assert '"audio"' in ws.got[-1]                            # sent back even though nothing changed
+    asyncio.run(go())
+
+
+def test_led_test_command(sign):
+    async def go():
+        await sign.command({"type": "led_test", "test": "sections"})
+        assert sign.public_state()["led_test"]["kind"] == "sections"
+        await sign.command({"type": "led_test", "test": None})
+        assert sign.public_state()["led_test"] is None
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("now,asleep", [(datetime(2026, 12, 12, 2, 0), True), (datetime(2026, 12, 12, 12, 0), False)])
+def test_restart_inside_night_window_goes_back_to_sleep(sign, monkeypatch, now, asleep):
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+
+    async def synced():
+        return True
+    monkeypatch.setattr(server, "datetime", FakeDT)
+    monkeypatch.setattr(server.hw, "clock_synced", synced)
+    monkeypatch.setattr(sign.display, "set_power", lambda on: None)
+    sign.settings["schedule"] = {"enabled": True, "off": "23:00", "on": "07:00"}
+    asyncio.run(sign.apply_night_window())
+    assert sign.sleeping is asleep
+
+
+def test_health_endpoint_and_font_caching():
+    async def go():
+        from aiohttp import ClientSession, web
+        app = server.make_app()
+        app.on_startup.clear()                                    # no screen, strip or touch here
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        try:
+            async with ClientSession() as http:
+                async with http.get(f"http://127.0.0.1:{port}/api/health") as r:
+                    h = await r.json()
+                assert "LED strip" in h["checks"] and h["lights"]["budget_amps"] == 4.0
+                async with http.get(f"http://127.0.0.1:{port}/api/health?format=test") as r:
+                    assert await r.text() == "done"
+                async with http.get(f"http://127.0.0.1:{port}/ui/fonts/Inter-latin.woff2") as r:
+                    assert r.status == 200 and "immutable" in r.headers["Cache-Control"]
+                async with http.get(f"http://127.0.0.1:{port}/ui/core.js") as r:
+                    assert r.headers["Cache-Control"] == "no-cache"
+        finally:
+            await runner.cleanup()
+    asyncio.run(go())

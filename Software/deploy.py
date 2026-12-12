@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Update the sign from this computer in one command (Windows, macOS or Linux; needs Python 3 and
+ssh, which Windows 10 and later include).
+
+    python deploy.py                 run the tests, copy the app to the Pi, restart, check it
+    python deploy.py --skip-tests    the same without running the tests first
+    python deploy.py --rollback      put back the version that was running before the last deploy
+    python deploy.py --host pi@192.168.1.50   if blockp.local doesn't resolve
+
+On the Pi it keeps the last 5 versions in ~/blockp/backups, installs Python packages only when
+requirements.txt changed, installs the service files and the "blockp" command when they changed,
+restarts the server (and the LED helper), checks that it answers, and reloads the screen. If the new
+version doesn't start, it puts the old one back by itself."""
+import argparse, io, subprocess, sys, tarfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+APP = HERE / "blockp-app"
+CLI = HERE / "Pi Setup" / "blockp"
+SKIP_DIRS = {"__pycache__", "tests", "font-src", ".pytest_cache"}
+
+REMOTE = r"""
+set -e
+cd ~/blockp
+mkdir -p backups incoming
+stamp=$(date +%Y%m%d-%H%M%S)
+
+if [ "$MODE" = rollback ]; then
+  last=$(ls -1d backups/app-* 2>/dev/null | tail -n 1)
+  [ -n "$last" ] || { echo "No earlier version to go back to."; exit 1; }
+  echo "Going back to $last"
+  rm -rf app.new && cp -a "$last" app.new
+else
+  rm -rf app.new && mkdir app.new && tar -xzf incoming/app.tgz -C app.new && rm incoming/app.tgz
+fi
+
+if [ -d app ]; then
+  cp -a app "backups/app-$stamp"
+  ls -1d backups/app-* | head -n -5 | xargs -r rm -rf          # keep the last 5
+fi
+
+if ! cmp -s app.new/requirements.txt app/requirements.txt 2>/dev/null; then
+  echo "Python packages changed: installing"
+  venv/bin/pip install -q -r app.new/requirements.txt
+fi
+
+rm -rf app.old; [ -d app ] && mv app app.old; mv app.new app; rm -rf app.old
+
+reload=0
+for svc in blockp blockp-leds; do
+  if ! cmp -s "app/$svc.service" "/etc/systemd/system/$svc.service"; then
+    sudo cp "app/$svc.service" /etc/systemd/system/ && reload=1 && echo "Installed $svc.service"
+  fi
+done
+[ $reload = 1 ] && sudo systemctl daemon-reload
+if [ -f app/pi-setup/blockp ] && ! cmp -s app/pi-setup/blockp /usr/local/bin/blockp; then
+  sudo install -m 755 app/pi-setup/blockp /usr/local/bin/blockp && echo "Updated the blockp command"
+fi
+
+if venv/bin/python -c "import rpi_ws281x" 2>/dev/null; then
+  sudo systemctl enable -q blockp-leds && sudo systemctl restart blockp-leds
+else
+  echo "LED driver (rpi_ws281x) not installed yet: lights stay preview only. See blockp-app/README.md."
+fi
+
+sudo systemctl restart blockp
+ok=0
+for i in $(seq 1 30); do
+  if curl -sf -o /dev/null http://127.0.0.1/api/lights/layout; then ok=1; break; fi
+  sleep 0.5
+done
+if [ $ok = 0 ]; then
+  echo "The new version didn't start. Server log:"
+  journalctl -u blockp -n 30 --no-pager
+  if [ "$MODE" != rollback ] && [ -d "backups/app-$stamp" ]; then
+    echo "Putting the previous version back."
+    rm -rf app && cp -a "backups/app-$stamp" app && sudo systemctl restart blockp
+  fi
+  exit 1
+fi
+
+errors=$(journalctl -u blockp --since "-20s" --no-pager | grep -iE "traceback|error" || true)
+[ -n "$errors" ] && { echo "Server started, but logged:"; echo "$errors"; }
+echo "Server is up. Self-check:"
+sleep 6
+curl -sf "http://127.0.0.1/api/health?format=text" || true
+pkill -x chromium && echo "Screen reloading." || true
+"""
+
+
+def archive() -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for p in sorted(APP.rglob("*")):
+            rel = p.relative_to(APP)
+            if any(part in SKIP_DIRS for part in rel.parts) or p.suffix == ".pyc" or not p.is_file():
+                continue
+            tar.add(p, arcname=str(rel.as_posix()))
+        tar.add(CLI, arcname="pi-setup/blockp")
+    return buf.getvalue()
+
+
+def ssh(host, command, data=None):
+    return subprocess.run(["ssh", "-o", "ConnectTimeout=10", host, command], input=data).returncode
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--host", default="pi@blockp.local")
+    ap.add_argument("--skip-tests", action="store_true")
+    ap.add_argument("--rollback", action="store_true")
+    a = ap.parse_args()
+
+    if not a.rollback:
+        if not a.skip_tests:
+            print("Running tests...")
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"], cwd=APP)
+            if r.returncode != 0:
+                sys.exit("Tests failed, so nothing was copied. (--skip-tests to copy anyway.)")
+        data = archive()
+        print(f"Copying the app to {a.host} ({len(data) // 1024} KB)...")
+        if ssh(a.host, "mkdir -p ~/blockp/incoming && cat > ~/blockp/incoming/app.tgz", data) != 0:
+            sys.exit("Couldn't reach the Pi. Is it on, and does 'ssh " + a.host + "' work?")
+    mode = "rollback" if a.rollback else "deploy"
+    sys.exit(ssh(a.host, f"MODE={mode} bash -s", REMOTE.encode()))
+
+
+if __name__ == "__main__":
+    main()

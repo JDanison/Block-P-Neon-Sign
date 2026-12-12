@@ -6,10 +6,13 @@ The outline and LED count come from Hardware/CAD/block_p.py (outline O, in mm, y
 Every effect moves by a phase that advances by (seconds x speed) each frame, so changing the speed
 only changes how fast the pattern moves from now on; it never jumps. The speed itself eases to the
 slider's value, and brightness, on/off, effect and colour changes all fade instead of snapping."""
-import asyncio, colorsys, math, random, time
+import asyncio, colorsys, math, random, socket
+
+import ledd
 
 N = 204                 # 5 mm FCOB strip, 160 LEDs/m, 12 sections (Hardware/CAD/block_p.py prints the count)
-FPS = 60                # strip refresh. 204 LEDs take 6.1 ms to send, so 60 fps leaves plenty of room
+FPS = 60                # strip refresh. 204 LEDs take 6.1 ms to send (in ledd.py), so 60 fps leaves plenty of room
+PREVIEW_FPS = 30        # with no strip, the screens are the only viewers, and they use at most 30
 # Power limit. The FCOB strip is rated 12 W per meter at full white: 12 / 5 V / 160 LEDs = 15 mA per
 # LED, 5 mA per color. That puts all 204 LEDs at full white near 3.1 A. Frames are scaled so the
 # estimate never passes this budget, under the LED branch's 5 A fuse. Check MA_PER_CHANNEL once with a
@@ -38,24 +41,28 @@ TAU = 2 * math.pi
 
 
 def _led_positions():
-    """Spread N LEDs evenly around the outline, inset slightly. Returns (x, y) as 0..1 with y down."""
+    """Spread N LEDs evenly around the outline, inset slightly. Returns ([(x, y) as 0..1 with y down],
+    [section of each LED]). A section is one straight run of strip between two corners: 12 in all."""
     pts = OUTLINE + [OUTLINE[0]]
     segs = [(pts[i], pts[i + 1]) for i in range(len(OUTLINE))]
     lengths = [math.dist(a, b) for a, b in segs]
     total = sum(lengths)
-    out = []
+    out, sec = [], []
     for k in range(N):
         d = (k + 0.5) * total / N
-        for (a, b), L in zip(segs, lengths):
+        for n, ((a, b), L) in enumerate(zip(segs, lengths)):
             if d <= L:
                 t = d / L
                 x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                 out.append((round(x / SIZE[0], 4), round(1 - y / SIZE[1], 4)))
+                sec.append(n)
                 break
             d -= L
-    return out
+    return out, sec
 
-POSITIONS = _led_positions()
+POSITIONS, SECTIONS = _led_positions()
+SECTION_COUNT = len(OUTLINE)
+TESTS = {"sections": 1.5 * SECTION_COUNT * 2, "white": 60.0}   # test -> how long it runs, seconds
 OUTLINE_NORM = [(round(x / SIZE[0], 4), round(1 - y / SIZE[1], 4)) for x, y in OUTLINE]
 # Screen window from block_p.py: centre (175.67, 273.3) mm, 188 x 113 mm, y up
 SCREEN_NORM = (round((175.67 - 94) / SIZE[0], 4), round(1 - (273.3 + 56.5) / SIZE[1], 4),
@@ -72,11 +79,39 @@ def ease(current, target, dt, tau):
     return target + (current - target) * math.exp(-dt / tau)
 
 
+class StripLink:
+    """Sends frames to the LED helper (ledd.py, which runs as root) without ever blocking. If the
+    helper isn't running, frames are dropped and only the on-screen preview shows the lights."""
+    RETRY = 2.0                                   # seconds between tries while the helper is away
+
+    def __init__(self, path=ledd.SOCK):
+        self.path, self.ok, self._next = path, False, 0.0
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.setblocking(False)
+
+    def send(self, colors, k, now):
+        """Send one frame. Returns True if the helper is there."""
+        if not self.ok and now < self._next:
+            return False
+        try:
+            self.sock.sendto(ledd.pack(colors, k), self.path)
+            ok = True
+        except BlockingIOError:                   # helper busy: drop this frame, the next one follows
+            return self.ok
+        except OSError:                           # not running (no socket, or a stale one)
+            ok, self._next = False, now + self.RETRY
+        if ok != self.ok:
+            print("LED strip connected" if ok else "LED strip not connected, preview only", flush=True)
+            self.ok = ok
+        return ok
+
+
 class Lights:
-    def __init__(self, get_state, on_frame):
+    def __init__(self, get_state, on_frame, on_status=None, link=None):
         self.get_state = get_state            # returns the lights settings dict
         self.on_frame = on_frame              # called with the frame (list of [r, g, b]) for previews
-        self.strip = self._open_strip()
+        self.on_status = on_status            # called when the strip connects or disconnects
+        self.link = link or StripLink()
         self.seed = [random.random() for _ in range(N)]
         self.rate = [0.3 + s * 0.5 for s in self.seed]     # shimmer: each LED's own pace
         self.sparks = [0.0] * N
@@ -87,20 +122,51 @@ class Lights:
         self.look = None                      # (mode, colour) being shown, to spot changes
         self.fade_from, self.fade_t = None, 1.0   # last look's colours, and crossfade progress 0..1
         self.colors = [(0.0, 0.0, 0.0)] * N   # last frame's full-level colours, before brightness
-        self.residual = [0.0] * (N * 3)       # dithering: the fraction each channel couldn't show yet
         self.amps = 0.0                       # estimated strip current for the last frame, after limiting
         self.strip_k = 0.0                    # level the strip gets: brightness after the curve and power limit
+        self.test = None                      # strip test running: {"kind", "t"}
+        self._dark_sent = float("-inf")       # when the last all-dark frame went to the strip
 
-    def _open_strip(self):
-        try:
-            from rpi_ws281x import PixelStrip      # installed once the strip is wired up
-            s = PixelStrip(N, 18, 800000, 10, False, 255, 0)
-            s.begin()
-            print("LED strip connected", flush=True)
-            return s
-        except Exception as e:
-            print("LED strip not connected, preview only:", type(e).__name__, flush=True)
+    @property
+    def connected(self):
+        return self.link.ok
+
+    def start_test(self, kind):
+        """Strip test patterns, shown on the strip and the preview alike. "sections" lights each of
+        the 12 runs between corners in turn, with its first LED white to show the strip's direction.
+        "white" is full white, for checking the real current draw with a meter. None stops it."""
+        if kind not in TESTS:
+            kind = None
+        if kind is None and self.test is None:
+            return
+        self.fade_from, self.fade_t = self.colors, 0.0   # blend into and out of the test
+        self.test = {"kind": kind, "t": 0.0} if kind else None
+
+    def test_status(self):
+        if not self.test:
             return None
+        t = self.test
+        out = {"kind": t["kind"], "left": round(max(0.0, TESTS[t["kind"]] - t["t"]), 1)}
+        if t["kind"] == "sections":
+            out["section"] = int(t["t"] / 1.5) % SECTION_COUNT + 1
+        return out
+
+    def _test_frame(self, dt):
+        """(colours, level) for the running test, or None when it has just finished."""
+        t = self.test
+        t["t"] += dt
+        if t["t"] >= TESTS[t["kind"]]:
+            self.start_test(None)
+            if self.on_status:
+                self.on_status()
+            return None
+        if t["kind"] == "white":
+            return [(255.0, 255.0, 255.0)] * N, 1.0
+        cur = int(t["t"] / 1.5) % SECTION_COUNT
+        gold, first = COLORS["gold"], SECTIONS.index(cur)
+        cols = [((255.0, 255.0, 255.0) if i == first else gold) if s == cur else (0.0, 0.0, 0.0)
+                for i, s in enumerate(SECTIONS)]
+        return cols, 0.6
 
     def color(self, st):
         c = st.get("color", "gold")
@@ -168,6 +234,11 @@ class Lights:
                 self.fade_from, self.fade_t = self.colors, 0.0
             self.look = look
         cols = self.pattern(mode, rgb, dt)
+        k = self.level * self.bright
+        if self.test:                          # a strip test overrides the look, on/off and brightness
+            tf = self._test_frame(dt)
+            if tf:
+                cols, k = tf
         if self.fade_t < 1.0:
             self.fade_t = min(1.0, self.fade_t + dt / CROSSFADE)
             w = self.fade_t * self.fade_t * (3 - 2 * self.fade_t)
@@ -175,7 +246,6 @@ class Lights:
                     for a, c in zip(self.fade_from, cols)]
         self.colors = cols
 
-        k = self.level * self.bright
         if k < 0.002:                          # off, or faded out: skip the work
             self.amps, self.strip_k = 0.0, 0.0
             return [[0, 0, 0]] * N
@@ -188,28 +258,24 @@ class Lights:
         pk = k * scale ** (1 / GAMMA)          # the preview dims by the same amount, as eyes would see it
         return [[int(c[0] * pk + 0.5), int(c[1] * pk + 0.5), int(c[2] * pk + 0.5)] for c in cols]
 
-    def show(self):
-        """Send the last frame to the strip, with the curve and temporal dithering: each channel
-        carries the fraction it couldn't show into the next frame, so slow fades stay smooth even
-        where 8-bit steps are coarse."""
-        k, res, strip = self.strip_k, self.residual, self.strip
-        j = 0
-        for i, c in enumerate(self.colors):
-            out = []
-            for v in c:
-                v = v * k + res[j]
-                q = min(255, max(0, int(v + 0.5)))
-                res[j] = v - q if 0 < v < 255 else 0.0
-                out.append(q)
-                j += 1
-            strip.setPixelColorRGB(i, out[0], out[1], out[2])
-        strip.show()
+    def show(self, now):
+        """Send the last frame to the LED helper, which applies the dithering and drives the strip.
+        While the strip is dark, a dark frame goes out once a second instead of 60 times."""
+        if self.strip_k == 0.0:
+            if now - self._dark_sent < 1.0:
+                return
+            self._dark_sent = now
+        else:
+            self._dark_sent = float("-inf")
+        was = self.link.ok
+        self.link.send(self.colors, self.strip_k, now)
+        if self.link.ok != was and self.on_status:
+            self.on_status()
 
     async def run(self, sleeping):
         """Frames on a fixed clock: each one is due at start + n / FPS, so slow frames never make
         the animation drift, and a late frame catches up instead of stretching time."""
         loop = asyncio.get_running_loop()
-        step = 1 / (FPS if self.strip else 30)   # preview only: 30 fps is all the screens use
         last = due = loop.time()
         while True:
             now = loop.time()
@@ -217,10 +283,10 @@ class Lights:
             if sleeping():
                 st["on"] = False
             frame = self.render(min(now - last, 0.25), st)   # cap dt so a stall can't leap the pattern
-            if self.strip:
-                self.show()
+            self.show(now)
             last = now
             await self.on_frame(frame)
+            step = 1 / (FPS if self.link.ok else PREVIEW_FPS)   # preview only: 30 fps is all the screens use
             due += step
             wait = due - loop.time()
             if wait < -step:                   # far behind (busy CPU): skip ahead instead of rushing

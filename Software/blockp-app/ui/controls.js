@@ -1,0 +1,281 @@
+'use strict';
+// Block P sign app, part 7 of 7: Wiring up taps, sliders and keys for every page, then starting the app.
+// All parts share one scope, loaded in order by index.html (see core.js).
+
+// ---------- wiring up controls ----------
+function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, tap, pct = true }) {
+  if (!el || el._set) return;            // missing, or already bound (a kept page shown again)
+  const fill = $('.fill', el), label = $('.pct', el);
+  let drag = false, cur = 0, last = 0, moved = false, startX = 0, startY = 0, shown = min, startVal = min;
+  // Whole-number scales (volume, brightness) send whole numbers, so the slider ends exactly where the
+  // server's value lands (it truncates: 82.6 showed as 83, then settled back to 82)
+  const out = v => (max - min >= 50 ? Math.round(v) : v);
+  const show = v => {
+    shown = v;
+    const f = (v - min) / (max - min) * 100;
+    if (vertical) fill.style.height = f + '%'; else fill.style.width = f + '%';
+    if (label && pct) label.textContent = Math.round(v) + '%';
+    el.classList.toggle('low', f < 18);
+  };
+  const move = e => {
+    if (tap && !moved) return;            // could still be a tap: don't jump the value yet
+    const r = el.getBoundingClientRect();
+    if (vertical) {
+      // The tall sliders on the sign move with the finger from wherever the value is, like a phone's
+      // control centre, instead of jumping to where the finger landed. Volume used to sit still for
+      // the first 6 px (waiting to see if it was a tap, which mutes) and then leap to the finger.
+      cur = Math.max(min, Math.min(max, startVal + (startY - e.clientY) / r.height * (max - min)));
+    } else {
+      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      cur = min + f * (max - min);
+    }
+    show(cur);
+    const now = performance.now();
+    if (now - last > 90) { last = now; live?.(out(cur)); }
+  };
+  el.addEventListener('pointerdown', e => {
+    drag = true; moved = false; startX = e.clientX; startY = e.clientY; startVal = shown; dragging++;
+    el.setPointerCapture(e.pointerId); el.classList.add('drag'); move(e); e.stopPropagation();
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 6) moved = true;
+    move(e);
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = false; dragging = Math.max(0, dragging - 1); el.classList.remove('drag');
+    if (tap && !moved) tap(); else { show(out(cur)); commit?.(out(cur), moved); }
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el._set = v => { if (!drag) show(v); };
+}
+
+function bind() {
+  const s = S();
+  sheet.onclick = async e => {
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto]');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
+    if (d.move) return cmd('move_video', { id: d.move, delta: +d.d });
+    if (d.rot) { const v = app.lib.videos.find(x => x.id === d.rot); return cmd('video_rotation', { id: d.rot, on: v?.rotation === false }); }
+    if (d.del) {
+      const v = app.lib.videos.find(x => x.id === d.del);
+      if (await confirmBox('Delete this video?', v?.title || '', 'Delete', true)) cmd('delete_video', { id: d.del });
+      return;
+    }
+    if (d.openalbum) { app.album = d.openalbum; app.libEdit = false; return go('album'); }
+    if (d.delphoto) {
+      if (await confirmBox('Delete this photo?', 'It will be removed from the sign.', 'Delete', true)) cmd('delete_photo', { id: d.delphoto });
+      return;
+    }
+    if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
+    if (d.net) {
+      const n = app.wifiData?.networks.find(x => x.ssid === d.net);
+      if (n && !n.connected && app.state.wifi.status !== 'connecting') startJoin(n);
+      return;
+    }
+    if (d.forget) {
+      if (await confirmBox('Forget this network?', 'The sign won’t join it on its own anymore.', 'Forget', true)) {
+        cmd('wifi_forget', { name: d.forget });
+        setTimeout(loadWifi, 800);
+      }
+      return;
+    }
+    if (d.field) { app.join.field = d.field; return refreshJoin(); }
+    if (d.more) { e.stopPropagation(); return videoMenu(d.more); }
+    if (d.play) { cmd('play_video', { id: d.play, continue: true }); return closeSheet(); }
+    if (d.album) { cmd('play_album', { name: d.album }); return closeSheet(); }
+    if (d.tab) { app.libTab = d.tab; app.libEdit = false; return render(); }
+    if (d.mode) return cmd('lights', { mode: d.mode, on: true });
+    if (d.color) return cmd('lights', { color: d.color, on: true });
+    if (d.tog) return setSetting(d.tog, !get(d.tog));
+    if (d.seg) {
+      const v = isNaN(+d.v) ? d.v : +d.v;
+      if (d.seg === 'screen.rotation') { S().screen.rotation = v; stateChanged(); return cmd('rotate', { degrees: v }); }
+      return setSetting(d.seg, v);
+    }
+    if (d.step) {
+      const [h, m] = get(d.step).split(':').map(Number);
+      const mins = ((h * 60 + m + +d.d) % 1440 + 1440) % 1440;
+      return setSetting(d.step, `${String(mins / 60 | 0).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`);
+    }
+    if (d.power) {
+      const words = { restart_screen: ['Restart the screen?', 'The menu and video reload. It takes a few seconds.', 'Restart'],
+        reboot: ['Restart the sign?', 'It comes back on its own in about 30 seconds.', 'Restart'],
+        shutdown: ['Shut down the sign?', 'Unplug it and plug it back in to turn it on again.', 'Shut down'] }[d.power];
+      if (await confirmBox(...words, d.power === 'shutdown')) cmd('power', { action: d.power });
+      return;
+    }
+    if (d.clear) return cmd('clear_download', { key: d.clear });
+    if (d.addk) { app.addKind = d.addk; return render(); }
+    switch (d.act) {
+      case 'close': return closeSheet();
+      case 'back': app.libEdit = false; app.presetEdit = false;
+        return go({ add: 'library', join: 'wifi', wifi: 'settings', album: 'library', event: 'schedule',
+          schedule: app.schedFrom || 'settings' }[app.view] || 'home');
+      // ----- presets -----
+      case 'presetApply': return cmd('preset_apply', { id: d.id });
+      case 'ledSections': return cmd('led_test', { test: 'sections' });
+      case 'ledWhite': return cmd('led_test', { test: 'white' });
+      case 'ledStop': return cmd('led_test', { test: null });
+      case 'presetEdit': app.presetEdit = !app.presetEdit; return render();
+      case 'presetSave': {
+        let name = null;
+        if (!SCREEN) {
+          name = await promptBox('Save this look', 'Name it, like “Game day”.', 'Save');
+          if (name === null) return;
+        }
+        return cmd('preset_save', { name });
+      }
+      case 'presetDelete': {
+        const p = S().presets.find(x => x.id === d.id), uses = S().events.filter(e => e.action.preset === d.id).length;
+        if (await confirmBox(`Delete ${p?.name || 'this preset'}?`, uses ? `${uses} scheduled event${uses === 1 ? '' : 's'} that use${uses === 1 ? 's' : ''} it will be deleted too.` : 'The lights stay as they are now.', 'Delete', true))
+          cmd('preset_delete', { id: d.id });
+        return;
+      }
+      // ----- schedule -----
+      case 'schedule': app.schedFrom = app.view; return go('schedule');
+      case 'evNew': app.ev = newEvent(); return go('event');
+      case 'evEdit': app.ev = editEvent(S().events.find(e => e.id === d.id)); return app.ev ? go('event') : undefined;
+      case 'evToggle': {
+        const ev = S().events.find(e => e.id === d.id);
+        if (ev) { ev.enabled = !ev.enabled; t.classList.toggle('on', ev.enabled); cmd('event_enable', { id: d.id, on: ev.enabled }); }
+        return;
+      }
+      case 'evKind': app.ev.kind = d.v; return render();
+      case 'evDay': { const i = +d.v, days = app.ev.days; app.ev.days = days.includes(i) ? days.filter(x => x !== i) : [...days, i].sort(); return render(); }
+      case 'evDate': app.ev.date = shiftDate(app.ev.date, +d.d); return render();
+      case 'evTime': app.ev.time = shiftTime(app.ev.time, +d.d); return render();
+      case 'evAction': app.ev.action = { type: d.v, preset: d.v === 'preset' ? (app.ev.action.preset || S().presets[0]?.id) : undefined }; return render();
+      case 'evPreset': app.ev.action = { type: 'preset', preset: d.id }; return render();
+      case 'evSave': {
+        const problem = eventProblem(app.ev);
+        if (problem) return toast(problem);
+        cmd('event_save', { event: eventOut(app.ev) });
+        return go('schedule');
+      }
+      case 'evDelete':
+        if (await confirmBox('Delete this event?', describeEvent(eventOut(app.ev)), 'Delete', true)) { cmd('event_delete', { id: app.ev.id }); go('schedule'); }
+        return;
+      case 'libEdit': app.libEdit = !app.libEdit; return render();
+      case 'albumPlay': cmd('play_album', { name: app.album }); return closeSheet();
+      case 'albumShuffle': cmd('play_album', { name: app.album, shuffle: true }); return closeSheet();
+      case 'albumRename': {
+        const n = $('#albumName').value.trim();
+        if (n && n !== app.album) { cmd('rename_album', { name: app.album, new: n }); app.album = n.replace(/[^A-Za-z0-9 _-]/g, '').trim(); }
+        return;
+      }
+      case 'albumDelete':
+        if (await confirmBox('Delete this album?', `${app.album} and all its photos will be removed from the sign.`, 'Delete', true)) {
+          cmd('delete_album', { name: app.album }); app.libEdit = false; go('library');
+        }
+        return;
+      case 'wifi': return go('wifi');
+      case 'mute': return cmd('mute');
+      case 'updateDl': return cmd('update_downloader');
+      case 'wake': return cmd('sleep', { on: false });
+      case 'wifiRefresh': return loadWifi();
+      case 'wifiOther': return startJoin(null);
+      case 'wifiJoin': return joinWifi();
+      case 'togglePw': app.join.show = !app.join.show; return render();
+      case 'toggle': return cmd('toggle');
+      case 'prev': return cmd('prev');
+      case 'next': return cmd('next');
+      case 'idle': cmd('stop'); return closeSheet();
+      case 'playAll': cmd('play_videos'); return closeSheet();
+      case 'shuffleAll': cmd('play_videos', { shuffle: true }); return closeSheet();
+      case 'shufflePhotos': cmd('play_album', { shuffle: true }); return closeSheet();
+      case 'videos': app.libTab = 'videos'; return go('library');
+      case 'photos': app.libTab = 'photos'; return go('library');
+      case 'lights': return go('lights');
+      case 'lightsPower': e.stopPropagation(); return cmd('lights', { on: !S().lights.on });   // live state: bind()'s copy goes stale
+      case 'sleep': closeSheet(); return cmd('sleep', { on: true });
+      case 'phone': app.addKind = 'qr'; return go('phone');
+      case 'settings': return go('settings');
+      case 'addVideo': app.addKind = SCREEN ? 'qr-add' : 'video'; return go(SCREEN ? 'phone' : 'add');
+      case 'addPhotos': app.addKind = SCREEN ? 'qr-add' : 'photos'; return go(SCREEN ? 'phone' : 'add');
+      case 'download': {
+        const url = $('#url').value.trim();
+        if (!url) return toast('Paste a video link first');
+        cmd('download', { url, title: $('#vtitle').value.trim(), year: +$('#vyear').value || null });
+        app.libTab = 'videos'; return go('library');
+      }
+      case 'upload': return upload();
+    }
+  };
+  bindSlider($('#vsBright'), { vertical: true, min: 1, live: v => cmd('brightness', { value: v }), commit: v => cmd('brightness', { value: v }) });
+  bindSlider($('#vsVol'), { vertical: true, live: v => cmd('volume', { value: v }), commit: v => cmd('volume', { value: v }),
+    tap: () => cmd('mute') });
+  bindSlider($('#hsB'), { min: 1, pct: false, live: v => cmd('brightness', { value: v }), commit: v => cmd('brightness', { value: v }) });
+  bindSlider($('#hsV'), { pct: false, live: v => cmd('volume', { value: v }), commit: v => cmd('volume', { value: v }) });
+  bindSlider($('#hsBright'), { min: 1, pct: false, live: v => cmd('brightness', { value: v }), commit: v => cmd('brightness', { value: v }) });
+  bindSlider($('#hsLB'), { pct: false, live: v => cmd('lights', { brightness: Math.round(v) }), commit: v => cmd('lights', { brightness: Math.round(v) }) });
+  bindSlider($('#hsLS'), { min: 0.25, max: 3, pct: false, live: v => cmd('lights', { speed: +v.toFixed(2) }), commit: v => cmd('lights', { speed: +v.toFixed(2) }) });
+  $('#hsBright')?._set?.(s.display.brightness);
+  if (app.view === 'home' && !app.sys) loadSystem();
+  // on-screen keyboard: act on finger-down so fast typing keeps up
+  $('#kb')?.addEventListener('pointerdown', e => {
+    const k = e.target.closest('[data-key]');
+    if (!k) return;
+    e.preventDefault();
+    bumpAuto();
+    pressKey(k.dataset.key);
+  });
+  $$('[data-input]').forEach(i => i.addEventListener('input', () => { app.join[i.dataset.input] = i.value; }));
+  // phones and PCs: the event editor's date and time pickers, and renaming presets
+  $$('[data-evin]').forEach(i => i.addEventListener('change', () => { if (app.ev) app.ev[i.dataset.evin] = i.value; }));
+  $$('[data-presetname]').forEach(i => i.addEventListener('change', () => {
+    if (i.value.trim()) cmd('preset_rename', { id: i.dataset.presetname, name: i.value.trim() });
+  }));
+  $('#restoreFile')?.addEventListener('change', async e => {
+    const f = e.target.files[0], msg = $('#restoreMsg');
+    if (!f) return;
+    if (!await confirmBox('Restore this backup?', 'Your settings will be replaced, and missing videos will download again.', 'Restore')) return;
+    msg.textContent = 'Restoring…';
+    try {
+      const r = await (await fetch('/api/restore', { method: 'POST', body: await f.text() })).json();
+      msg.textContent = r.ok ? `Restored${r.downloading ? `, downloading ${r.downloading} video${r.downloading === 1 ? '' : 's'}` : ''}.` : r.error;
+    } catch { msg.textContent = 'Restore failed. Try again.'; }
+  });
+}
+
+async function videoMenu(id) {
+  const v = app.lib.videos.find(x => x.id === id);
+  if (!v) return;
+  const d = document.createElement('div');
+  d.className = 'dialog';
+  d.innerHTML = `<div class="box glass"><b>${esc(v.title)}</b><p>${esc(v.year || '')}</p>
+    ${SCREEN ? '' : `<div class="form" style="margin-bottom:16px;text-align:left"><input type="text" id="eTitle" value="${esc(v.title)}">
+      <input type="number" id="eYear" value="${esc(v.year || '')}" placeholder="Season year"></div>`}
+    <div class="row"><button class="btn" data-a="cancel">Close</button>${SCREEN ? '' : '<button class="btn primary" data-a="save">Save</button>'}
+    <button class="btn danger" data-a="del">${icon('trash-2')}Delete</button></div></div>`;
+  d.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a && e.target !== d) return;
+    if (a === 'save') cmd('edit_video', { id, title: $('#eTitle', d).value, year: $('#eYear', d).value });
+    if (a === 'del') { d.remove(); if (await confirmBox('Delete this video?', v.title, 'Delete', true)) cmd('delete_video', { id }); return; }
+    d.remove();
+  });
+  document.body.append(d);
+}
+
+async function upload() {
+  const files = $('#files').files, msg = $('#upMsg');
+  if (!files.length) return toast('Choose photos first');
+  const fd = new FormData();
+  fd.append('album', $('#album').value.trim() || 'Photos');
+  [...files].forEach(f => fd.append('file', f, f.name));
+  msg.textContent = `Uploading ${files.length} photo${files.length === 1 ? '' : 's'}…`;
+  try {
+    const r = await (await fetch('/api/upload', { method: 'POST', body: fd })).json();
+    msg.textContent = `Added ${r.saved}.`;
+  } catch { msg.textContent = 'Upload failed. Try again.'; }
+}
+
+// ---------- start ----------
+fetch('/api/lights/layout').then(r => r.json()).then(l => { app.layout = l; update(); });
+if (!SCREEN && location.hash === '#add') { app.view = 'add'; app.addKind = 'video'; }
+connect();
