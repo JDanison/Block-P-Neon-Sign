@@ -135,12 +135,24 @@ function libraryView() {
       ${editing ? '<p class="hint">Each season lists its newest video first, by YouTube upload date. Videos switched off are skipped by Play all and at startup, but you can still play them by tapping.</p>' : ''}
       <div style="height:18px"></div>${dls}${empty}${filter}${groups}`;
   }
-  const albums = app.lib.albums;
-  const cards = albums.map(a => `<button class="card" data-openalbum="${esc(a.name)}"><div class="th" style="background-image:url('${esc(a.cover || '')}')"></div>
-    <div class="cap"><b>${esc(a.name)}</b><span>${a.count} photo${a.count === 1 ? '' : 's'}${a.size ? ' · ' + fmtBytes(a.size) : ''}</span></div></button>`).join('');
+  const albums = app.lib.albums, editing = app.libEdit;
+  const nPhotos = n => `${n} photo${n === 1 ? '' : 's'}`;
+  const cards = albums.map(a => {
+    const name = esc(a.name);
+    const th = `<div class="th" style="background-image:url('${esc(a.cover || '')}')">${a.cover ? '' : icon('image')}</div>
+      <div class="cap"><b>${name}</b><span>${nPhotos(a.count)}${a.size ? ' · ' + fmtBytes(a.size) : ''}</span></div>`;
+    return editing ? `<div class="card albumCard">${th}<div class="editbar">
+        <button class="round" data-albumact="add" data-name="${name}" aria-label="Add photos" title="Add photos">${icon('plus')}</button>
+        ${SCREEN ? '' : `<button class="round" data-albumact="rename" data-name="${name}" aria-label="Rename" title="Rename">${icon('pencil')}</button>`}
+        <button class="round danger" data-albumact="delete" data-name="${name}" aria-label="Delete" title="Delete album">${icon('trash-2')}</button></div></div>`
+      : `<button class="card albumCard" data-openalbum="${name}">${th}</button>`;
+  }).join('');
   return `<div class="row">${seg}<div class="spacer" style="flex:1"></div>
-    ${albums.length ? `<button class="btn primary" data-act="shufflePhotos">${icon('shuffle')}Shuffle all</button>` : ''}
-    <button class="btn" data-act="addPhotos">${icon('plus')}Add</button></div><div style="height:18px"></div>
+    ${albums.some(a => a.count) && !editing ? `<button class="btn primary" data-act="shufflePhotos">${icon('shuffle')}Shuffle all</button>` : ''}
+    ${editing ? '' : `<button class="btn" data-act="addPhotos">${icon('plus')}Add</button>`}
+    ${albums.length ? `<button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button>` : ''}</div>
+    ${albums.length && !editing ? `<p class="hint">Press and hold an album${SCREEN ? '' : ' (or right-click it)'} to add photos${SCREEN ? '' : ', rename it'} or delete it, or tap Edit.</p>` : ''}
+    <div style="height:18px"></div>
     ${albums.length ? `<div class="grid">${cards}</div>` : `<div class="empty"><b>No photos yet</b>Add photos from your phone: open Use your phone, or tap Add.</div>`}`;
 }
 function videoCard(v) {
@@ -159,21 +171,24 @@ function videoCard(v) {
 // ----- one photo album -----
 function albumView() {
   const a = app.lib.albums.find(x => x.name === app.album);
-  if (!a) return `<div class="empty"><b>Album not found</b>It may have been deleted or renamed.</div>`;
+  if (!a) { setTimeout(() => { app.libTab = 'photos'; app.libEdit = false; go('library'); }); return ''; }  // deleted or renamed elsewhere
   const editing = app.libEdit;
   const cur = currentItem();
-  const photos = a.photos.map(p => `<div class="ph ${cur?.kind === 'photo' && cur.id === p.id ? 'on' : ''}" style="background-image:url('${esc(p.thumb_url)}')"
-    ${editing ? '' : `data-photo="${esc(p.id)}" role="button"`}>
-    ${editing ? `<button class="round danger" data-delphoto="${esc(p.id)}">${icon('trash-2')}</button>` : ''}</div>`).join('');
-  return `<div class="row"><button class="btn primary" data-act="albumPlay">${icon('play')}Play</button>
-      <button class="btn" data-act="albumShuffle">${icon('shuffle')}Shuffle</button><div style="flex:1"></div>
-      <button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button></div>
-    ${editing ? `<div class="group" style="margin-top:16px">
-      ${SCREEN ? '' : `<div class="item"><input type="text" id="albumName" value="${esc(a.name)}" style="flex:1;min-width:180px">
-        <button class="btn" data-act="albumRename">Rename</button></div>`}
-      <div class="item"><div class="k">Delete this album<small>${a.count} photo${a.count === 1 ? '' : 's'} on the sign</small></div>
-        <button class="btn danger" data-act="albumDelete">${icon('trash-2')}Delete album</button></div></div>` : ''}
-    <div class="phgrid">${photos}</div>`;
+  const photos = a.photos.map(p => {
+    const id = esc(p.id);
+    return `<div class="ph ${cur?.kind === 'photo' && cur.id === p.id ? 'on' : ''}" style="background-image:url('${esc(p.thumb_url)}')"
+      ${editing ? '' : `data-photo="${id}" role="button"`}>
+      ${editing ? `${SCREEN ? '' : `<button class="round ren" data-renphoto="${id}" aria-label="Rename">${icon('pencil')}</button>`}
+        <button class="round danger" data-delphoto="${id}" aria-label="Delete">${icon('trash-2')}</button>
+        ${SCREEN ? '' : `<span class="phName">${esc(p.id.split('/').pop())}</span>`}` : ''}</div>`;
+  }).join('');
+  return `<div class="row">${a.count ? `<button class="btn primary" data-act="albumPlay">${icon('play')}Play</button>
+      <button class="btn" data-act="albumShuffle">${icon('shuffle')}Shuffle</button>` : ''}<div style="flex:1"></div>
+      <button class="btn" data-albumact="add" data-name="${esc(a.name)}">${icon('plus')}Add photos</button>
+      ${a.count ? `<button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button>` : ''}</div>
+    ${editing ? `<p class="hint">${SCREEN ? 'Tap the bin on a photo to delete it.' : 'Tap the pencil on a photo to rename it, or the bin to delete it.'} To rename or delete the whole album, use Edit on the album list.</p>` : ''}
+    ${a.count ? `<div class="phgrid">${photos}</div>` : `<div class="empty"><b>No photos in this album yet</b>Tap Add photos to put some in.
+      <div class="row" style="justify-content:center;margin-top:16px"><button class="btn danger" data-albumact="delete" data-name="${esc(a.name)}">${icon('trash-2')}Delete empty album</button></div></div>`}`;
 }
 let libKey = '';
 function updateLibrary() {

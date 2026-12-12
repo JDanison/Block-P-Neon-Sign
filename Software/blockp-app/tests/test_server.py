@@ -150,3 +150,42 @@ def test_tapping_a_photo_shows_it_first(sign):
         assert p["queue"][p["index"]]["id"] == "A/3.jpg" and len(p["queue"]) == 5 and p["loop"]
         assert [i["id"] for i in p["queue"]] == [f"A/{i}.jpg" for i in range(5)]   # the album in order after it
     asyncio.run(go())
+
+
+def test_deleting_what_plays_moves_on_or_goes_idle(sign):
+    photo = lambda i: {"id": f"A/{i}.jpg", "url": f"/p/{i}", "thumb_url": f"/t/{i}"}
+    album = lambda ids: {"videos": [], "albums": [{"name": "A", "photos": [photo(i) for i in ids]}]}
+    sign.lib = album(range(4))
+
+    async def go():
+        await sign.command({"type": "play_album", "name": "A", "photo": "A/2.jpg"})
+        serial = sign.player["serial"]
+        sign.lib = album([0, 1, 3])                               # the photo on screen was deleted
+        await sign.prune_queue()
+        p = sign.player
+        assert [i["id"] for i in p["queue"]] == ["A/0.jpg", "A/1.jpg", "A/3.jpg"]
+        assert p["queue"][p["index"]]["id"] == "A/3.jpg" and p["serial"] == serial + 1
+        sign.lib = album([3])                                     # another one went: the screen stays put
+        await sign.prune_queue()
+        assert sign.player["queue"][sign.player["index"]]["id"] == "A/3.jpg" and sign.player["serial"] == serial + 1
+        sign.lib = album([])                                      # the whole album went
+        await sign.prune_queue()
+        assert sign.player["mode"] == "idle"
+    asyncio.run(go())
+
+
+def test_a_queue_where_nothing_plays_stops(sign):
+    sign.lib = {"videos": [{"id": f"v{i}", "url": "", "title": "x", "kind": "other"} for i in range(3)], "albums": []}
+
+    async def go():
+        await sign.command({"type": "play_videos"})
+        for _ in range(2):
+            await sign.command({"type": "ended", "index": sign.player["index"], "error": True})
+        assert sign.player["mode"] == "playing"
+        await sign.command({"type": "ended", "index": sign.player["index"]})            # one played fine
+        await sign.command({"type": "ended", "index": sign.player["index"], "error": True})
+        assert sign.player["mode"] == "playing"
+        for _ in range(2):
+            await sign.command({"type": "ended", "index": sign.player["index"], "error": True})
+        assert sign.player["mode"] == "idle"
+    asyncio.run(go())

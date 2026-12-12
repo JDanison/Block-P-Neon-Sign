@@ -136,7 +136,7 @@ function phoneView() {
 function addView() {
   return `<div class="seg" style="margin-bottom:22px"><button class="${app.addKind !== 'photos' ? 'on' : ''}" data-addk="video">Video link</button>
     <button class="${app.addKind === 'photos' ? 'on' : ''}" data-addk="photos">Photos</button></div>
-    ${app.addKind === 'photos' ? `<div class="form"><input type="text" id="album" placeholder="Album name, for example 2024 Season">
+    ${app.addKind === 'photos' ? `<div class="form"><input type="text" id="album" placeholder="Album name, for example 2024 Season" value="${esc(app.upAlbum || '')}">
       <label class="drop" id="drop"><input type="file" id="files" accept="image/*" multiple hidden>
         <div id="dropIn">${dropHtml()}</div></label>
       <button class="btn gold" data-act="upload">${icon('download')}Upload photos</button>

@@ -67,7 +67,7 @@ vid.addEventListener('ended', () => cmd('ended', { index: app.state.player.index
 vid.addEventListener('error', () => {
   if (!vid.getAttribute('src')) return;
   toast('This video could not be played');
-  cmd('ended', { index: app.state.player.index });
+  cmd('ended', { index: app.state.player.index, error: true });
 });
 
 function showPhoto(item) {
@@ -95,7 +95,7 @@ function showPhoto(item) {
     slide = { timer: null, left: secs * 1000, start: 0, index: app.state.player.index };
     if (!app.state.player.paused && !app.state.sleeping) resumeSlide();
   };
-  img.onerror = () => { if (app.state.player.serial === serial) cmd('ended', { index: app.state.player.index }); };
+  img.onerror = () => { if (app.state.player.serial === serial) cmd('ended', { index: app.state.player.index, error: true }); };
   img.src = item.url;
 }
 function resumeSlide() {
