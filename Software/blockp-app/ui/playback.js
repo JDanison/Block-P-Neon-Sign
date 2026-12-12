@@ -74,7 +74,9 @@ function showPhoto(item) {
   const el = photos[photoFlip], other = photos[1 - photoFlip];
   photoFlip = 1 - photoFlip;
   const img = new Image();
+  const serial = app.state.player.serial;
   img.onload = () => {
+    if (app.state.player.serial !== serial) return;   // stopped or changed while it loaded: don't show it
     el._img = img;                                // kept for the frozen-frost snapshot
     el.style.backgroundImage = `url("${item.url}")`;
     const kb = S().playback.ken_burns, secs = S().playback.slide_seconds;
@@ -93,7 +95,7 @@ function showPhoto(item) {
     slide = { timer: null, left: secs * 1000, start: 0, index: app.state.player.index };
     if (!app.state.player.paused && !app.state.sleeping) resumeSlide();
   };
-  img.onerror = () => cmd('ended', { index: app.state.player.index });
+  img.onerror = () => { if (app.state.player.serial === serial) cmd('ended', { index: app.state.player.index }); };
   img.src = item.url;
 }
 function resumeSlide() {

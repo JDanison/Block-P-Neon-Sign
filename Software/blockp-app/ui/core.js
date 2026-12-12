@@ -27,10 +27,24 @@ let ws, wsReady = false;
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
   ws.onopen = () => { wsReady = true; watching = false; syncLightWatch(); setConn(); };
-  ws.onclose = () => { wsReady = false; setConn(); setTimeout(connect, 1500); };
+  const me = ws;
+  ws.onclose = () => { if (ws !== me) return; wsReady = false; setConn(); setTimeout(connect, 1500); };
   ws.binaryType = 'arraybuffer';
   ws.onmessage = e => e.data instanceof ArrayBuffer ? onFrame(new Uint8Array(e.data)) : onMessage(JSON.parse(e.data));
 }
+// A phone that was asleep or in another app can come back to a connection that died without
+// saying so, and would keep showing old state (a slideshow that already stopped). Coming back after
+// more than a few seconds, it reconnects at once and gets the whole state fresh.
+let hiddenAt = 0;
+function freshen() {
+  if (SCREEN || !hiddenAt || Date.now() - hiddenAt < 3000) { hiddenAt = 0; return; }
+  hiddenAt = 0;
+  const old = ws;
+  connect();
+  try { old?.close(); } catch { /* already gone */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else freshen(); });
+window.addEventListener('pageshow', e => { if (e.persisted) { hiddenAt = hiddenAt || 1; freshen(); } });
 const send = obj => { if (wsReady) ws.send(JSON.stringify(obj)); };
 const cmd = (type, extra = {}) => send({ type: 'cmd', cmd: { type, ...extra } });
 // The sign's screen asks for the full preview rate ("fast") whenever no video is showing: the
