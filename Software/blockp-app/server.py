@@ -285,7 +285,7 @@ class Sign:
         await self.push_state()
 
     # ---------- downloads ----------
-    async def start_download(self, url, title=None, year=None):
+    async def start_download(self, url, title=None, year=None, kind=None):
         key = f"dl{int(time.time() * 1000)}"
         self.downloads[key] = {"key": key, "url": url, "title": title or url, "progress": 0.0,
                                "status": "waiting", "error": None}
@@ -307,7 +307,7 @@ class Sign:
             self._dl_lock = self._dl_lock or asyncio.Lock()
             async with self._dl_lock:
                 self.downloads[key]["status"] = "downloading"
-                entry = await loop.run_in_executor(None, lambda: downloader.download(url, title, year, None, progress))
+                entry = await loop.run_in_executor(None, lambda: downloader.download(url, title, year, None, progress, kind))
             self.downloads.pop(key, None)
             await self.rescan()
             await self.toast(f"Added “{entry['title']}”")
@@ -341,7 +341,7 @@ class Sign:
     # ---------- backup ----------
     def backup(self):
         return {"blockp_backup": 1, "created": time.strftime("%Y-%m-%d %H:%M"), "settings": self.settings,
-                "videos": [{k: v.get(k) for k in ("id", "title", "year", "source", "order", "rotation")}
+                "videos": [{k: v.get(k) for k in ("id", "title", "year", "kind", "source", "order", "rotation")}
                            for v in self.lib["videos"]],
                 "albums": [a["name"] for a in self.lib["albums"]]}
 
@@ -355,11 +355,11 @@ class Sign:
         for v in data.get("videos", []):
             if v.get("id") in have:
                 library.edit_video(v["id"], v.get("title"), v.get("year") if v.get("year") is not None else "",
-                                   order=v.get("order"))
+                                   order=v.get("order"), kind=v.get("kind"))
                 library.set_rotation(v["id"], v.get("rotation", True))
             elif str(v.get("source") or "").startswith("http"):
                 missing += 1
-                asyncio.create_task(self.start_download(v["source"], v.get("title"), v.get("year")))
+                asyncio.create_task(self.start_download(v["source"], v.get("title"), v.get("year"), v.get("kind")))
         await self.rescan()
         self.display.set_brightness(self.settings["display"]["brightness"])
         self.audio.set(self.settings["audio"]["volume"], self.settings["audio"]["muted"])
@@ -487,7 +487,7 @@ class Sign:
             await hw.power(c.get("action", ""))
             return
         elif t == "edit_video":
-            library.edit_video(c["id"], c.get("title"), c.get("year"))
+            library.edit_video(c["id"], c.get("title"), c.get("year"), kind=c.get("kind"))
             await self.rescan()
         elif t == "delete_video":
             library.delete_video(c["id"])
@@ -512,7 +512,8 @@ class Sign:
         elif t == "download":
             url = (c.get("url") or "").strip()
             if url.startswith("http"):
-                asyncio.create_task(self.start_download(url, c.get("title") or None, c.get("year") or None))
+                asyncio.create_task(self.start_download(url, c.get("title") or None, c.get("year") or None,
+                                                        c.get("kind") or None))
                 await self.toast("Download started")
             return
         elif t == "wifi_connect":
@@ -649,6 +650,19 @@ async def api_photos_zip(request):
                                           f'attachment; filename="blockp-photos-{time.strftime("%Y-%m-%d")}.zip"'})
 
 
+async def api_video_info(request):
+    """Title, season and kind for a link, so the Add page can fill them in before downloading."""
+    url = (request.query.get("url") or "").strip()
+    if not url.startswith("http"):
+        return web.json_response({"ok": False, "error": "Not a link"}, status=400)
+    try:
+        info = await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, downloader.lookup, url), 30)
+    except Exception as e:
+        print("video lookup failed:", type(e).__name__, str(e)[:200], flush=True)
+        return web.json_response({"ok": False, "error": "Couldn’t read that link"}, status=502)
+    return web.json_response({"ok": True, **info})
+
+
 async def api_wifi(request):
     return web.json_response(await hw.wifi_scan())
 
@@ -743,6 +757,7 @@ def make_app():
     app.router.add_get("/api/health", api_health)
     app.router.add_get("/api/qr.svg", api_qr)
     app.router.add_get("/api/wifi", api_wifi)
+    app.router.add_get("/api/video_info", api_video_info)
     app.router.add_post("/api/upload", api_upload)
     app.router.add_get("/api/backup", api_backup)
     app.router.add_post("/api/restore", api_restore)

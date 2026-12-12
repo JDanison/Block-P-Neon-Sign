@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+import meta
+
 LIBRARY = Path(os.environ.get("BLOCKP_LIBRARY", Path.home() / "blockp" / "library"))
 VIDEOS, PHOTOS, CACHE = LIBRARY / "videos", LIBRARY / "photos", LIBRARY / "cache"
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
@@ -26,6 +28,8 @@ def videos() -> list[dict]:
             e["thumb_url"] = f"/media/videos/{e['thumb']}" if e.get("thumb") else None
             e.setdefault("rotation", True)           # in "Play all" and startup playback
             e.setdefault("order", 0)
+            if e.get("kind") not in meta.KINDS:      # videos added before kinds existed: guess from the title
+                e["kind"] = meta.kind_from(e.get("title", ""))
             out.append(e)
     # Newest season first; within a season, your own order (Edit mode arrows), then title
     out.sort(key=lambda e: (-(e.get("year") or 0), e.get("order", 0), e.get("title", "").lower()))
@@ -148,7 +152,7 @@ def scan() -> dict:
     return {"videos": videos(), "albums": albums()}
 
 
-def edit_video(vid: str, title=None, year=None, order=None):
+def edit_video(vid: str, title=None, year=None, order=None, kind=None):
     f = VIDEOS / f"{vid}.json"
     e = json.loads(f.read_text(encoding="utf-8"))
     if title is not None:
@@ -157,6 +161,8 @@ def edit_video(vid: str, title=None, year=None, order=None):
         e["year"] = int(year) if str(year).strip() else None
     if order is not None:
         e["order"] = int(order)
+    if kind in meta.KINDS:
+        e["kind"] = kind
     _write_entry(vid, e)
 
 

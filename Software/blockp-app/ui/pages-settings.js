@@ -122,11 +122,61 @@ function addView() {
       <button class="btn gold" data-act="upload">${icon('download')}Upload photos</button>
       <div class="upBar" id="upBar" hidden><div></div></div>
       <div id="upMsg" style="color:var(--text-2)"></div></div>`
-    : `<div class="form"><input type="url" id="url" placeholder="YouTube link">
-      <input type="text" id="vtitle" placeholder="Title (optional), for example 2023 Halftime: Hail Purdue">
-      <input type="number" id="vyear" placeholder="Season year (optional)">
+    : `<div class="form"><input type="url" id="url" placeholder="YouTube link" value="${esc(app.addForm.url)}">
+      <div id="vInfo">${videoInfoHtml()}</div>
+      <input type="text" id="vtitle" placeholder="Title, for example 2023 Halftime: Hail Purdue" value="${esc(app.addForm.title)}">
+      <div class="row seasonRow"><input type="number" id="vyear" placeholder="Season start year, for example 2022" value="${esc(app.addForm.year ?? '')}">
+        <span class="seasonLab" id="vSeason">${esc(seasonLabel(app.addForm.year))}</span></div>
+      <div class="seg kindSeg" id="vKind">${kindSegHtml(app.addForm.kind, 'addKindPick')}</div>
       <button class="btn gold" data-act="download">${icon('download')}Download to the sign</button>
-      <div style="color:var(--text-2)">The video is saved on the sign, so it plays without the internet.</div></div>`}`;
+      <div style="color:var(--text-2)">Paste a link and the title, season and kind fill in by themselves; change any of them first if you like. The video is saved on the sign, so it plays without the internet.</div></div>`}`;
+}
+
+// ----- video details: season and kind -----
+// Seasons are named by the year they start (2022 = the 2022-2023 season); the server's meta.py
+// guesses them, and the kind (halftime, pregame, other), from the YouTube link.
+const KINDS = { halftime: 'Halftime', pregame: 'Pregame', other: 'Other' };
+const seasonLabel = y => (y = parseInt(y, 10)) ? `${y}-${y + 1} season` : '';
+const kindSegHtml = (cur, act) => Object.entries(KINDS).map(([k, n]) =>
+  `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('');
+app.addForm = { url: '', title: '', year: null, kind: 'other', info: null, status: '', touched: {} };
+function videoInfoHtml() {
+  const f = app.addForm;
+  if (f.status === 'loading') return `<div class="vInfo"><div class="spin" style="width:22px;height:22px"></div><span>Reading the link…</span></div>`;
+  if (f.status === 'failed') return `<div class="vInfo"><span>Couldn’t read that link. You can still fill in the details and download it.</span></div>`;
+  const i = f.info;
+  if (!i) return '';
+  const d = i.upload_date ? `${i.upload_date.slice(0, 4)}-${i.upload_date.slice(4, 6)}-${i.upload_date.slice(6, 8)}` : '';
+  return `<div class="vInfo">${i.thumbnail ? `<img src="${esc(i.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}
+    <div><b>${esc(i.title)}</b><span>${esc([i.uploader, d && 'uploaded ' + d, i.duration && fmt(i.duration)].filter(Boolean).join(' · '))}</span></div></div>`;
+}
+let infoTimer = null, infoFor = '';
+function lookupVideo(url) {
+  url = url.trim();
+  if (!/^https?:\/\/\S+\.\S+/.test(url) || url === infoFor) return;
+  infoFor = url;
+  const f = app.addForm;
+  f.status = 'loading'; f.info = null;
+  const box = $('#vInfo'); if (box) box.innerHTML = videoInfoHtml();
+  fetch('/api/video_info?url=' + encodeURIComponent(url)).then(r => r.json()).then(r => {
+    if (infoFor !== url) return;                  // a newer link was pasted meanwhile
+    if (!r.ok) { f.status = 'failed'; } else {
+      f.status = ''; f.info = r;
+      if (!f.touched.title) f.title = r.title || '';       // never overwrite what was typed
+      if (!f.touched.year) f.year = r.year;
+      if (!f.touched.kind) f.kind = r.kind || 'other';
+    }
+    fillAddForm();
+  }).catch(() => { if (infoFor === url) { f.status = 'failed'; fillAddForm(); } });
+}
+function fillAddForm() {
+  const f = app.addForm, box = $('#vInfo');
+  if (!box) return;
+  box.innerHTML = videoInfoHtml();
+  $('#vtitle').value = f.title;
+  $('#vyear').value = f.year ?? '';
+  $('#vSeason').textContent = seasonLabel(f.year);
+  $('#vKind').innerHTML = kindSegHtml(f.kind, 'addKindPick');
 }
 
 // The photo picker: a drop zone instead of the browser's own "Choose Files" button. Tap it to pick

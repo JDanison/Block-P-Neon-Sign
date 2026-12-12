@@ -111,11 +111,19 @@ function libraryView() {
       <b>${esc(d.title)}</b><span>${d.status === 'failed' ? esc('Failed. If downloads keep failing, update the downloader in Settings.') : `${esc(d.status)} ${Math.round(d.progress * 100)}%`}</span>
       ${d.status !== 'failed' ? `<div class="bar"><i style="width:${(d.progress * 100).toFixed(0)}%"></i></div>` : ''}</div>
       ${d.status === 'failed' ? `<button class="round" data-clear="${d.key}">${icon('x')}</button>` : ''}</div>`).join('');
+    // Filter by kind of performance (halftime, pregame, other); the chips only show when there's a choice
+    const counts = { halftime: 0, pregame: 0, other: 0 };
+    vids.forEach(v => counts[v.kind || 'other']++);
+    const kinds = Object.keys(counts).filter(k => counts[k]);
+    if (!kinds.includes(app.libKind)) app.libKind = 'all';
+    const shown = app.libKind === 'all' ? vids : vids.filter(v => (v.kind || 'other') === app.libKind);
+    const filter = kinds.length > 1 ? `<div class="chips kindChips"><button class="chip ${app.libKind === 'all' ? 'on' : ''}" data-act="libKind" data-v="all">All <i>${vids.length}</i></button>
+      ${kinds.map(k => `<button class="chip ${app.libKind === k ? 'on' : ''}" data-act="libKind" data-v="${k}">${KINDS[k]} <i>${counts[k]}</i></button>`).join('')}</div>` : '';
     let groups = '';
     const byYear = {};
-    vids.forEach(v => (byYear[v.year || 'Other'] ||= []).push(v));
+    shown.forEach(v => (byYear[v.year || 'Other'] ||= []).push(v));
     for (const y of Object.keys(byYear).sort((a, b) => (a === 'Other') - (b === 'Other') || b - a)) {
-      groups += `<h3>${esc(y)}</h3><div class="grid">${byYear[y].map(videoCard).join('')}</div>`;
+      groups += `<h3>${esc(y === 'Other' ? 'Season not set' : `${y}-${+y + 1}`)}</h3><div class="grid">${byYear[y].map(videoCard).join('')}</div>`;
     }
     const empty = !vids.length ? `<div class="empty"><b>No videos yet</b>Add show videos from your phone: open Use your phone, or tap Add.</div>` : '';
     const editing = app.libEdit;
@@ -125,7 +133,7 @@ function libraryView() {
       ${editing ? '' : `<button class="btn" data-act="addVideo">${icon('plus')}Add</button>`}
       ${vids.length ? `<button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button>` : ''}</div>
       ${editing ? '<p class="hint">Use the arrows to reorder each season. Videos switched off are skipped by Play all and at startup, but you can still play them by tapping.</p>' : ''}
-      <div style="height:18px"></div>${dls}${empty}${groups}`;
+      <div style="height:18px"></div>${dls}${empty}${filter}${groups}`;
   }
   const albums = app.lib.albums;
   const cards = albums.map(a => `<button class="card" data-openalbum="${esc(a.name)}"><div class="th" style="background-image:url('${esc(a.cover || '')}')"></div>
@@ -146,7 +154,7 @@ function videoCard(v) {
       <button class="round danger" data-del="${id}">${icon('trash-2')}</button></div>` : '';
   return `<div class="card ${off ? 'dim' : ''}" data-play="${id}" role="button"><div class="th" style="background-image:url('${esc(v.thumb_url || '')}')">
     ${v.duration ? `<span class="badge">${fmt(v.duration)}</span>` : ''}${playing ? '<span class="playing">PLAYING</span>' : ''}</div>
-    <div class="cap"><b>${esc(v.title)}</b><span>${esc(v.year || '')}${off ? ' · not in Play all' : ''}</span></div>
+    <div class="cap"><b>${esc(v.title)}</b><span>${esc(KINDS[v.kind] || 'Other')}${off ? ' · not in Play all' : ''}</span></div>
     ${app.libEdit ? '' : `<button class="more" data-more="${id}">${icon('pencil')}</button>`}${edit}</div>`;
 }
 

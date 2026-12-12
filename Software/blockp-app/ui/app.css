@@ -409,3 +409,16 @@ body.remote #sleepCover { display: none; }
 .thumbs .moreN { display: grid; place-items: center; font-weight: 700; color: var(--text-2); }
 .upBar { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
 .upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }
+
+/* Add video: link preview, season and kind */
+.vInfo { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: var(--tile); color: var(--text-2); }
+.vInfo img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; flex: none; }
+.vInfo b { display: block; color: var(--text); font-size: 17px; margin-bottom: 4px; }
+.vInfo span { font-size: 15px; }
+.seasonRow { gap: 14px; flex-wrap: nowrap; }
+.seasonRow input { flex: 1; min-width: 0; }
+.seasonLab { color: var(--gold-hi); font-weight: 600; white-space: nowrap; min-width: 150px; }
+.kindSeg { align-self: flex-start; }
+.kindChips { margin-bottom: 6px; }
+.kindChips i { font-style: normal; color: var(--text-3); margin-left: 4px; }
+.chip.on i { color: inherit; opacity: .6; }

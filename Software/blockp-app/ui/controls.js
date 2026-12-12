@@ -197,10 +197,15 @@ function bind() {
       case 'settings': return go('settings');
       case 'addVideo': app.addKind = SCREEN ? 'qr-add' : 'video'; return go(SCREEN ? 'phone' : 'add');
       case 'addPhotos': app.addKind = SCREEN ? 'qr-add' : 'photos'; return go(SCREEN ? 'phone' : 'add');
+      case 'addKindPick': app.addForm.kind = d.v; app.addForm.touched.kind = true;
+        return $$('#vKind button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v));
+      case 'libKind': app.libKind = d.v; return render();
       case 'download': {
         const url = $('#url').value.trim();
         if (!url) return toast('Paste a video link first');
-        cmd('download', { url, title: $('#vtitle').value.trim(), year: +$('#vyear').value || null });
+        cmd('download', { url, title: $('#vtitle').value.trim(), year: +$('#vyear').value || null, kind: app.addForm.kind });
+        app.addForm = { url: '', title: '', year: null, kind: 'other', info: null, status: '', touched: {} };
+        infoFor = '';
         app.libTab = 'videos'; return go('library');
       }
       case 'upload': return upload();
@@ -231,6 +236,14 @@ function bind() {
   $$('[data-presetname]').forEach(i => i.addEventListener('change', () => {
     if (i.value.trim()) cmd('preset_rename', { id: i.dataset.presetname, name: i.value.trim() });
   }));
+  const urlIn = $('#url');
+  if (urlIn) {
+    const f = app.addForm;
+    urlIn.addEventListener('input', () => { f.url = urlIn.value; clearTimeout(infoTimer); infoTimer = setTimeout(() => lookupVideo(urlIn.value), 500); });
+    urlIn.addEventListener('change', () => lookupVideo(urlIn.value));
+    $('#vtitle').addEventListener('input', e => { f.title = e.target.value; f.touched.title = true; });
+    $('#vyear').addEventListener('input', e => { f.year = parseInt(e.target.value, 10) || null; f.touched.year = true; $('#vSeason').textContent = seasonLabel(f.year); });
+  }
   const drop = $('#drop');
   if (drop) {
     $('#files').addEventListener('change', e => { addUpFiles(e.target.files); e.target.value = ''; });
@@ -255,15 +268,21 @@ async function videoMenu(id) {
   if (!v) return;
   const d = document.createElement('div');
   d.className = 'dialog';
-  d.innerHTML = `<div class="box glass"><b>${esc(v.title)}</b><p>${esc(v.year || '')}</p>
+  let kind = v.kind || 'other';
+  d.innerHTML = `<div class="box glass"><b>${esc(v.title)}</b><p>${esc([seasonLabel(v.year), KINDS[kind]].filter(Boolean).join(' · '))}</p>
     ${SCREEN ? '' : `<div class="form" style="margin-bottom:16px;text-align:left"><input type="text" id="eTitle" value="${esc(v.title)}">
-      <input type="number" id="eYear" value="${esc(v.year || '')}" placeholder="Season year"></div>`}
+      <div class="row seasonRow"><input type="number" id="eYear" value="${esc(v.year || '')}" placeholder="Season start year">
+        <span class="seasonLab" id="eSeason">${esc(seasonLabel(v.year))}</span></div>
+      <div class="seg kindSeg" id="eKind">${kindSegHtml(kind, 'eKind')}</div></div>`}
     <div class="row"><button class="btn" data-a="cancel">Close</button>${SCREEN ? '' : '<button class="btn primary" data-a="save">Save</button>'}
     <button class="btn danger" data-a="del">${icon('trash-2')}Delete</button></div></div>`;
+  $('#eYear', d)?.addEventListener('input', e => { $('#eSeason', d).textContent = seasonLabel(e.target.value); });
   d.addEventListener('click', async e => {
+    const k = e.target.closest('[data-act="eKind"]');
+    if (k) { e.stopPropagation(); kind = k.dataset.v; $$('#eKind button', d).forEach(b => b.classList.toggle('on', b === k)); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a && e.target !== d) return;
-    if (a === 'save') cmd('edit_video', { id, title: $('#eTitle', d).value, year: $('#eYear', d).value });
+    if (a === 'save') cmd('edit_video', { id, title: $('#eTitle', d).value, year: $('#eYear', d).value, kind });
     if (a === 'del') { d.remove(); if (await confirmBox('Delete this video?', v.title, 'Delete', true)) cmd('delete_video', { id }); return; }
     d.remove();
   });

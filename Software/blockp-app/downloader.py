@@ -3,10 +3,12 @@ never depends on the internet. Saves <library>/videos/<id>.mp4, <id>.jpg and <id
 
 Command line:  python downloader.py <url> [--title "2023 Halftime"] [--year 2023] [--clip 0-30]
 """
-import argparse, json, os, re, subprocess, time
+import argparse, json, os, subprocess, time
 from pathlib import Path
 
 import yt_dlp
+
+import meta
 
 LIBRARY = Path(os.environ.get("BLOCKP_LIBRARY", Path.home() / "blockp" / "library"))
 VIDEOS = LIBRARY / "videos"
@@ -61,8 +63,16 @@ def optimize(video: Path, progress=None):
     raise RuntimeError("could not convert the video for smooth playback")
 
 
+def lookup(url: str) -> dict:
+    """The link's details without downloading it (a second or two): meta.suggest() of its info."""
+    opts = {"noplaylist": True, "quiet": True, "no_warnings": True, "skip_download": True,
+            "js_runtimes": {"node": {}}}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        return meta.suggest(ydl.extract_info(url, download=False))
+
+
 def download(url: str, title: str | None = None, year: int | None = None, clip: str | None = None,
-             progress=None) -> dict:
+             progress=None, kind: str | None = None) -> dict:
     """Download url and return its library entry. progress(fraction 0..1, status text) is called as it goes."""
     VIDEOS.mkdir(parents=True, exist_ok=True)
 
@@ -108,10 +118,13 @@ def download(url: str, title: str | None = None, year: int | None = None, clip: 
             progress(0.0, "optimizing")
         optimize(video, progress)
     upload = info.get("upload_date") or ""
+    title = title or info.get("title") or vid
     entry = {
         "id": vid,
-        "title": title or info.get("title") or vid,
-        "year": year or (int(upload[:4]) if re.fullmatch(r"\d{8}", upload) else None),
+        "title": title,
+        "year": year or meta.season_from(info.get("title") or "", upload),
+        "kind": kind if kind in meta.KINDS else meta.kind_from(title),
+        "upload_date": upload or None,
         "duration": info.get("duration") if not clip else None,
         "source": url,
         "uploader": info.get("uploader"),
@@ -130,7 +143,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("url")
     ap.add_argument("--title")
-    ap.add_argument("--year", type=int)
+    ap.add_argument("--year", type=int, help="season start year (2022 = the 2022-2023 season)")
+    ap.add_argument("--kind", choices=meta.KINDS, help="halftime, pregame or other (guessed from the title if left out)")
     ap.add_argument("--clip", help="only download this many seconds, e.g. 0-30")
     a = ap.parse_args()
     last = [-1]
@@ -139,5 +153,5 @@ if __name__ == "__main__":
         if pct >= last[0] + 10 or status != "downloading":
             last[0] = pct
             print(f"  {status} {pct}%", flush=True)
-    e = download(a.url, a.title, a.year, a.clip, show)
+    e = download(a.url, a.title, a.year, a.clip, show, a.kind)
     print(json.dumps(e, indent=2))

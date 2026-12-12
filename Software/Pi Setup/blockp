@@ -51,7 +51,7 @@ case "$1 $2" in
     echo "       blockp kiosk on|off        sign app at boot, or the normal desktop"
     echo "       blockp restart             reload the screen"
     echo "       blockp restart-server      restart the sign server"
-    echo "       blockp add <link> [--title T] [--year Y]   download a video to the sign"
+    echo "       blockp add <link> [--title T] [--year Y] [--kind halftime|pregame|other]   download a video"
     echo "       blockp logs                recent server messages"
     echo "       blockp ledtest sections|white|off   strip test: each section in turn, or full white to measure current"
     echo "       blockp status              services, self-check and warnings" ;;
