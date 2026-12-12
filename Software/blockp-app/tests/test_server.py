@@ -137,3 +137,16 @@ def test_shuffle_uses_and_remembers_the_mix(sign):
         await sign.command({"type": "play_videos", "shuffle": True, "kinds": []})
         assert sign.settings["shuffle"]["kinds"] == ["halftime", "pregame", "other"]   # never an empty mix
     asyncio.run(go())
+
+
+def test_tapping_a_photo_shows_it_first(sign):
+    photo = lambda i: {"id": f"A/{i}.jpg", "url": f"/p/{i}", "thumb_url": f"/t/{i}"}
+    sign.lib = {"videos": [], "albums": [{"name": "A", "photos": [photo(i) for i in range(5)]},
+                                         {"name": "B", "photos": [photo(9)]}]}
+
+    async def go():
+        await sign.command({"type": "play_album", "name": "A", "photo": "A/3.jpg", "shuffle": True})
+        p = sign.player
+        assert p["queue"][p["index"]]["id"] == "A/3.jpg" and len(p["queue"]) == 5 and p["loop"]
+        assert [i["id"] for i in p["queue"]] == [f"A/{i}.jpg" for i in range(5)]   # the album in order after it
+    asyncio.run(go())

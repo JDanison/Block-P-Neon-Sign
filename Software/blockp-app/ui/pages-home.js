@@ -161,7 +161,9 @@ function albumView() {
   const a = app.lib.albums.find(x => x.name === app.album);
   if (!a) return `<div class="empty"><b>Album not found</b>It may have been deleted or renamed.</div>`;
   const editing = app.libEdit;
-  const photos = a.photos.map(p => `<div class="ph" style="background-image:url('${esc(p.thumb_url)}')">
+  const cur = currentItem();
+  const photos = a.photos.map(p => `<div class="ph ${cur?.kind === 'photo' && cur.id === p.id ? 'on' : ''}" style="background-image:url('${esc(p.thumb_url)}')"
+    ${editing ? '' : `data-photo="${esc(p.id)}" role="button"`}>
     ${editing ? `<button class="round danger" data-delphoto="${esc(p.id)}">${icon('trash-2')}</button>` : ''}</div>`).join('');
   return `<div class="row"><button class="btn primary" data-act="albumPlay">${icon('play')}Play</button>
       <button class="btn" data-act="albumShuffle">${icon('shuffle')}Shuffle</button><div style="flex:1"></div>

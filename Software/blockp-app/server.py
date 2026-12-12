@@ -439,7 +439,9 @@ class Sign:
                 await self.play(self.shuffle_items(), loop=True, shuffle=True)
         elif t == "play_album":
             albums = [a for a in self.lib["albums"] if a["name"] == c.get("name")] if c.get("name") else self.lib["albums"]
-            await self.play(self.photo_items(albums), loop=True, shuffle=c.get("shuffle", False))
+            items = self.photo_items(albums)
+            start = next((i for i, p in enumerate(items) if p["id"] == c.get("photo")), 0)   # a tapped photo shows first
+            await self.play(items, start=start, loop=True, shuffle=c.get("shuffle", False) and not c.get("photo"))
         elif t == "next":
             await self.step(1)
         elif t == "prev":

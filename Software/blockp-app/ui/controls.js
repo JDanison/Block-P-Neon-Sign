@@ -55,7 +55,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
@@ -87,6 +87,7 @@ function bind() {
     if (d.more) { e.stopPropagation(); return videoMenu(d.more); }
     if (d.play) { cmd('play_video', { id: d.play, continue: true }); return closeSheet(); }
     if (d.album) { cmd('play_album', { name: d.album }); return closeSheet(); }
+    if (d.photo) { cmd('play_album', { name: app.album, photo: d.photo }); return SCREEN ? closeSheet() : toast('Showing on the sign'); }
     if (d.tab) { app.libTab = d.tab; app.libEdit = false; return render(); }
     if (d.mode) return cmd('lights', { mode: d.mode, on: true });
     if (d.color) return cmd('lights', { color: d.color, on: true });

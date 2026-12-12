@@ -213,7 +213,7 @@ function update(fromRender = false) {
   else if (app.view === 'lights') { if (!fromRender && lightsKey() !== app.lightsKey) render(); else updateLights(); }
   else if (app.view === 'schedule') { if (!fromRender && schedKey() !== app.schedKey) render(); }
   else if (app.view === 'settings') updateSettings();
-  else if (app.view === 'library') { if (!fromRender) updateLibrary(); }
+  else if (app.view === 'library' || app.view === 'album') { if (!fromRender) updateLibrary(); }
   else if (app.view === 'wifi') { if (!fromRender) render(); }
   else if (app.view === 'album') { if (!fromRender) render(); }
 }

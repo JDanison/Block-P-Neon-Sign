@@ -235,6 +235,9 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: v
 .rot.on { background: rgba(52, 199, 89, .2); color: #4cd964; }
 .phgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 18px; }
 .ph { aspect-ratio: 1; border-radius: 14px; background: #222 center / cover; position: relative; }
+.ph[data-photo] { cursor: pointer; }
+.ph[data-photo]:active { transform: scale(.96); }
+.ph.on { box-shadow: 0 0 0 3px var(--gold, #cfb991); }
 .ph .round { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; font-size: 18px; background: rgba(0, 0, 0, .6); }
 
 /* settings */
