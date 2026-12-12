@@ -167,7 +167,8 @@ function videoInfoHtml() {
   if (!i) return '';
   const d = i.upload_date ? `${i.upload_date.slice(0, 4)}-${i.upload_date.slice(4, 6)}-${i.upload_date.slice(6, 8)}` : '';
   return `<div class="vInfo">${i.thumbnail ? `<img src="${esc(i.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ''}
-    <div><b>${esc(i.title)}</b><span>${esc([i.uploader, d && 'uploaded ' + d, i.duration && fmt(i.duration)].filter(Boolean).join(' · '))}</span></div></div>`;
+    <div><b>${esc(i.title)}</b><span>${esc([i.uploader, d && 'uploaded ' + d, i.duration && fmt(i.duration)].filter(Boolean).join(' · '))}</span>
+    ${i.existing ? `<span class="already">${icon('info')}Already on the sign as “${esc(i.existing.title)}”</span>` : ''}</div></div>`;
 }
 let infoTimer = null, infoFor = '';
 function lookupVideo(url) {

@@ -434,3 +434,5 @@ body.remote #sleepCover { display: none; }
 .stBar .o, .stKey i.o { background: rgba(255, 255, 255, .35); }
 .stKey { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 15px; margin-bottom: 6px; }
 .stKey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.vInfo .already { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #ffb020; font-weight: 600; }
+.vInfo .already .ic { width: 18px; height: 18px; }

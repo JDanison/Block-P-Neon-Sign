@@ -200,6 +200,12 @@ function bind() {
         return $$('#vKind button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v));
       case 'libKind': app.libKind = d.v; return render();
       case 'download': {
+        const ex = app.addForm.info?.existing;
+        if (ex && !d.again) {
+          return confirmBox('This video is already on the sign',
+            `“${ex.title}” is already in your library. Downloading it again replaces it, and its title, season and kind become what's filled in here.`,
+            'Download again').then(ok => { if (ok) { t.dataset.again = '1'; t.click(); delete t.dataset.again; } });
+        }
         const url = $('#url').value.trim();
         if (!url) return toast('Paste a video link first');
         cmd('download', { url, title: $('#vtitle').value.trim(), year: +$('#vyear').value || null, kind: app.addForm.kind });
@@ -288,11 +294,27 @@ async function videoMenu(id) {
   document.body.append(d);
 }
 
-function upload() {
-  const files = app.upFiles, msg = $('#upMsg'), bar = $('#upBar');
+async function upload() {
+  let files = app.upFiles;
+  const msg = $('#upMsg'), bar = $('#upBar'), album = $('#album').value.trim() || 'Photos';
   if (!files.length) return toast('Choose photos first');
+  // Ask first if any are already in this album
+  try {
+    const c = await (await fetch('/api/upload/check', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ album, files: files.map(f => ({ name: f.name, size: f.size })) }) })).json();
+    const nd = c.duplicates.length, nc = c.conflicts.length;
+    if (nd || nc) {
+      const parts = [];
+      if (nd) parts.push(`${nd} of these ${nd === 1 ? 'is' : 'are'} already in “${album}”${nd <= 3 ? ` (${c.duplicates.join(', ')})` : ''}.`);
+      if (nc) parts.push(`${nc} ${nc === 1 ? 'has' : 'have'} the same name as a different photo already there; ${nc === 1 ? 'it' : 'they'}'ll be saved alongside it with “(2)” added, never over it.`);
+      const choice = await choiceBox('Some photos are already there', parts.join(' '), [
+        ['cancel', 'Cancel'], ...(nd && nd < files.length ? [['skip', 'Skip duplicates']] : []), ['all', nd ? 'Upload all anyway' : 'Upload', 'primary']]);
+      if (!choice || choice === 'cancel') return;
+      if (choice === 'skip') { const dup = new Set(c.duplicates); files = files.filter(f => !dup.has(f.name)); }
+    }
+  } catch { /* the check is a courtesy: upload anyway if it fails */ }
   const fd = new FormData();
-  fd.append('album', $('#album').value.trim() || 'Photos');
+  fd.append('album', album);
   files.forEach(f => fd.append('file', f, f.name));
   msg.textContent = `Uploading ${files.length} photo${files.length === 1 ? '' : 's'}…`;
   bar.hidden = false; bar.firstElementChild.style.width = '0%';

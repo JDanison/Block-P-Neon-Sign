@@ -196,14 +196,42 @@ def delete_video(vid: str):
             p.unlink()
 
 
+def _safe_album(album: str) -> str:
+    return "".join(c for c in album if c.isalnum() or c in " -_").strip() or "Photos"
+
+
+def _safe_name(filename: str) -> str:
+    return "".join(c for c in Path(filename).name if c.isalnum() or c in ".-_ ").strip() or "photo.jpg"
+
+
+def check_uploads(album: str, files: list[dict]) -> dict:
+    """Before an upload: which photos ([{"name", "size"}]) are already in the album. Same name and
+    same size is taken as the same photo ("duplicates"); same name but a different size is a
+    different photo that happens to share the name ("conflicts", saved as "name (2)")."""
+    d = PHOTOS / _safe_album(album)
+    dup, clash = [], []
+    for f in files:
+        p = d / _safe_name(str(f.get("name", "")))
+        if p.is_file():
+            (dup if p.stat().st_size == int(f.get("size") or -1) else clash).append(f.get("name"))
+    return {"duplicates": dup, "conflicts": clash}
+
+
 def save_upload(album: str, filename: str, data: bytes) -> str:
-    safe_album = "".join(c for c in album if c.isalnum() or c in " -_").strip() or "Photos"
-    safe_name = "".join(c for c in Path(filename).name if c.isalnum() or c in ".-_ ").strip() or "photo.jpg"
+    """Save one uploaded photo. The same photo again (same name and size) replaces itself; a
+    different photo with a name that's already taken is saved as "name (2)" instead of
+    overwriting the one that's there."""
+    safe_album, safe_name = _safe_album(album), _safe_name(filename)
     if Path(safe_name).suffix.lower() not in PHOTO_EXT:
         raise ValueError("not a photo")
     d = PHOTOS / safe_album
     d.mkdir(parents=True, exist_ok=True)
     dest = d / safe_name
+    n = 2
+    while dest.exists() and dest.stat().st_size != len(data):
+        dest = d / f"{Path(safe_name).stem} ({n}){Path(safe_name).suffix}"
+        n += 1
+    safe_name = dest.name
     tmp = dest.with_suffix(dest.suffix + ".part")
     with open(tmp, "wb") as f:
         f.write(data)

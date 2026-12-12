@@ -44,7 +44,7 @@ def kind_from(title=""):
 def suggest(info):
     """What the Add page fills in, from yt-dlp's info for a link."""
     title = (info.get("title") or "").strip()
-    return {"title": title, "year": season_from(title, info.get("upload_date") or ""),
+    return {"id": info.get("id"), "title": title, "year": season_from(title, info.get("upload_date") or ""),
             "kind": kind_from(title), "upload_date": info.get("upload_date"),
             "thumbnail": info.get("thumbnail"), "duration": info.get("duration"),
             "uploader": info.get("uploader")}

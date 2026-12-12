@@ -5,6 +5,7 @@ ssh, which Windows 10 and later include).
     python deploy.py                 run the tests, copy the app to the Pi, restart, check it
     python deploy.py --skip-tests    the same without running the tests first
     python deploy.py --rollback      put back the version that was running before the last deploy
+    python deploy.py --force         don't wait for video downloads in progress to finish
     python deploy.py --host pi@192.168.1.50   if blockp.local doesn't resolve
 
 On the Pi it keeps the last 5 versions in ~/blockp/backups, installs Python packages only when
@@ -22,6 +23,16 @@ SKIP_DIRS = {"__pycache__", "tests", "font-src", ".pytest_cache"}
 REMOTE = r"""
 set -e
 cd ~/blockp
+# A restart cuts off downloads in progress, so wait for them (up to 10 minutes) unless --force
+if [ "$FORCE" != 1 ]; then
+  for i in $(seq 1 120); do
+    n=$(curl -sf http://127.0.0.1/api/state | python3 -c 'import json,sys; print(sum(d.get("status") != "failed" for d in json.load(sys.stdin).get("downloads", [])))' 2>/dev/null || echo 0)
+    [ "$n" = 0 ] && break
+    [ $i = 1 ] && echo "Waiting for $n video download(s) to finish before restarting..."
+    [ $i = 120 ] && { echo "Downloads still running after 10 minutes. Try again later, or use --force."; exit 1; }
+    sleep 5
+  done
+fi
 mkdir -p backups incoming
 stamp=$(date +%Y%m%d-%H%M%S)
 
@@ -132,6 +143,7 @@ def main():
     ap.add_argument("--host", default="pi@blockp.local")
     ap.add_argument("--skip-tests", action="store_true")
     ap.add_argument("--rollback", action="store_true")
+    ap.add_argument("--force", action="store_true", help="restart even if videos are downloading")
     a = ap.parse_args()
 
     if not a.rollback:
@@ -145,7 +157,7 @@ def main():
         if ssh(a.host, "mkdir -p ~/blockp/incoming && cat > ~/blockp/incoming/app.tgz", data) != 0:
             sys.exit("Couldn't reach the Pi. Is it on, and does 'ssh " + a.host + "' work?")
     mode = "rollback" if a.rollback else "deploy"
-    sys.exit(ssh(a.host, f"MODE={mode} bash -s", REMOTE.encode()))
+    sys.exit(ssh(a.host, f"MODE={mode} FORCE={int(a.force)} bash -s", REMOTE.encode()))
 
 
 if __name__ == "__main__":

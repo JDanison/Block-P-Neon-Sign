@@ -97,3 +97,19 @@ def test_storage_totals(tmp_path, monkeypatch):
     assert s["videos"] == {"count": 1, "bytes": 1000, "avg": 1000}
     assert s["photos"]["count"] == 3 and s["photos"]["bytes"] == 300 and s["cache"] == 10
     assert s["free"] > 0 and s["total"] >= s["used"]
+
+
+def test_photo_uploads_never_overwrite_a_different_photo(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "PHOTOS", tmp_path)
+    assert library.save_upload("Trip", "IMG_1.jpg", b"aaaa") == "Trip/IMG_1.jpg"
+    c = library.check_uploads("Trip", [{"name": "IMG_1.jpg", "size": 4}, {"name": "IMG_1.jpg", "size": 9},
+                                      {"name": "new.jpg", "size": 4}])
+    assert c == {"duplicates": ["IMG_1.jpg"], "conflicts": ["IMG_1.jpg"]}
+    assert library.save_upload("Trip", "IMG_1.jpg", b"aaaa") == "Trip/IMG_1.jpg"          # same photo: replaces itself
+    assert library.save_upload("Trip", "IMG_1.jpg", b"bbbbbbbbb") == "Trip/IMG_1 (2).jpg"  # different photo: kept apart
+    assert library.save_upload("Trip", "IMG_1.jpg", b"ccccccc") == "Trip/IMG_1 (3).jpg"
+    assert (tmp_path / "Trip" / "IMG_1.jpg").read_bytes() == b"aaaa"
+
+
+def test_suggest_carries_the_video_id():
+    assert meta.suggest({"id": "abc", "title": "x"})["id"] == "abc"

@@ -158,6 +158,22 @@ function confirmBox(title, text, ok = 'OK', danger = false) {
   });
 }
 
+// A choice of several buttons: choiceBox(title, text, [[value, label, cls], ...]). Resolves to the
+// chosen value, or null if dismissed.
+function choiceBox(title, text, choices) {
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.className = 'dialog';
+    d.innerHTML = `<div class="box glass"><b>${esc(title)}</b><p>${esc(text)}</p><div class="row" style="flex-wrap:wrap;justify-content:center">
+      ${choices.map(([v, l, c], i) => `<button class="btn ${c || ''}" data-a="${i}">${esc(l)}</button>`).join('')}</div></div>`;
+    d.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]');
+      if (a || e.target === d) { d.remove(); res(a ? choices[+a.dataset.a][0] : null); }
+    });
+    document.body.append(d);
+  });
+}
+
 // A text prompt (phones and PCs only: the sign has no keyboard here). Resolves to the text, or null.
 function promptBox(title, text, ok = 'OK') {
   return new Promise(res => {

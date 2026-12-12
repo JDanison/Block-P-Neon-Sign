@@ -677,6 +677,8 @@ async def api_video_info(request):
     except Exception as e:
         print("video lookup failed:", type(e).__name__, str(e)[:200], flush=True)
         return web.json_response({"ok": False, "error": "Couldn’t read that link"}, status=502)
+    have = next((v for v in sign.lib["videos"] if v["id"] == info.get("id")), None)
+    info["existing"] = {"title": have["title"], "year": have.get("year")} if have else None
     return web.json_response({"ok": True, **info})
 
 
@@ -704,6 +706,12 @@ async def api_upload(request):
     await sign.rescan()
     await sign.toast(f"Added {saved} photo{'s' if saved != 1 else ''}")
     return web.json_response({"saved": saved})
+
+
+async def api_upload_check(request):
+    """Before uploading photos: which are already in the album, so the page can ask first."""
+    body = await request.json()
+    return web.json_response(library.check_uploads(str(body.get("album") or "Photos"), list(body.get("files") or [])))
 
 
 async def lights_layout(request):
@@ -777,6 +785,7 @@ def make_app():
     app.router.add_get("/api/wifi", api_wifi)
     app.router.add_get("/api/video_info", api_video_info)
     app.router.add_post("/api/upload", api_upload)
+    app.router.add_post("/api/upload/check", api_upload_check)
     app.router.add_get("/api/backup", api_backup)
     app.router.add_post("/api/restore", api_restore)
     app.router.add_get("/api/photos.zip", api_photos_zip)
