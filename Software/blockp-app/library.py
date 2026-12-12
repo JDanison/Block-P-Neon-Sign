@@ -31,9 +31,16 @@ def videos() -> list[dict]:
             if e.get("kind") not in meta.KINDS:      # videos added before kinds existed: guess from the title
                 e["kind"] = meta.kind_from(e.get("title", ""))
             out.append(e)
-    # Newest season first; within a season, your own order (Edit mode arrows), then title
-    out.sort(key=lambda e: (-(e.get("year") or 0), e.get("order", 0), e.get("title", "").lower()))
+    out.sort(key=sort_key)
     return out
+
+
+def sort_key(e):
+    """Newest season first, and within a season newest video first (by YouTube upload date), so
+    the end of the season is at the top. Videos with no known date go last in their season."""
+    d = e.get("upload_date") or ""
+    dated = len(d) == 8 and d.isdigit()
+    return (-(e.get("year") or 0), not dated, -int(d) if dated else 0, e.get("title", "").lower())
 
 
 def _write_entry(vid: str, e: dict):
@@ -53,20 +60,11 @@ def set_rotation(vid: str, on: bool):
     _write_entry(vid, e)
 
 
-def move_video(vid: str, delta: int):
-    """Move a video up (-1) or down (+1) within its season, renumbering that season's order."""
-    vids = videos()
-    me = next((v for v in vids if v["id"] == vid), None)
-    if not me:
-        return
-    season = [v for v in vids if v.get("year") == me.get("year")]
-    i = season.index(me)
-    j = max(0, min(len(season) - 1, i + delta))
-    season.insert(j, season.pop(i))
-    for n, v in enumerate(season):
-        if v.get("order") != n:
-            v["order"] = n
-            _write_entry(v["id"], v)
+def set_upload_date(vid: str, date: str):
+    """Store a video's YouTube upload date (YYYYMMDD), which orders it within its season."""
+    e = json.loads((VIDEOS / f"{vid}.json").read_text(encoding="utf-8"))
+    e["upload_date"] = date
+    _write_entry(vid, e)
 
 
 def _inside(base: Path, p: Path) -> bool:

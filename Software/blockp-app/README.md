@@ -80,6 +80,7 @@ Without Wi-Fi, everything on the sign keeps working, because the page loads only
 - **From a phone:** open the menu, then **Phone**, then **Add**, and paste a YouTube link. The title, season and kind (halftime, pregame or other) fill in by themselves from the video's details, and you can change any of them before downloading.
 - **From the Pi's terminal:** `blockp add <link> --title "2023 Halftime" --year 2023 --kind halftime` (all optional; left out, they're guessed the same way)
 - **Seasons** are named by the year they start: 2022 is the 2022-2023 season. A year in the title wins; otherwise videos from July to December go in that year's season, and January to June in the one that started the year before (a spring concert in 2023 is 2022-2023). The rules are in `meta.py`.
+- **Order:** each season lists its newest video first, by YouTube upload date, so the end of the season is at the top. Videos saved before dates were kept get theirs looked up once, in the background, a minute or so after the sign starts.
 - **Filters:** the Videos page has Halftime, Pregame and Other chips. Videos added before this get their kind guessed from the title, and **Edit** (the pencil on a video, on a phone or PC) changes it.
 
 Converting a 60 fps video takes about 2.5 times its length, once, after it downloads.

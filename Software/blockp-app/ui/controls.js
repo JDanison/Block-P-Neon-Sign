@@ -59,7 +59,6 @@ function bind() {
     if (!t) return;
     const d = t.dataset;
     if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
-    if (d.move) return cmd('move_video', { id: d.move, delta: +d.d });
     if (d.rot) { const v = app.lib.videos.find(x => x.id === d.rot); return cmd('video_rotation', { id: d.rot, on: v?.rotation === false }); }
     if (d.del) {
       const v = app.lib.videos.find(x => x.id === d.del);

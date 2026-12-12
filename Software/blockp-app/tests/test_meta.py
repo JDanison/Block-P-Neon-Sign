@@ -45,3 +45,38 @@ def test_old_videos_get_a_kind_and_edits_keep_it(tmp_path, monkeypatch):
     library.edit_video("a", kind="halftime")
     library.edit_video("a", kind="bogus")                          # ignored
     assert library.videos()[0]["kind"] == "halftime"
+
+
+def _video(tmp_path, vid, **kw):
+    (tmp_path / f"{vid}.mp4").write_bytes(b"")
+    (tmp_path / f"{vid}.json").write_text(json.dumps({"id": vid, "title": vid, "video": f"{vid}.mp4", **kw}))
+
+
+def test_seasons_list_newest_video_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "VIDEOS", tmp_path)
+    _video(tmp_path, "opener", year=2022, upload_date="20220903", order=5)
+    _video(tmp_path, "finale", year=2022, upload_date="20221126", order=0)    # old manual order is ignored
+    _video(tmp_path, "nodate", year=2022)
+    _video(tmp_path, "spring", year=2022, upload_date="20230415")
+    _video(tmp_path, "newer", year=2023, upload_date="20230901")
+    assert [v["id"] for v in library.videos()] == ["newer", "spring", "finale", "opener", "nodate"]
+
+
+def test_missing_dates_are_filled_in_once(tmp_path, monkeypatch):
+    import asyncio
+    import server
+    monkeypatch.setattr(library, "VIDEOS", tmp_path)
+    _video(tmp_path, "a", year=2022, source="https://youtu.be/a")
+    _video(tmp_path, "b", year=2022, source="https://youtu.be/b", upload_date="20220901")
+    asked = []
+    monkeypatch.setattr(server.downloader, "lookup", lambda url: asked.append(url) or {"upload_date": "20221001"})
+    s = server.Sign()
+
+    async def go():
+        real_sleep = asyncio.sleep
+        monkeypatch.setattr(server.asyncio, "sleep", lambda t: real_sleep(0))
+        await s.rescan()
+        await s.backfill_dates()
+    asyncio.run(go())
+    assert asked == ["https://youtu.be/a"]                    # only the one without a date
+    assert [v["id"] for v in library.videos()] == ["a", "b"]  # and now it sorts as the newer one

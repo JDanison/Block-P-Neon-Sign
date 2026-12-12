@@ -316,6 +316,25 @@ class Sign:
         await self.push_state()
 
     # ---------- downloader update ----------
+    async def backfill_dates(self):
+        """Once per start: look up the YouTube upload date of any video saved without one (videos
+        added before dates were kept), one at a time, so every season sorts newest first."""
+        await asyncio.sleep(30)                      # let the screen and the rest start first
+        todo = [v for v in self.lib["videos"] if not v.get("upload_date") and str(v.get("source") or "").startswith("http")]
+        loop, done = asyncio.get_running_loop(), 0
+        for v in todo:
+            try:
+                info = await asyncio.wait_for(loop.run_in_executor(None, downloader.lookup, v["source"]), 60)
+            except Exception as e:
+                print(f"date lookup failed for {v['id']}: {type(e).__name__}", flush=True)
+                continue
+            if info.get("upload_date"):
+                library.set_upload_date(v["id"], info["upload_date"])
+                done += 1
+        if done:
+            print(f"filled in upload dates for {done} video(s)", flush=True)
+            await self.rescan()
+
     async def update_downloader(self):
         """Install the newest yt-dlp (YouTube changes often and breaks old versions), then restart the
         server so the new version loads. Automatic updates are off, so this is the update path."""
@@ -341,7 +360,7 @@ class Sign:
     # ---------- backup ----------
     def backup(self):
         return {"blockp_backup": 1, "created": time.strftime("%Y-%m-%d %H:%M"), "settings": self.settings,
-                "videos": [{k: v.get(k) for k in ("id", "title", "year", "kind", "source", "order", "rotation")}
+                "videos": [{k: v.get(k) for k in ("id", "title", "year", "kind", "upload_date", "source", "order", "rotation")}
                            for v in self.lib["videos"]],
                 "albums": [a["name"] for a in self.lib["albums"]]}
 
@@ -494,9 +513,6 @@ class Sign:
             await self.rescan()
         elif t == "video_rotation":
             library.set_rotation(c["id"], bool(c.get("on")))
-            await self.rescan()
-        elif t == "move_video":
-            library.move_video(c["id"], -1 if int(c.get("delta", 0)) < 0 else 1)
             await self.rescan()
         elif t in ("delete_photo", "delete_album", "rename_album"):
             try:
@@ -709,6 +725,7 @@ async def on_startup(app):
     asyncio.create_task(sign.lights.run(lambda: sign.sleeping))
     asyncio.create_task(sign.schedule_loop())
     asyncio.create_task(sign.health_loop())
+    asyncio.create_task(sign.backfill_dates())
 
     def touched():                                   # any touch wakes the sign from night mode
         if sign.sleeping:

@@ -132,7 +132,7 @@ function libraryView() {
       <button class="btn" data-act="shuffleAll">${icon('shuffle')}Shuffle</button>` : ''}
       ${editing ? '' : `<button class="btn" data-act="addVideo">${icon('plus')}Add</button>`}
       ${vids.length ? `<button class="btn ${editing ? 'gold' : ''}" data-act="libEdit">${icon(editing ? 'check' : 'pencil')}${editing ? 'Done' : 'Edit'}</button>` : ''}</div>
-      ${editing ? '<p class="hint">Use the arrows to reorder each season. Videos switched off are skipped by Play all and at startup, but you can still play them by tapping.</p>' : ''}
+      ${editing ? '<p class="hint">Each season lists its newest video first, by YouTube upload date. Videos switched off are skipped by Play all and at startup, but you can still play them by tapping.</p>' : ''}
       <div style="height:18px"></div>${dls}${empty}${filter}${groups}`;
   }
   const albums = app.lib.albums;
@@ -148,8 +148,6 @@ function videoCard(v) {
   const playing = cur?.kind === 'video' && cur.id === v.id;
   const id = esc(v.id), off = v.rotation === false;
   const edit = app.libEdit ? `<div class="editbar">
-      <button class="round" data-move="${id}" data-d="-1">${icon('chevron-up')}</button>
-      <button class="round" data-move="${id}" data-d="1">${icon('chevron-down')}</button>
       <button class="rot ${off ? '' : 'on'}" data-rot="${id}">${off ? `${icon('x')}Skipped` : `${icon('check')}Play all`}</button>
       <button class="round danger" data-del="${id}">${icon('trash-2')}</button></div>` : '';
   return `<div class="card ${off ? 'dim' : ''}" data-play="${id}" role="button"><div class="th" style="background-image:url('${esc(v.thumb_url || '')}')">
