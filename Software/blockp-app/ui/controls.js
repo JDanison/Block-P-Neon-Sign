@@ -55,7 +55,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
@@ -65,9 +65,20 @@ function bind() {
       if (await confirmBox('Delete this video?', v?.title || '', 'Delete', true)) cmd('delete_video', { id: d.del });
       return;
     }
-    if (d.openalbum) { app.album = d.openalbum; app.libEdit = false; return go('album'); }
+    if (d.openalbum) {
+      if (longPressed) { longPressed = false; return; }      // the hold opened the album menu instead
+      app.album = d.openalbum; app.libEdit = false; return go('album');
+    }
+    if (d.albumact) return albumAction(d.albumact, d.name);
     if (d.delphoto) {
-      if (await confirmBox('Delete this photo?', 'It will be removed from the sign.', 'Delete', true)) cmd('delete_photo', { id: d.delphoto });
+      const name = d.delphoto.split('/').pop();
+      if (await confirmBox('Delete this photo?', `${name} will be removed from the sign.`, 'Delete', true)) cmd('delete_photo', { id: d.delphoto });
+      return;
+    }
+    if (d.renphoto) {
+      const file = d.renphoto.split('/').pop(), stem = file.replace(/\.[^.]+$/, '');
+      const n = await promptBox('Rename photo', file, 'Rename', stem);
+      if (n && n !== stem) cmd('rename_photo', { id: d.renphoto, new: n });
       return;
     }
     if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
@@ -163,16 +174,6 @@ function bind() {
       case 'libEdit': app.libEdit = !app.libEdit; return render();
       case 'albumPlay': cmd('play_album', { name: app.album }); return closeSheet();
       case 'albumShuffle': cmd('play_album', { name: app.album, shuffle: true }); return closeSheet();
-      case 'albumRename': {
-        const n = $('#albumName').value.trim();
-        if (n && n !== app.album) { cmd('rename_album', { name: app.album, new: n }); app.album = n.replace(/[^A-Za-z0-9 _-]/g, '').trim(); }
-        return;
-      }
-      case 'albumDelete':
-        if (await confirmBox('Delete this album?', `${app.album} and all its photos will be removed from the sign.`, 'Delete', true)) {
-          cmd('delete_album', { name: app.album }); app.libEdit = false; go('library');
-        }
-        return;
       case 'wifi': return go('wifi');
       case 'mute': return cmd('mute');
       case 'updateDl': return cmd('update_downloader');
@@ -196,7 +197,7 @@ function bind() {
       case 'phone': app.addKind = 'qr'; return go('phone');
       case 'settings': return go('settings');
       case 'addVideo': app.addKind = SCREEN ? 'qr-add' : 'video'; return go(SCREEN ? 'phone' : 'add');
-      case 'addPhotos': app.addKind = SCREEN ? 'qr-add' : 'photos'; return go(SCREEN ? 'phone' : 'add');
+      case 'addPhotos': app.upAlbum = ''; app.addKind = SCREEN ? 'qr-add' : 'photos'; return go(SCREEN ? 'phone' : 'add');
       case 'addKindPick': app.addForm.kind = d.v; app.addForm.touched.kind = true;
         return $$('#vKind button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v));
       case 'libKind': app.libKind = d.v; return render();
@@ -329,6 +330,59 @@ function shuffleBox() {
   document.body.append(d);
 }
 
+// ----- albums: add photos, rename, delete (Edit on the album list, or press and hold an album) -----
+async function albumAction(act, name) {
+  const a = app.lib.albums.find(x => x.name === name);
+  if (!a) return;
+  if (act === 'open') { app.album = name; app.libEdit = false; return go('album'); }
+  if (act === 'add') {
+    app.upAlbum = name; app.addKind = SCREEN ? 'qr-add' : 'photos'; app.libEdit = false;
+    return go(SCREEN ? 'phone' : 'add');
+  }
+  if (act === 'rename') {
+    const n = await promptBox('Rename album', `${a.count} photo${a.count === 1 ? '' : 's'}`, 'Rename', name);
+    const clean = (n || '').replace(/[^A-Za-z0-9 _-]/g, '').trim();
+    if (!clean || clean === name) return;
+    if (app.lib.albums.some(x => x.name === clean)) return toast('There’s already an album with that name');
+    cmd('rename_album', { name, new: clean });
+    if (app.album === name) app.album = clean;
+    return;
+  }
+  if (act === 'delete') {
+    const what = a.count ? `${name} and its ${a.count} photo${a.count === 1 ? '' : 's'} will be removed from the sign.` : `${name} is empty.`;
+    if (await confirmBox('Delete this album?', what, 'Delete', true)) {
+      cmd('delete_album', { name });
+      if (app.view === 'album') { app.libEdit = false; app.libTab = 'photos'; go('library'); }
+    }
+  }
+}
+async function albumMenu(name) {
+  const a = app.lib.albums.find(x => x.name === name);
+  if (!a) return;
+  const act = await choiceBox(name, `${a.count} photo${a.count === 1 ? '' : 's'}`, [
+    ['open', 'Open'], ['add', 'Add photos'], ...(SCREEN ? [] : [['rename', 'Rename']]), ['delete', 'Delete', 'danger'], [null, 'Close']]);
+  if (act) albumAction(act, name);
+}
+// Press and hold (or right-click) an album to get its menu
+let longPressed = false, pressTimer = null, pressAt = null;
+sheet.addEventListener('pointerdown', e => {
+  const c = e.target.closest('[data-openalbum]');
+  clearTimeout(pressTimer); longPressed = false;
+  if (!c || e.button > 0) return;
+  pressAt = [e.clientX, e.clientY];
+  pressTimer = setTimeout(() => { longPressed = true; albumMenu(c.dataset.openalbum); }, 550);
+});
+sheet.addEventListener('pointermove', e => {
+  if (pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 10) clearTimeout(pressTimer);
+});
+for (const ev of ['pointerup', 'pointercancel']) sheet.addEventListener(ev, () => { clearTimeout(pressTimer); pressAt = null; });
+sheet.addEventListener('contextmenu', e => {
+  const c = e.target.closest('[data-openalbum]');
+  if (!c) return;
+  e.preventDefault(); clearTimeout(pressTimer);
+  if (!longPressed) { longPressed = true; albumMenu(c.dataset.openalbum); }
+});
+
 async function videoMenu(id) {
   const v = app.lib.videos.find(x => x.id === id);
   if (!v) return;
@@ -385,7 +439,12 @@ async function upload() {
   x.upload.onprogress = e => { if (e.lengthComputable) bar.firstElementChild.style.width = `${(100 * e.loaded / e.total).toFixed(1)}%`; };
   x.onload = () => {
     bar.hidden = true;
-    try { msg.textContent = `Added ${JSON.parse(x.responseText).saved}.`; setUpFiles([]); }
+    try {
+      const n = JSON.parse(x.responseText).saved, name = album.replace(/[^A-Za-z0-9 _-]/g, '').trim() || 'Photos';
+      app.upAlbum = album;
+      msg.innerHTML = `Added ${n} photo${n === 1 ? '' : 's'} to ${esc(name)}. <button class="btn sm" data-openalbum="${esc(name)}">Open album</button>`;
+      setUpFiles([]);
+    }
     catch { msg.textContent = 'Upload failed. Try again.'; }
   };
   x.onerror = () => { bar.hidden = true; msg.textContent = 'Upload failed. Try again.'; };

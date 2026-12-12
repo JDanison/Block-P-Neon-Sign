@@ -189,12 +189,12 @@ function choiceBox(title, text, choices) {
 }
 
 // A text prompt (phones and PCs only: the sign has no keyboard here). Resolves to the text, or null.
-function promptBox(title, text, ok = 'OK') {
+function promptBox(title, text, ok = 'OK', value = '') {
   return new Promise(res => {
     const d = document.createElement('div');
     d.className = 'dialog';
     d.innerHTML = `<div class="box glass"><b>${esc(title)}</b><p>${esc(text)}</p>
-      <input type="text" maxlength="40" style="margin-bottom:16px"><div class="row">
+      <input type="text" maxlength="60" style="margin-bottom:16px" value="${esc(value)}"><div class="row">
       <button class="btn" data-a="0">Cancel</button><button class="btn primary" data-a="1">${esc(ok)}</button></div></div>`;
     const input = $('input', d);
     const done = v => { d.remove(); res(v); };
@@ -205,6 +205,6 @@ function promptBox(title, text, ok = 'OK') {
     });
     input.addEventListener('keydown', e => { if (e.key === 'Enter') done(input.value.trim()); });
     document.body.append(d);
-    input.focus();
+    input.focus(); input.select();
   });
 }

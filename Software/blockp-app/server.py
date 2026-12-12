@@ -23,6 +23,7 @@ class Sign:
         self.player = {"mode": "idle", "queue": [], "index": 0, "paused": False, "loop": False,
                        "position": 0, "duration": 0, "serial": 0}
         self.sleeping = False
+        self._failed = 0                         # files in a row that wouldn't play
         self.wifi = {"status": "idle", "ssid": None, "message": None}
         self.downloads = {}
         self.updater = {"status": "idle", "message": None}
@@ -133,6 +134,28 @@ class Sign:
     async def rescan(self):
         self.lib = await asyncio.get_running_loop().run_in_executor(None, library.scan)
         await self.push_library()
+        await self.prune_queue()
+
+    async def prune_queue(self):
+        """Drop anything deleted (or moved by an album rename) from what's playing. If the item on
+        screen went, the next one left takes its place; if nothing is left, the sign goes idle."""
+        p = self.player
+        if p["mode"] != "playing":
+            return
+        have = {v["id"] for v in self.lib["videos"]} | {ph["id"] for a in self.lib["albums"] for ph in a["photos"]}
+        keep = [i for i in p["queue"] if i["id"] in have]
+        if len(keep) == len(p["queue"]):
+            return
+        if not keep:
+            return await self.stop()
+        cur = p["queue"][p["index"]]
+        if cur["id"] in have:
+            index, serial = keep.index(cur), p["serial"]
+        else:
+            index, serial = sum(1 for i in p["queue"][:p["index"]] if i["id"] in have) % len(keep), p["serial"] + 1
+            p.update(position=0, duration=0, paused=False)
+        p.update(queue=keep, index=index, serial=serial)
+        await self.push_state()
 
     def video_item(self, v):
         return {"kind": "video", "id": v["id"], "url": v["url"], "title": v["title"], "year": v.get("year"),
@@ -448,6 +471,13 @@ class Sign:
             await self.step(-1)
         elif t == "ended":
             if self.player["mode"] == "playing" and c.get("index") == self.player["index"]:
+                # A file that won't play skips to the next one; if nothing in the queue plays, stop
+                # instead of skipping round forever
+                self._failed = self._failed + 1 if c.get("error") else 0
+                if self._failed >= len(self.player["queue"]):
+                    self._failed = 0
+                    await self.stop()
+                    return await self.toast("None of these could be played")
                 await self.step(1)
         elif t in ("pause", "resume", "toggle"):
             p = self.player
@@ -539,10 +569,14 @@ class Sign:
         elif t == "video_rotation":
             library.set_rotation(c["id"], bool(c.get("on")))
             await self.rescan()
-        elif t in ("delete_photo", "delete_album", "rename_album"):
+        elif t in ("delete_photo", "delete_album", "rename_album", "rename_photo", "create_album"):
             try:
                 if t == "delete_photo":
                     library.delete_photo(c["id"])
+                elif t == "rename_photo":
+                    library.rename_photo(c["id"], c.get("new", ""))
+                elif t == "create_album":
+                    library.create_album(c.get("name", ""))
                 elif t == "delete_album":
                     library.delete_album(c["name"])
                 else:

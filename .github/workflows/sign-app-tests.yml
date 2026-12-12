@@ -28,7 +28,12 @@ jobs:
         run: for f in ui/*.js; do node --check "$f" || exit 1; done
       - name: Shell syntax
         run: bash -n "../Pi Setup/blockp" && sh -n kiosk.sh
-      - name: Tests
+      - name: Browser for the Library end-to-end test
+        working-directory: Software/blockp-app/tests/e2e
+        run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - name: Tests (including the end-to-end browser test)
+        env:
+          BLOCKP_E2E_REQUIRED: "1"
         run: python -m pytest -q tests
 
   # deploy.py runs the tests on John's Windows PC before copying, so they must pass there too

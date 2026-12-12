@@ -449,3 +449,13 @@ body.remote #sleepCover { display: none; }
 .mixChips .chip.on i { color: inherit; opacity: .6; }
 .mixSum { font-size: 13px; font-weight: 500; opacity: .7; margin-left: 6px; }
 @media (max-width: 600px) { .dialog .box.mix { width: calc(100vw - 32px); } }
+
+/* Albums: press-and-hold menu, edit bar, photo rename */
+.albumCard { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.albumCard .th { display: grid; place-items: center; color: var(--text-3); font-size: 34px; }
+div.albumCard .editbar { padding-top: 10px; }
+.btn.sm { height: 40px; padding: 0 14px; font-size: 15px; }
+.ph .round.ren { right: auto; left: 8px; }
+.ph .phName { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: 12px; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .7)); border-radius: 0 0 14px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+div.albumCard .editbar { flex-wrap: nowrap; }

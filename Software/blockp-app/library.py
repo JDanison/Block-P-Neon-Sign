@@ -86,8 +86,34 @@ def delete_photo(photo_id: str):
         c = CACHE / kind / Path(photo_id).with_suffix(".jpg")
         if _inside(CACHE, c) and c.exists():
             c.unlink()
-    if not any(p.parent.iterdir()):             # remove the album folder once it's empty
-        p.parent.rmdir()
+    # The album stays even when its last photo goes: deleting the album is its own, separate step.
+
+
+def rename_photo(photo_id: str, new: str) -> str:
+    """Rename one photo inside its album. The file type stays; a name that's taken gets " (2)"."""
+    p = PHOTOS / photo_id
+    if not _inside(PHOTOS, p) or not p.is_file():
+        raise ValueError("not a photo in the library")
+    stem = "".join(c for c in Path(new).stem if c.isalnum() or c in ".-_ ").strip()
+    if not stem:
+        raise ValueError("can't rename to that")
+    dest, n = p.with_name(stem + p.suffix), 2
+    while dest.exists() and dest != p:
+        dest, n = p.with_name(f"{stem} ({n}){p.suffix}"), n + 1
+    p.rename(dest)
+    for kind in ("screen", "thumb"):                # move the resized copies too, so nothing is rebuilt
+        c = CACHE / kind / Path(photo_id).with_suffix(".jpg")
+        if _inside(CACHE, c) and c.exists():
+            c.rename(c.with_name(dest.stem + ".jpg"))
+    return f"{p.parent.name}/{dest.name}"
+
+
+def create_album(name: str) -> str:
+    safe = "".join(ch for ch in name if ch.isalnum() or ch in " -_").strip()
+    if not safe or (PHOTOS / safe).exists():
+        raise ValueError("can't make that album")
+    (PHOTOS / safe).mkdir(parents=True)
+    return safe
 
 
 def delete_album(name: str):
@@ -133,8 +159,6 @@ def albums() -> list[dict]:
         return out
     for d in sorted(p for p in PHOTOS.iterdir() if p.is_dir()):
         photos = sorted(p for p in d.iterdir() if p.suffix.lower() in PHOTO_EXT)
-        if not photos:
-            continue
         items, size = [], 0
         for p in photos:
             size += _size(p)
