@@ -422,3 +422,15 @@ body.remote #sleepCover { display: none; }
 .kindChips { margin-bottom: 6px; }
 .kindChips i { font-style: normal; color: var(--text-3); margin-left: 4px; }
 .chip.on i { color: inherit; opacity: .6; }
+
+/* Settings > Storage */
+.storage .stTop { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.storage .stTop b { font-size: 22px; }
+.storage .stTop span { color: var(--text-2); }
+.stBar { display: flex; height: 14px; border-radius: 7px; background: var(--tile-hi); overflow: hidden; margin-bottom: 10px; }
+.stBar i { display: block; height: 100%; min-width: 0; }
+.stBar .v, .stKey i.v { background: var(--gold-hi); }
+.stBar .p, .stKey i.p { background: #6fa8ff; }
+.stBar .o, .stKey i.o { background: rgba(255, 255, 255, .35); }
+.stKey { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 15px; margin-bottom: 6px; }
+.stKey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }

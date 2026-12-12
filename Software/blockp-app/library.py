@@ -28,6 +28,7 @@ def videos() -> list[dict]:
             e["thumb_url"] = f"/media/videos/{e['thumb']}" if e.get("thumb") else None
             e.setdefault("rotation", True)           # in "Play all" and startup playback
             e.setdefault("order", 0)
+            e["size"] = _size(VIDEOS / e["video"]) + _size(VIDEOS / (e.get("thumb") or "-"))
             if e.get("kind") not in meta.KINDS:      # videos added before kinds existed: guess from the title
                 e["kind"] = meta.kind_from(e.get("title", ""))
             out.append(e)
@@ -134,16 +135,40 @@ def albums() -> list[dict]:
         photos = sorted(p for p in d.iterdir() if p.suffix.lower() in PHOTO_EXT)
         if not photos:
             continue
-        items = []
+        items, size = [], 0
         for p in photos:
+            size += _size(p)
             try:
                 items.append({"id": f"{d.name}/{p.name}", "url": _cached(p, "screen", SCREEN_MAX),
                               "thumb_url": _cached(p, "thumb", THUMB_MAX)})
             except Exception as e:
                 print("skipping photo", p, e, flush=True)
         out.append({"name": d.name, "count": len(items), "cover": items[0]["thumb_url"] if items else None,
-                    "photos": items})
+                    "size": size, "photos": items})
     return out
+
+
+def _size(p: Path) -> int:
+    try:
+        return p.stat().st_size
+    except OSError:
+        return 0
+
+
+def storage(lib: dict) -> dict:
+    """Space on the SD card and what the library uses, in bytes, for Settings > Storage. Uses the
+    sizes scan() already read, plus one pass over the small photo cache."""
+    import shutil
+    LIBRARY.mkdir(parents=True, exist_ok=True)
+    disk = shutil.disk_usage(LIBRARY)
+    vids, albums = lib.get("videos", []), lib.get("albums", [])
+    cache = sum(_size(p) for p in CACHE.rglob("*") if p.is_file()) if CACHE.exists() else 0
+    vbytes = sum(v.get("size", 0) for v in vids)
+    return {"total": disk.total, "used": disk.used, "free": disk.free,
+            "videos": {"count": len(vids), "bytes": vbytes, "avg": vbytes // len(vids) if vids else 0},
+            "photos": {"count": sum(a["count"] for a in albums), "albums": len(albums),
+                       "bytes": sum(a.get("size", 0) for a in albums)},
+            "cache": cache}
 
 
 def scan() -> dict:

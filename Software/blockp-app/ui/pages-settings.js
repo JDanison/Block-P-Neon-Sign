@@ -31,10 +31,24 @@ const SET_PARTS = {
   net: () => `<div class="item"><div class="k">Wi-Fi<small>${esc(app.sys?.wifi || 'Not connected')}</small></div>
       <button class="btn" data-act="wifi">${icon('wifi')}Change network</button></div>
     ${infoItem('Address', 'http://' + (app.sys?.hostname || 'blockp') + '.local')}${infoItem('IP address', app.sys?.ip)}`,
+  storage: () => {
+    const s = app.sys?.storage;
+    if (!s) return infoItem('Storage', null);
+    const other = Math.max(0, s.total - s.free - s.videos.bytes - s.photos.bytes - s.cache);   // includes the space Linux reserves
+    const pct = b => (100 * b / s.total).toFixed(2) + '%';
+    const room = s.videos.avg ? Math.floor(Math.max(0, s.free - 1e9) / s.videos.avg) : null;   // keep 1 GB spare
+    return `<div class="item storage"><div class="k" style="flex:1">
+        <div class="stTop"><b>${fmtBytes(s.free)} free</b><span>of ${fmtBytes(s.total)}</span></div>
+        <div class="stBar"><i class="v" style="width:${pct(s.videos.bytes)}"></i><i class="p" style="width:${pct(s.photos.bytes + s.cache)}"></i><i class="o" style="width:${pct(other)}"></i></div>
+        <div class="stKey"><span><i class="v"></i>Videos ${fmtBytes(s.videos.bytes)} · ${s.videos.count}</span>
+          <span><i class="p"></i>Photos ${fmtBytes(s.photos.bytes + s.cache)} · ${s.photos.count} in ${s.photos.albums} album${s.photos.albums === 1 ? '' : 's'}</span>
+          <span><i class="o"></i>System ${fmtBytes(other)}</span></div>
+        ${room != null ? `<small>Room for about ${room} more video${room === 1 ? '' : 's'} at your average of ${fmtBytes(s.videos.avg)} each.</small>` : ''}
+        ${s.free < 2e9 ? '<small style="color:#ffb020">Space is running low. A bigger SD card would give room for more.</small>' : ''}</div></div>`;
+  },
   sys: () => {
     const sys = app.sys;
     return `${infoItem('Temperature', sys?.temp_c != null ? sys.temp_c + ' °C' : null)}
-      ${infoItem('Storage', sys ? `${sys.disk_used_gb} of ${sys.disk_total_gb} GB used` : null)}
       ${infoItem('Library', sys ? `${sys.videos} videos, ${sys.albums} photo albums` : null)}
       ${infoItem('Running for', sys ? sys.uptime_h + ' hours' : null)}
       ${infoItem('Software', 'Block P ' + app.state.version)}
@@ -48,6 +62,10 @@ const SET_PARTS = {
   },
 };
 const partHtml = {};
+function fmtBytes(b) {
+  if (!b) return '0 MB';
+  return b >= 1e9 ? `${(b / 1e9).toFixed(b >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`;
+}
 function setPart(name) {
   const h = SET_PARTS[name]();
   partHtml[name] = h;
@@ -97,6 +115,7 @@ function settingsView() {
     <h3>Downloader</h3>${setPart('dl')}
     <h3>Backup</h3>${setPart('backup')}
     <h3>Network</h3>${setPart('net')}
+    <h3>Storage</h3>${setPart('storage')}
     <h3>System</h3>${setPart('sys')}
     <h3>About</h3><div class="group"><div class="item"><div class="k"><small style="font-size:15px;line-height:1.5">
       Built for the Purdue “All-American” Marching Band keepsake sign. Inter typeface and Pinyon Script (SIL Open Font License),

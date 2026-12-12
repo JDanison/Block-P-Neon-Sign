@@ -609,6 +609,7 @@ async def api_state(request):
 async def api_system(request):
     info = await asyncio.get_running_loop().run_in_executor(None, hw.system_info)
     info["videos"], info["albums"] = len(sign.lib["videos"]), len(sign.lib["albums"])
+    info["storage"] = await asyncio.get_running_loop().run_in_executor(None, library.storage, sign.lib)
     info["checks"] = await sign.run_self_check()
     return web.json_response(info)
 

@@ -80,3 +80,20 @@ def test_missing_dates_are_filled_in_once(tmp_path, monkeypatch):
     asyncio.run(go())
     assert asked == ["https://youtu.be/a"]                    # only the one without a date
     assert [v["id"] for v in library.videos()] == ["a", "b"]  # and now it sorts as the newer one
+
+
+def test_storage_totals(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "LIBRARY", tmp_path)
+    monkeypatch.setattr(library, "VIDEOS", tmp_path / "videos")
+    monkeypatch.setattr(library, "CACHE", tmp_path / "cache")
+    (tmp_path / "videos").mkdir()
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "cache" / "x.jpg").write_bytes(b"c" * 10)
+    _video(tmp_path / "videos", "a", year=2022)
+    (tmp_path / "videos" / "a.mp4").write_bytes(b"v" * 1000)
+    vids = library.videos()
+    assert vids[0]["size"] == 1000
+    s = library.storage({"videos": vids, "albums": [{"count": 3, "size": 300}]})
+    assert s["videos"] == {"count": 1, "bytes": 1000, "avg": 1000}
+    assert s["photos"]["count"] == 3 and s["photos"]["bytes"] == 300 and s["cache"] == 10
+    assert s["free"] > 0 and s["total"] >= s["used"]

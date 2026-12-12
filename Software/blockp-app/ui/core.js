@@ -64,6 +64,7 @@ function onMessage(m) {
     if (first) render(); else stateChanged();
   } else if (m.type === 'library') {
     app.lib = m.library;
+    if (app.view === 'settings') loadSystem();        // storage numbers follow new uploads
     if ((app.view === 'library' || app.view === 'album') && !dragging) render(); else update();
   } else if (m.type === 'progress') {
     if (!SCREEN) { app.progress = m; updateNow(); }

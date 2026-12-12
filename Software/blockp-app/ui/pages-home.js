@@ -137,7 +137,7 @@ function libraryView() {
   }
   const albums = app.lib.albums;
   const cards = albums.map(a => `<button class="card" data-openalbum="${esc(a.name)}"><div class="th" style="background-image:url('${esc(a.cover || '')}')"></div>
-    <div class="cap"><b>${esc(a.name)}</b><span>${a.count} photo${a.count === 1 ? '' : 's'}</span></div></button>`).join('');
+    <div class="cap"><b>${esc(a.name)}</b><span>${a.count} photo${a.count === 1 ? '' : 's'}${a.size ? ' · ' + fmtBytes(a.size) : ''}</span></div></button>`).join('');
   return `<div class="row">${seg}<div class="spacer" style="flex:1"></div>
     ${albums.length ? `<button class="btn primary" data-act="shufflePhotos">${icon('shuffle')}Shuffle all</button>` : ''}
     <button class="btn" data-act="addPhotos">${icon('plus')}Add</button></div><div style="height:18px"></div>
@@ -152,7 +152,7 @@ function videoCard(v) {
       <button class="round danger" data-del="${id}">${icon('trash-2')}</button></div>` : '';
   return `<div class="card ${off ? 'dim' : ''}" data-play="${id}" role="button"><div class="th" style="background-image:url('${esc(v.thumb_url || '')}')">
     ${v.duration ? `<span class="badge">${fmt(v.duration)}</span>` : ''}${playing ? '<span class="playing">PLAYING</span>' : ''}</div>
-    <div class="cap"><b>${esc(v.title)}</b><span>${esc(KINDS[v.kind] || 'Other')}${off ? ' · not in Play all' : ''}</span></div>
+    <div class="cap"><b>${esc(v.title)}</b><span>${esc(KINDS[v.kind] || 'Other')}${v.size ? ' · ' + fmtBytes(v.size) : ''}${off ? ' · not in Play all' : ''}</span></div>
     ${app.libEdit ? '' : `<button class="more" data-more="${id}">${icon('pencil')}</button>`}${edit}</div>`;
 }
 
