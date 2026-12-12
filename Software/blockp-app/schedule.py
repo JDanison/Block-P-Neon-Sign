@@ -62,3 +62,17 @@ def due(events, now: datetime):
     hhmm, today, wd = now.strftime("%H:%M"), now.date().isoformat(), now.weekday()
     return [e for e in events if e.get("enabled", True) and e["time"] == hhmm
             and (e["date"] == today if e.get("date") else wd in e.get("days", []))]
+
+
+def _minutes(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def in_night(now: datetime, off: str, on: str) -> bool:
+    """True if `now` falls in the night window: from `off` up to (not including) `on`. The window may
+    cross midnight (23:00 to 07:00) or not (01:00 to 06:00). Equal times mean no night at all."""
+    t, a, b = now.hour * 60 + now.minute, _minutes(off), _minutes(on)
+    if a == b:
+        return False
+    return a <= t < b if a < b else (t >= a or t < b)

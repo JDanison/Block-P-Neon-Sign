@@ -1,0 +1,53 @@
+name: Sign app tests
+
+on:
+  push:
+    paths: ["Software/**", ".github/workflows/sign-app-tests.yml"]
+  pull_request:
+    paths: ["Software/**", ".github/workflows/sign-app-tests.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Software/blockp-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"          # the Pi runs Debian 13 (trixie), which ships Python 3.13
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install
+        run: pip install -r requirements.txt pytest pyflakes
+      - name: Python lint (typos, unused names, undefined names)
+        run: pyflakes *.py tests ../deploy.py
+      - name: JavaScript syntax
+        run: for f in ui/*.js; do node --check "$f" || exit 1; done
+      - name: Shell syntax
+        run: bash -n "../Pi Setup/blockp" && sh -n kiosk.sh
+      - name: Browser for the Library end-to-end test
+        working-directory: Software/blockp-app/tests/e2e
+        run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - name: Tests (including the end-to-end browser test)
+        env:
+          BLOCKP_E2E_REQUIRED: "1"
+        run: python -m pytest -q tests
+
+  # deploy.py runs the tests on John's Windows PC before copying, so they must pass there too
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Software/blockp-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests
