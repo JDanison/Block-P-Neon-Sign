@@ -204,6 +204,7 @@ function bind() {
         app.libTab = 'videos'; return go('library');
       }
       case 'upload': return upload();
+      case 'upClear': e.preventDefault(); return setUpFiles([]);
     }
   };
   bindSlider($('#vsBright'), { vertical: true, min: 1, live: v => cmd('brightness', { value: v }), commit: v => cmd('brightness', { value: v }) });
@@ -230,6 +231,13 @@ function bind() {
   $$('[data-presetname]').forEach(i => i.addEventListener('change', () => {
     if (i.value.trim()) cmd('preset_rename', { id: i.dataset.presetname, name: i.value.trim() });
   }));
+  const drop = $('#drop');
+  if (drop) {
+    $('#files').addEventListener('change', e => { addUpFiles(e.target.files); e.target.value = ''; });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addUpFiles(e.dataTransfer.files); });
+  }
   $('#restoreFile')?.addEventListener('change', async e => {
     const f = e.target.files[0], msg = $('#restoreMsg');
     if (!f) return;
@@ -262,17 +270,25 @@ async function videoMenu(id) {
   document.body.append(d);
 }
 
-async function upload() {
-  const files = $('#files').files, msg = $('#upMsg');
+function upload() {
+  const files = app.upFiles, msg = $('#upMsg'), bar = $('#upBar');
   if (!files.length) return toast('Choose photos first');
   const fd = new FormData();
   fd.append('album', $('#album').value.trim() || 'Photos');
-  [...files].forEach(f => fd.append('file', f, f.name));
+  files.forEach(f => fd.append('file', f, f.name));
   msg.textContent = `Uploading ${files.length} photo${files.length === 1 ? '' : 's'}…`;
-  try {
-    const r = await (await fetch('/api/upload', { method: 'POST', body: fd })).json();
-    msg.textContent = `Added ${r.saved}.`;
-  } catch { msg.textContent = 'Upload failed. Try again.'; }
+  bar.hidden = false; bar.firstElementChild.style.width = '0%';
+  // XMLHttpRequest rather than fetch, for the progress bar
+  const x = new XMLHttpRequest();
+  x.open('POST', '/api/upload');
+  x.upload.onprogress = e => { if (e.lengthComputable) bar.firstElementChild.style.width = `${(100 * e.loaded / e.total).toFixed(1)}%`; };
+  x.onload = () => {
+    bar.hidden = true;
+    try { msg.textContent = `Added ${JSON.parse(x.responseText).saved}.`; setUpFiles([]); }
+    catch { msg.textContent = 'Upload failed. Try again.'; }
+  };
+  x.onerror = () => { bar.hidden = true; msg.textContent = 'Upload failed. Try again.'; };
+  x.send(fd);
 }
 
 // ---------- start ----------

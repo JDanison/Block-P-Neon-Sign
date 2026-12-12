@@ -388,3 +388,24 @@ body.remote #sleepCover { display: none; }
   .btn { padding: 11px 16px; font-size: 15px; }
   .group .item .hs { min-width: 100%; }
 }
+
+/* Photo picker (Library > Add > Photos): a drop zone in place of the browser's "Choose Files" */
+.drop { display: block; border: 2px dashed rgba(232, 190, 95, .45); border-radius: 18px; background: rgba(232, 190, 95, .06);
+  padding: 18px; cursor: pointer; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.drop:hover, .drop.over { background: rgba(232, 190, 95, .14); border-color: var(--gold-hi); }
+.dropEmpty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; text-align: center; }
+.dropEmpty .ic { width: 34px; height: 34px; color: var(--gold-hi); }
+.dropEmpty b { font-size: 18px; }
+.dropEmpty span { color: var(--text-2); font-size: 15px; }
+.dropHead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dropHead b { font-size: 17px; }
+.dropHead > span { color: var(--text-2); font-size: 15px; }
+.dropHead .dropMore { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--gold-hi); font-weight: 600; }
+.dropHead .dropMore .ic { width: 18px; height: 18px; }
+.dropClear { width: 34px; height: 34px; border-radius: 50%; background: var(--tile-hi); display: grid; place-items: center; }
+.dropClear .ic { width: 18px; height: 18px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.thumbs img, .thumbs .moreN { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--tile); }
+.thumbs .moreN { display: grid; place-items: center; font-weight: 700; color: var(--text-2); }
+.upBar { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
+.upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }

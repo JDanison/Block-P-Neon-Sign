@@ -117,13 +117,51 @@ function addView() {
   return `<div class="seg" style="margin-bottom:22px"><button class="${app.addKind !== 'photos' ? 'on' : ''}" data-addk="video">Video link</button>
     <button class="${app.addKind === 'photos' ? 'on' : ''}" data-addk="photos">Photos</button></div>
     ${app.addKind === 'photos' ? `<div class="form"><input type="text" id="album" placeholder="Album name, for example 2024 Season">
-      <input type="file" id="files" accept="image/*" multiple><button class="btn gold" data-act="upload">${icon('download')}Upload photos</button>
+      <label class="drop" id="drop"><input type="file" id="files" accept="image/*" multiple hidden>
+        <div id="dropIn">${dropHtml()}</div></label>
+      <button class="btn gold" data-act="upload">${icon('download')}Upload photos</button>
+      <div class="upBar" id="upBar" hidden><div></div></div>
       <div id="upMsg" style="color:var(--text-2)"></div></div>`
     : `<div class="form"><input type="url" id="url" placeholder="YouTube link">
       <input type="text" id="vtitle" placeholder="Title (optional), for example 2023 Halftime: Hail Purdue">
       <input type="number" id="vyear" placeholder="Season year (optional)">
       <button class="btn gold" data-act="download">${icon('download')}Download to the sign</button>
       <div style="color:var(--text-2)">The video is saved on the sign, so it plays without the internet.</div></div>`}`;
+}
+
+// The photo picker: a drop zone instead of the browser's own "Choose Files" button. Tap it to pick
+// photos, or drag them onto it on a computer; picked photos show as thumbnails, and more can be added.
+app.upFiles = [];
+const upThumbs = new Map();                      // File -> object URL for its thumbnail
+function thumbUrl(f) {
+  if (!upThumbs.has(f)) upThumbs.set(f, URL.createObjectURL(f));
+  return upThumbs.get(f);
+}
+function dropHtml() {
+  const f = app.upFiles, n = f.length, MAX = 11;
+  if (!n) return `<div class="dropEmpty">${icon('image')}<b>Choose photos</b>
+    <span>${SCREEN ? 'Tap to pick photos' : 'Tap to pick, or drag photos here'}</span></div>`;
+  const size = f.reduce((a, x) => a + x.size, 0) / 1e6;
+  return `<div class="dropHead"><b>${n} photo${n === 1 ? '' : 's'}</b><span>${size < 1 ? '<1' : size.toFixed(size < 10 ? 1 : 0)} MB</span>
+      <span class="dropMore">${icon('plus')}Add more</span>
+      <button class="dropClear" data-act="upClear" aria-label="Clear">${icon('x')}</button></div>
+    <div class="thumbs">${f.slice(0, n > MAX + 1 ? MAX : MAX + 1).map(x => `<img src="${thumbUrl(x)}" alt="">`).join('')}
+      ${n > MAX + 1 ? `<div class="moreN">+${n - MAX}</div>` : ''}</div>`;
+}
+function setUpFiles(list) {
+  for (const u of upThumbs.values()) URL.revokeObjectURL(u);
+  upThumbs.clear();
+  app.upFiles = list;
+  const el = $('#dropIn');
+  if (el) el.innerHTML = dropHtml();
+}
+function addUpFiles(files) {
+  const seen = new Set(app.upFiles.map(f => f.name + '|' + f.size));
+  const add = [...files].filter(f => f.type.startsWith('image/') && !seen.has(f.name + '|' + f.size));
+  const keep = app.upFiles;                       // keep the existing thumbnails' URLs
+  app.upFiles = [...keep, ...add];
+  const el = $('#dropIn');
+  if (el) el.innerHTML = dropHtml();
 }
 
 // ----- Wi-Fi -----
