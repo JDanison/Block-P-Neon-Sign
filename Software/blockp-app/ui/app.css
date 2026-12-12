@@ -1,4 +1,4 @@
-@font-face { font-family: "Inter"; src: url("/ui/fonts/Inter.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Inter"; src: url("/ui/fonts/Inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 
 :root {
   --gold: #CFB991; --rush: #DAAA00; --gold-hi: #E8BE5F;
@@ -65,7 +65,7 @@ body.open #sheet { transform: none; }
 /* Full pages (Settings, Library, Lights, Phone) use "frozen frost": a tiny snapshot of what's playing,
    blurred once, instead of re-blurring live video every frame. Live blur under a full page made
    scrolling hitch (6 slow frames in 89, worst 84 ms); this measured smooth. The blur and tint are baked
-   into the canvas pixels by frost() in app.js: a CSS filter here is re-applied every frame on the Pi. */
+   into the canvas pixels by frost() in menu.js: a CSS filter here is re-applied every frame on the Pi. */
 #frost { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; opacity: 0;
   transform: scale(1.08); transition: opacity .3s; }
 body.fullpage #frost { opacity: 1; }
@@ -235,6 +235,9 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: v
 .rot.on { background: rgba(52, 199, 89, .2); color: #4cd964; }
 .phgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 18px; }
 .ph { aspect-ratio: 1; border-radius: 14px; background: #222 center / cover; position: relative; }
+.ph[data-photo] { cursor: pointer; }
+.ph[data-photo]:active { transform: scale(.96); }
+.ph.on { box-shadow: 0 0 0 3px var(--gold, #cfb991); }
 .ph .round { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; font-size: 18px; background: rgba(0, 0, 0, .6); }
 
 /* settings */
@@ -388,3 +391,61 @@ body.remote #sleepCover { display: none; }
   .btn { padding: 11px 16px; font-size: 15px; }
   .group .item .hs { min-width: 100%; }
 }
+
+/* Photo picker (Library > Add > Photos): a drop zone in place of the browser's "Choose Files" */
+.drop { display: block; border: 2px dashed rgba(232, 190, 95, .45); border-radius: 18px; background: rgba(232, 190, 95, .06);
+  padding: 18px; cursor: pointer; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.drop:hover, .drop.over { background: rgba(232, 190, 95, .14); border-color: var(--gold-hi); }
+.dropEmpty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; text-align: center; }
+.dropEmpty .ic { width: 34px; height: 34px; color: var(--gold-hi); }
+.dropEmpty b { font-size: 18px; }
+.dropEmpty span { color: var(--text-2); font-size: 15px; }
+.dropHead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dropHead b { font-size: 17px; }
+.dropHead > span { color: var(--text-2); font-size: 15px; }
+.dropHead .dropMore { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--gold-hi); font-weight: 600; }
+.dropHead .dropMore .ic { width: 18px; height: 18px; }
+.dropClear { width: 34px; height: 34px; border-radius: 50%; background: var(--tile-hi); display: grid; place-items: center; }
+.dropClear .ic { width: 18px; height: 18px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.thumbs img, .thumbs .moreN { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--tile); }
+.thumbs .moreN { display: grid; place-items: center; font-weight: 700; color: var(--text-2); }
+.upBar { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
+.upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }
+
+/* Add video: link preview, season and kind */
+.vInfo { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: var(--tile); color: var(--text-2); }
+.vInfo img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; flex: none; }
+.vInfo b { display: block; color: var(--text); font-size: 17px; margin-bottom: 4px; }
+.vInfo span { font-size: 15px; }
+.seasonRow { gap: 14px; flex-wrap: nowrap; }
+.seasonRow input { flex: 1; min-width: 0; }
+.seasonLab { color: var(--gold-hi); font-weight: 600; white-space: nowrap; min-width: 150px; }
+.kindSeg { align-self: flex-start; }
+.kindChips { margin-bottom: 6px; }
+.kindChips i { font-style: normal; color: var(--text-3); margin-left: 4px; }
+.chip.on i { color: inherit; opacity: .6; }
+
+/* Settings > Storage */
+.storage .stTop { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.storage .stTop b { font-size: 22px; }
+.storage .stTop span { color: var(--text-2); }
+.stBar { display: flex; height: 14px; border-radius: 7px; background: var(--tile-hi); overflow: hidden; margin-bottom: 10px; }
+.stBar i { display: block; height: 100%; min-width: 0; }
+.stBar .v, .stKey i.v { background: var(--gold-hi); }
+.stBar .p, .stKey i.p { background: #6fa8ff; }
+.stBar .o, .stKey i.o { background: rgba(255, 255, 255, .35); }
+.stKey { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 15px; margin-bottom: 6px; }
+.stKey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.vInfo .already { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #ffb020; font-weight: 600; }
+.vInfo .already .ic { width: 18px; height: 18px; }
+
+/* Shuffle picker */
+.dialog .box.mix { width: 520px; }
+.mix h4 { margin: 4px 0 10px; font-size: 14px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.mixChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.mixChips .chip { padding: 12px 16px; }
+.mixChips .chip i { font-style: normal; color: var(--text-2); margin-left: 4px; }
+.mixChips .chip.on i { color: inherit; opacity: .6; }
+.mixSum { font-size: 13px; font-weight: 500; opacity: .7; margin-left: 6px; }
+@media (max-width: 600px) { .dialog .box.mix { width: calc(100vw - 32px); } }

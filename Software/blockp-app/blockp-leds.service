@@ -1,0 +1,22 @@
+[Unit]
+Description=Block P LED strip helper (drives GPIO 18 for the sign server)
+# Runs as root only because the rpi_ws281x driver needs the PWM and DMA hardware. It reads nothing
+# but frames from the sign server's socket, and can't write anywhere but its own /run/blockp folder.
+After=local-fs.target
+
+[Service]
+ExecStart=/home/pi/blockp/venv/bin/python /home/pi/blockp/app/ledd.py
+Environment=PYTHONUNBUFFERED=1
+RuntimeDirectory=blockp
+RuntimeDirectoryMode=0755
+Restart=always
+# If the driver isn't installed or the strip can't start, try again every 10 s instead of spinning
+RestartSec=10
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run/blockp
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+import meta
+
 LIBRARY = Path(os.environ.get("BLOCKP_LIBRARY", Path.home() / "blockp" / "library"))
 VIDEOS, PHOTOS, CACHE = LIBRARY / "videos", LIBRARY / "photos", LIBRARY / "cache"
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
@@ -26,10 +28,20 @@ def videos() -> list[dict]:
             e["thumb_url"] = f"/media/videos/{e['thumb']}" if e.get("thumb") else None
             e.setdefault("rotation", True)           # in "Play all" and startup playback
             e.setdefault("order", 0)
+            e["size"] = _size(VIDEOS / e["video"]) + _size(VIDEOS / (e.get("thumb") or "-"))
+            if e.get("kind") not in meta.KINDS:      # videos added before kinds existed: guess from the title
+                e["kind"] = meta.kind_from(e.get("title", ""))
             out.append(e)
-    # Newest season first; within a season, your own order (Edit mode arrows), then title
-    out.sort(key=lambda e: (-(e.get("year") or 0), e.get("order", 0), e.get("title", "").lower()))
+    out.sort(key=sort_key)
     return out
+
+
+def sort_key(e):
+    """Newest season first, and within a season newest video first (by YouTube upload date), so
+    the end of the season is at the top. Videos with no known date go last in their season."""
+    d = e.get("upload_date") or ""
+    dated = len(d) == 8 and d.isdigit()
+    return (-(e.get("year") or 0), not dated, -int(d) if dated else 0, e.get("title", "").lower())
 
 
 def _write_entry(vid: str, e: dict):
@@ -49,20 +61,11 @@ def set_rotation(vid: str, on: bool):
     _write_entry(vid, e)
 
 
-def move_video(vid: str, delta: int):
-    """Move a video up (-1) or down (+1) within its season, renumbering that season's order."""
-    vids = videos()
-    me = next((v for v in vids if v["id"] == vid), None)
-    if not me:
-        return
-    season = [v for v in vids if v.get("year") == me.get("year")]
-    i = season.index(me)
-    j = max(0, min(len(season) - 1, i + delta))
-    season.insert(j, season.pop(i))
-    for n, v in enumerate(season):
-        if v.get("order") != n:
-            v["order"] = n
-            _write_entry(v["id"], v)
+def set_upload_date(vid: str, date: str):
+    """Store a video's YouTube upload date (YYYYMMDD), which orders it within its season."""
+    e = json.loads((VIDEOS / f"{vid}.json").read_text(encoding="utf-8"))
+    e["upload_date"] = date
+    _write_entry(vid, e)
 
 
 def _inside(base: Path, p: Path) -> bool:
@@ -132,23 +135,47 @@ def albums() -> list[dict]:
         photos = sorted(p for p in d.iterdir() if p.suffix.lower() in PHOTO_EXT)
         if not photos:
             continue
-        items = []
+        items, size = [], 0
         for p in photos:
+            size += _size(p)
             try:
                 items.append({"id": f"{d.name}/{p.name}", "url": _cached(p, "screen", SCREEN_MAX),
                               "thumb_url": _cached(p, "thumb", THUMB_MAX)})
             except Exception as e:
                 print("skipping photo", p, e, flush=True)
         out.append({"name": d.name, "count": len(items), "cover": items[0]["thumb_url"] if items else None,
-                    "photos": items})
+                    "size": size, "photos": items})
     return out
+
+
+def _size(p: Path) -> int:
+    try:
+        return p.stat().st_size
+    except OSError:
+        return 0
+
+
+def storage(lib: dict) -> dict:
+    """Space on the SD card and what the library uses, in bytes, for Settings > Storage. Uses the
+    sizes scan() already read, plus one pass over the small photo cache."""
+    import shutil
+    LIBRARY.mkdir(parents=True, exist_ok=True)
+    disk = shutil.disk_usage(LIBRARY)
+    vids, albums = lib.get("videos", []), lib.get("albums", [])
+    cache = sum(_size(p) for p in CACHE.rglob("*") if p.is_file()) if CACHE.exists() else 0
+    vbytes = sum(v.get("size", 0) for v in vids)
+    return {"total": disk.total, "used": disk.used, "free": disk.free,
+            "videos": {"count": len(vids), "bytes": vbytes, "avg": vbytes // len(vids) if vids else 0},
+            "photos": {"count": sum(a["count"] for a in albums), "albums": len(albums),
+                       "bytes": sum(a.get("size", 0) for a in albums)},
+            "cache": cache}
 
 
 def scan() -> dict:
     return {"videos": videos(), "albums": albums()}
 
 
-def edit_video(vid: str, title=None, year=None, order=None):
+def edit_video(vid: str, title=None, year=None, order=None, kind=None):
     f = VIDEOS / f"{vid}.json"
     e = json.loads(f.read_text(encoding="utf-8"))
     if title is not None:
@@ -157,6 +184,8 @@ def edit_video(vid: str, title=None, year=None, order=None):
         e["year"] = int(year) if str(year).strip() else None
     if order is not None:
         e["order"] = int(order)
+    if kind in meta.KINDS:
+        e["kind"] = kind
     _write_entry(vid, e)
 
 
@@ -167,14 +196,42 @@ def delete_video(vid: str):
             p.unlink()
 
 
+def _safe_album(album: str) -> str:
+    return "".join(c for c in album if c.isalnum() or c in " -_").strip() or "Photos"
+
+
+def _safe_name(filename: str) -> str:
+    return "".join(c for c in Path(filename).name if c.isalnum() or c in ".-_ ").strip() or "photo.jpg"
+
+
+def check_uploads(album: str, files: list[dict]) -> dict:
+    """Before an upload: which photos ([{"name", "size"}]) are already in the album. Same name and
+    same size is taken as the same photo ("duplicates"); same name but a different size is a
+    different photo that happens to share the name ("conflicts", saved as "name (2)")."""
+    d = PHOTOS / _safe_album(album)
+    dup, clash = [], []
+    for f in files:
+        p = d / _safe_name(str(f.get("name", "")))
+        if p.is_file():
+            (dup if p.stat().st_size == int(f.get("size") or -1) else clash).append(f.get("name"))
+    return {"duplicates": dup, "conflicts": clash}
+
+
 def save_upload(album: str, filename: str, data: bytes) -> str:
-    safe_album = "".join(c for c in album if c.isalnum() or c in " -_").strip() or "Photos"
-    safe_name = "".join(c for c in Path(filename).name if c.isalnum() or c in ".-_ ").strip() or "photo.jpg"
+    """Save one uploaded photo. The same photo again (same name and size) replaces itself; a
+    different photo with a name that's already taken is saved as "name (2)" instead of
+    overwriting the one that's there."""
+    safe_album, safe_name = _safe_album(album), _safe_name(filename)
     if Path(safe_name).suffix.lower() not in PHOTO_EXT:
         raise ValueError("not a photo")
     d = PHOTOS / safe_album
     d.mkdir(parents=True, exist_ok=True)
     dest = d / safe_name
+    n = 2
+    while dest.exists() and dest.stat().st_size != len(data):
+        dest = d / f"{Path(safe_name).stem} ({n}){Path(safe_name).suffix}"
+        n += 1
+    safe_name = dest.name
     tmp = dest.with_suffix(dest.suffix + ".part")
     with open(tmp, "wb") as f:
         f.write(data)

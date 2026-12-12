@@ -3,10 +3,12 @@ never depends on the internet. Saves <library>/videos/<id>.mp4, <id>.jpg and <id
 
 Command line:  python downloader.py <url> [--title "2023 Halftime"] [--year 2023] [--clip 0-30]
 """
-import argparse, json, os, re, subprocess, sys, time
+import argparse, json, os, subprocess, time
 from pathlib import Path
 
 import yt_dlp
+
+import meta
 
 LIBRARY = Path(os.environ.get("BLOCKP_LIBRARY", Path.home() / "blockp" / "library"))
 VIDEOS = LIBRARY / "videos"
@@ -61,8 +63,33 @@ def optimize(video: Path, progress=None):
     raise RuntimeError("could not convert the video for smooth playback")
 
 
+def js_runtimes() -> dict:
+    """JavaScript engines yt-dlp may use for YouTube's download "challenge". Without one it accepts,
+    YouTube slows downloads to about 100 KB/s (an hour per show). yt-dlp turned down the Pi's
+    Node.js 20 as too old, so deno, installed with pip from requirements.txt, comes first."""
+    out = {}
+    try:
+        import deno
+        out["deno"] = {"path": deno.find_deno_bin()}
+    except Exception:
+        pass
+    out["node"] = {}
+    return out
+
+
+THROTTLED_BPS = 300_000                          # bytes/s; a show is 150-200 MB
+
+
+def lookup(url: str) -> dict:
+    """The link's details without downloading it (a second or two): meta.suggest() of its info."""
+    opts = {"noplaylist": True, "quiet": True, "no_warnings": True, "skip_download": True,
+            "js_runtimes": js_runtimes()}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        return meta.suggest(ydl.extract_info(url, download=False))
+
+
 def download(url: str, title: str | None = None, year: int | None = None, clip: str | None = None,
-             progress=None) -> dict:
+             progress=None, kind: str | None = None) -> dict:
     """Download url and return its library entry. progress(fraction 0..1, status text) is called as it goes."""
     VIDEOS.mkdir(parents=True, exist_ok=True)
 
@@ -85,8 +112,14 @@ def download(url: str, title: str | None = None, year: int | None = None, clip: 
         "merge_output_format": "mp4",
         "writethumbnail": True,
         "postprocessors": [{"key": "FFmpegThumbnailsConvertor", "format": "jpg"}],
-        "js_runtimes": {"node": {}},
+        "js_runtimes": js_runtimes(),
         "noplaylist": True,
+        # YouTube now and then hands out a link that crawls at ~80 KB/s even with the challenge solved
+        # (seen on Dec 12 2026: the same video was 10 MB/s a minute later). Below this rate yt-dlp
+        # fetches a fresh link and carries on from where it was, instead of taking half an hour.
+        "throttledratelimit": THROTTLED_BPS,
+        "retries": 10,
+        "fragment_retries": 10,
         "quiet": True,
         "no_warnings": True,
         "progress_hooks": [hook],
@@ -108,10 +141,13 @@ def download(url: str, title: str | None = None, year: int | None = None, clip: 
             progress(0.0, "optimizing")
         optimize(video, progress)
     upload = info.get("upload_date") or ""
+    title = title or info.get("title") or vid
     entry = {
         "id": vid,
-        "title": title or info.get("title") or vid,
-        "year": year or (int(upload[:4]) if re.fullmatch(r"\d{8}", upload) else None),
+        "title": title,
+        "year": year or meta.season_from(info.get("title") or "", upload),
+        "kind": kind if kind in meta.KINDS else meta.kind_from(title),
+        "upload_date": upload or None,
         "duration": info.get("duration") if not clip else None,
         "source": url,
         "uploader": info.get("uploader"),
@@ -130,7 +166,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("url")
     ap.add_argument("--title")
-    ap.add_argument("--year", type=int)
+    ap.add_argument("--year", type=int, help="season start year (2022 = the 2022-2023 season)")
+    ap.add_argument("--kind", choices=meta.KINDS, help="halftime, pregame or other (guessed from the title if left out)")
     ap.add_argument("--clip", help="only download this many seconds, e.g. 0-30")
     a = ap.parse_args()
     last = [-1]
@@ -139,5 +176,5 @@ if __name__ == "__main__":
         if pct >= last[0] + 10 or status != "downloading":
             last[0] = pct
             print(f"  {status} {pct}%", flush=True)
-    e = download(a.url, a.title, a.year, a.clip, show)
+    e = download(a.url, a.title, a.year, a.clip, show, a.kind)
     print(json.dumps(e, indent=2))

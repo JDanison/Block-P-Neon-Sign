@@ -3,13 +3,16 @@
 request is applied, so dragging a slider never queues up a backlog."""
 import asyncio, os, re, shutil, socket, subprocess, time
 
-ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
+ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{getattr(os, 'getuid', lambda: 1000)()}"),
            WAYLAND_DISPLAY=os.environ.get("WAYLAND_DISPLAY", "wayland-0"))
 
 
 async def run(*cmd, timeout=10) -> str:
-    proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
-                                                stderr=asyncio.subprocess.STDOUT, env=ENV)
+    try:
+        proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.STDOUT, env=ENV)
+    except FileNotFoundError:                        # tool not installed (or a test machine): no output
+        return ""
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout)
     except asyncio.TimeoutError:
@@ -263,3 +266,91 @@ async def wifi_forget(name: str):
 async def rotate(degrees: int):
     """Flip the picture (and touch, which follows the output) between 180 (mounted) and normal (bench)."""
     await run("/usr/local/bin/blockp", "rotate", "180" if degrees == 180 else "normal")
+
+
+# ---------- health: clock, power and heat, and a startup self-check ----------
+async def clock_synced() -> bool:
+    """True once the clock has synced over the network. The Pi has no clock battery, so until then
+    the time is only what was saved at the last shutdown."""
+    return (await run("timedatectl", "show", "-p", "NTPSynchronized", "--value", timeout=5)).strip() == "yes"
+
+
+def decode_throttled(value: int) -> dict:
+    """The Pi firmware's power and heat flags (vcgencmd get_throttled): now, and since boot."""
+    return {"undervoltage": bool(value & 0x1), "throttled": bool(value & 0x4), "hot": bool(value & 0x8),
+            "undervoltage_since_boot": bool(value & 0x10000), "throttled_since_boot": bool(value & 0x40000)}
+
+
+async def power_and_heat() -> dict:
+    """{"flags": decode_throttled(...) or None, "temp_c": float or None}"""
+    flags, temp = None, None
+    out = await run("vcgencmd", "get_throttled", timeout=3)
+    m = re.search(r"0x([0-9a-fA-F]+)", out)
+    if m:
+        flags = decode_throttled(int(m.group(1), 16))
+    try:
+        with open("/sys/class/thermal/thermal_zone0/temp") as f:
+            temp = round(int(f.read()) / 1000, 1)
+    except (OSError, ValueError):
+        pass
+    return {"flags": flags, "temp_c": temp}
+
+
+HOT_C = 80.0          # the Pi 4 starts slowing itself down at 80 °C
+
+
+def alerts_from(ph: dict) -> list[str]:
+    """Plain-language warnings for what's wrong right now."""
+    out, f, t = [], ph.get("flags") or {}, ph.get("temp_c")
+    if f.get("undervoltage"):
+        out.append("Power is too low for the Pi. Check the 5V converter and its wires.")
+    if f.get("hot") or f.get("throttled") or (t is not None and t >= HOT_C):
+        out.append(f"The Pi is running hot ({t} °C) and slowing down. Check the airflow around the case."
+                   if t is not None else "The Pi is running hot and slowing down.")
+    return out
+
+
+def audio_dongle() -> bool:
+    try:
+        with open("/proc/asound/cards") as f:
+            return "USB" in f.read()
+    except OSError:
+        return False
+
+
+def touch_device() -> bool:
+    import glob
+    return bool(glob.glob("/dev/input/by-id/*Waveshare*event*"))
+
+
+def _js_engine():
+    """yt-dlp needs a JavaScript engine it accepts, or YouTube throttles downloads to a crawl."""
+    try:
+        import deno
+        return True, f"deno found ({os.path.basename(deno.find_deno_bin())})"
+    except Exception:
+        return False, "no JavaScript engine (deno): YouTube will download very slowly. Run deploy.py to install it"
+
+
+async def self_check(display, lights) -> dict:
+    """One line per part, so a missing connection after assembly shows up at once.
+    Returns {name: {"ok": bool, "detail": str}}."""
+    ph = await power_and_heat()
+    f = ph["flags"] or {}
+    synced = await clock_synced()
+    checks = {
+        "LED strip": (lights.connected, "connected" if lights.connected
+                      else "not connected: the LED helper (blockp-leds) isn't running, so lights are preview only"),
+        "Audio": (audio_dongle(), "USB audio found" if audio_dongle() else "USB audio dongle not found"),
+        "Screen brightness": (bool(display.bus), f"DDC on /dev/i2c-{display.bus}" if display.bus
+                              else "no DDC bus found: brightness control won't work"),
+        "Touch": (touch_device(), "touch screen found" if touch_device() else "touch screen not found (check the USB cable)"),
+        "Clock": (synced, "synced" if synced else "not synced: schedules use the time saved at shutdown"),
+        "Power": (ph["flags"] is not None and not f.get("undervoltage") and not f.get("undervoltage_since_boot"),
+                  "no low-voltage events" if ph["flags"] and not f.get("undervoltage_since_boot")
+                  else "low voltage seen since boot" if ph["flags"] else "unknown (vcgencmd missing)"),
+        "YouTube downloads": _js_engine(),
+        "Temperature": (ph["temp_c"] is not None and ph["temp_c"] < HOT_C,
+                        f"{ph['temp_c']} °C" if ph["temp_c"] is not None else "unknown"),
+    }
+    return {k: {"ok": bool(ok), "detail": d} for k, (ok, d) in checks.items()}

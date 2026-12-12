@@ -7,7 +7,7 @@ from pathlib import Path
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, hw, library, lights as L, schedule as SCH, settings as S
+import downloader, hw, library, lights as L, meta as META, schedule as SCH, settings as S
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -31,7 +31,10 @@ class Sign:
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
-        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame)
+        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame,
+                               on_status=lambda: asyncio.ensure_future(self.push_state()))
+        self.health = {"checks": {}, "alerts": []}  # startup self-check and live power/heat warnings
+        self._sent = {}                          # last state sent to every screen, by part, as JSON
         self._save_handle = None
         self._preview_due = {True: 0.0, False: 0.0}
         self._preview_task = None
@@ -40,19 +43,51 @@ class Sign:
     def public_state(self):
         return {"player": self.player, "settings": self.settings, "sleeping": self.sleeping, "wifi": self.wifi,
                 "downloads": list(self.downloads.values()), "version": VERSION,
-                "lights_connected": self.lights.strip is not None, "updater": self.updater}
+                "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
+                "alerts": self.health["alerts"], "updater": self.updater}
+
+    SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
     async def send(self, msg, to=None):
+        """Send to every screen at once, so a phone on weak Wi-Fi can't hold up the others."""
         data = json.dumps(msg)
-        for ws in list(to if to is not None else self.clients):
+        targets = list(to if to is not None else self.clients)
+
+        async def one(ws):
             try:
-                await ws.send_str(data)
+                await asyncio.wait_for(ws.send_str(data), self.SEND_TIMEOUT)
             except Exception:
                 self.clients.discard(ws)
                 self.light_watchers.pop(ws, None)
+                if not ws.closed:
+                    asyncio.ensure_future(ws.close())
+        if len(targets) == 1:
+            await one(targets[0])
+        elif targets:
+            await asyncio.gather(*(one(ws) for ws in targets))
 
-    async def push_state(self):
-        await self.send({"type": "state", "state": self.public_state()})
+    def state_patch(self, force=()):
+        """The parts of the state that changed since the last push. Settings are compared section by
+        section (lights, schedule, events...), so a slider drag sends a few bytes, not every preset and
+        event. `force` names settings sections to send anyway: a screen may have shown a change early
+        that the server then turned down, and this puts it back."""
+        st, out = self.public_state(), {}
+        for k, v in st.items():
+            parts = v.items() if k == "settings" else [(None, v)]
+            for sub, val in parts:
+                key, js = (k, sub), json.dumps(val, sort_keys=True)
+                if self._sent.get(key) != js or (sub is not None and sub in force):
+                    self._sent[key] = js
+                    if sub is None:
+                        out[k] = val
+                    else:
+                        out.setdefault("settings", {})[sub] = val
+        return out
+
+    async def push_state(self, force=()):
+        patch = self.state_patch(force)
+        if patch:
+            await self.send({"type": "patch", "state": patch})
 
     async def push_library(self):
         await self.send({"type": "library", "library": self.lib})
@@ -107,6 +142,20 @@ class Sign:
         """Videos switched on for "Play all" and startup (Library, Edit mode)."""
         return [self.video_item(v) for v in self.lib["videos"] if v.get("rotation", True)]
 
+    def shuffle_items(self):
+        """Rotation videos in the saved Shuffle mix (kinds of performance, and seasons if any are picked)."""
+        mix = self.settings["shuffle"]
+        kinds, seasons = set(mix.get("kinds") or META.KINDS), set(mix.get("seasons") or [])
+        return [self.video_item(v) for v in self.lib["videos"] if v.get("rotation", True)
+                and (v.get("kind") or "other") in kinds and (not seasons or v.get("year") in seasons)]
+
+    def set_shuffle_mix(self, kinds=None, seasons=None):
+        mix = self.settings["shuffle"]
+        if kinds is not None:
+            mix["kinds"] = [k for k in META.KINDS if k in kinds] or list(META.KINDS)
+        if seasons is not None:
+            mix["seasons"] = sorted({int(y) for y in seasons if str(y).isdigit()}, reverse=True)
+
     def photo_items(self, albums):
         return [{"kind": "photo", "id": p["id"], "url": p["url"], "title": a["name"], "thumb_url": p["thumb_url"]}
                 for a in albums for p in a["photos"]]
@@ -146,7 +195,7 @@ class Sign:
         if how == "videos" and vids:
             await self.play(vids, loop=True)
         elif how == "shuffle_videos" and vids:
-            await self.play(vids, loop=True, shuffle=True)
+            await self.play(self.shuffle_items() or vids, loop=True, shuffle=True)
         elif how == "photos" and self.lib["albums"]:
             await self.play(self.photo_items(self.lib["albums"]), loop=True, shuffle=True)
 
@@ -160,7 +209,12 @@ class Sign:
 
     async def schedule_loop(self):
         """Once a minute: the night schedule, then any scheduled events due this minute. An event due
-        while the sign was off is skipped, not run late."""
+        while the sign was off is skipped, not run late.
+
+        At startup the night schedule is checked against the whole window, not just its start and end
+        minutes, so a restart at 2 AM goes back to sleep instead of staying on until morning. The Pi
+        has no clock battery, so this waits (up to 2 minutes) for the time to sync first."""
+        await self.apply_night_window()
         last = None
         while True:
             now = datetime.now()
@@ -184,6 +238,44 @@ class Sign:
                         await self.push_state()
             await asyncio.sleep(20)
 
+    async def apply_night_window(self, wait=120):
+        sch = self.settings["schedule"]
+        if not sch["enabled"]:
+            return
+        for _ in range(wait // 5):
+            if await hw.clock_synced():
+                break
+            await asyncio.sleep(5)
+        else:
+            print("clock not synced; using the Pi's saved time for the night schedule", flush=True)
+        if SCH.in_night(datetime.now(), sch["off"], sch["on"]):
+            print("started inside the night schedule: screen off", flush=True)
+            await self.set_sleep(True)
+
+    # ---------- health ----------
+    async def run_self_check(self, log=False):
+        self.health["checks"] = await hw.self_check(self.display, self.lights)
+        if log:
+            for name, c in self.health["checks"].items():
+                print(f"self-check: {'ok  ' if c['ok'] else 'FAIL'} {name}: {c['detail']}", flush=True)
+        return self.health["checks"]
+
+    async def health_loop(self):
+        """Every 30 s: power and heat. A new warning shows on every screen and in the log, so a weak
+        5V converter or a hot enclosure is caught before it causes crashes."""
+        while True:
+            ph = await hw.power_and_heat()
+            self.health["power"] = ph
+            alerts = hw.alerts_from(ph)
+            if alerts != self.health["alerts"]:
+                for a in alerts:
+                    if a not in self.health["alerts"]:
+                        print("warning:", a, flush=True)
+                        await self.toast(a)
+                self.health["alerts"] = alerts
+                await self.push_state()
+            await asyncio.sleep(30)
+
     async def run_action(self, a):
         """A scheduled event's action. Anything that shows something wakes the sign from night mode first."""
         t, st = a["type"], self.settings
@@ -198,7 +290,8 @@ class Sign:
         elif t == "sleep":
             await self.set_sleep(True)
         elif t in ("videos", "shuffle"):
-            await self.play(self.rotation_items(), loop=True, shuffle=t == "shuffle")
+            await self.play(self.shuffle_items() if t == "shuffle" else self.rotation_items(), loop=True,
+                            shuffle=t == "shuffle")
         elif t == "photos":
             await self.play(self.photo_items(self.lib["albums"]), loop=True, shuffle=True)
         elif t == "idle":
@@ -207,7 +300,7 @@ class Sign:
         await self.push_state()
 
     # ---------- downloads ----------
-    async def start_download(self, url, title=None, year=None):
+    async def start_download(self, url, title=None, year=None, kind=None):
         key = f"dl{int(time.time() * 1000)}"
         self.downloads[key] = {"key": key, "url": url, "title": title or url, "progress": 0.0,
                                "status": "waiting", "error": None}
@@ -229,7 +322,7 @@ class Sign:
             self._dl_lock = self._dl_lock or asyncio.Lock()
             async with self._dl_lock:
                 self.downloads[key]["status"] = "downloading"
-                entry = await loop.run_in_executor(None, lambda: downloader.download(url, title, year, None, progress))
+                entry = await loop.run_in_executor(None, lambda: downloader.download(url, title, year, None, progress, kind))
             self.downloads.pop(key, None)
             await self.rescan()
             await self.toast(f"Added “{entry['title']}”")
@@ -238,6 +331,25 @@ class Sign:
         await self.push_state()
 
     # ---------- downloader update ----------
+    async def backfill_dates(self):
+        """Once per start: look up the YouTube upload date of any video saved without one (videos
+        added before dates were kept), one at a time, so every season sorts newest first."""
+        await asyncio.sleep(30)                      # let the screen and the rest start first
+        todo = [v for v in self.lib["videos"] if not v.get("upload_date") and str(v.get("source") or "").startswith("http")]
+        loop, done = asyncio.get_running_loop(), 0
+        for v in todo:
+            try:
+                info = await asyncio.wait_for(loop.run_in_executor(None, downloader.lookup, v["source"]), 60)
+            except Exception as e:
+                print(f"date lookup failed for {v['id']}: {type(e).__name__}", flush=True)
+                continue
+            if info.get("upload_date"):
+                library.set_upload_date(v["id"], info["upload_date"])
+                done += 1
+        if done:
+            print(f"filled in upload dates for {done} video(s)", flush=True)
+            await self.rescan()
+
     async def update_downloader(self):
         """Install the newest yt-dlp (YouTube changes often and breaks old versions), then restart the
         server so the new version loads. Automatic updates are off, so this is the update path."""
@@ -263,7 +375,7 @@ class Sign:
     # ---------- backup ----------
     def backup(self):
         return {"blockp_backup": 1, "created": time.strftime("%Y-%m-%d %H:%M"), "settings": self.settings,
-                "videos": [{k: v.get(k) for k in ("id", "title", "year", "source", "order", "rotation")}
+                "videos": [{k: v.get(k) for k in ("id", "title", "year", "kind", "upload_date", "source", "order", "rotation")}
                            for v in self.lib["videos"]],
                 "albums": [a["name"] for a in self.lib["albums"]]}
 
@@ -277,11 +389,11 @@ class Sign:
         for v in data.get("videos", []):
             if v.get("id") in have:
                 library.edit_video(v["id"], v.get("title"), v.get("year") if v.get("year") is not None else "",
-                                   order=v.get("order"))
+                                   order=v.get("order"), kind=v.get("kind"))
                 library.set_rotation(v["id"], v.get("rotation", True))
             elif str(v.get("source") or "").startswith("http"):
                 missing += 1
-                asyncio.create_task(self.start_download(v["source"], v.get("title"), v.get("year")))
+                asyncio.create_task(self.start_download(v["source"], v.get("title"), v.get("year"), v.get("kind")))
         await self.rescan()
         self.display.set_brightness(self.settings["display"]["brightness"])
         self.audio.set(self.settings["audio"]["volume"], self.settings["audio"]["muted"])
@@ -316,10 +428,20 @@ class Sign:
             if idx is not None:
                 await self.play(vids, start=idx, loop=bool(c.get("continue", False)))
         elif t == "play_videos":
-            await self.play(self.rotation_items(), loop=True, shuffle=c.get("shuffle", False))
+            if not c.get("shuffle"):
+                await self.play(self.rotation_items(), loop=True)
+            else:
+                if "kinds" in c or "seasons" in c:          # the Shuffle box sends its picks; remember them
+                    self.set_shuffle_mix(c.get("kinds"), c.get("seasons"))
+                    self.save_soon()
+                if not self.shuffle_items():
+                    return await self.toast("No videos match that shuffle")
+                await self.play(self.shuffle_items(), loop=True, shuffle=True)
         elif t == "play_album":
             albums = [a for a in self.lib["albums"] if a["name"] == c.get("name")] if c.get("name") else self.lib["albums"]
-            await self.play(self.photo_items(albums), loop=True, shuffle=c.get("shuffle", False))
+            items = self.photo_items(albums)
+            start = next((i for i, p in enumerate(items) if p["id"] == c.get("photo")), 0)   # a tapped photo shows first
+            await self.play(items, start=start, loop=True, shuffle=c.get("shuffle", False) and not c.get("photo"))
         elif t == "next":
             await self.step(1)
         elif t == "prev":
@@ -357,6 +479,15 @@ class Sign:
                     st["lights"][k] = c[k]
         elif t == "settings":
             self.settings = st = S.patch(st, c.get("patch", {}))
+            self.save_soon()
+            return await self.push_state(force=tuple(c.get("patch") or {}))
+        elif t == "led_test":
+            self.lights.start_test(c.get("test"))
+            if self.lights.test:
+                await self.toast("LED test: " + ("one section at a time" if self.lights.test["kind"] == "sections"
+                                                 else "full white"))
+            await self.push_state()
+            return
         elif t == "preset_save":
             if len(st["presets"]) >= SCH.MAX_PRESETS:
                 return await self.toast("That’s the most presets the sign can keep")
@@ -400,16 +531,13 @@ class Sign:
             await hw.power(c.get("action", ""))
             return
         elif t == "edit_video":
-            library.edit_video(c["id"], c.get("title"), c.get("year"))
+            library.edit_video(c["id"], c.get("title"), c.get("year"), kind=c.get("kind"))
             await self.rescan()
         elif t == "delete_video":
             library.delete_video(c["id"])
             await self.rescan()
         elif t == "video_rotation":
             library.set_rotation(c["id"], bool(c.get("on")))
-            await self.rescan()
-        elif t == "move_video":
-            library.move_video(c["id"], -1 if int(c.get("delta", 0)) < 0 else 1)
             await self.rescan()
         elif t in ("delete_photo", "delete_album", "rename_album"):
             try:
@@ -425,7 +553,8 @@ class Sign:
         elif t == "download":
             url = (c.get("url") or "").strip()
             if url.startswith("http"):
-                asyncio.create_task(self.start_download(url, c.get("title") or None, c.get("year") or None))
+                asyncio.create_task(self.start_download(url, c.get("title") or None, c.get("year") or None,
+                                                        c.get("kind") or None))
                 await self.toast("Download started")
             return
         elif t == "wifi_connect":
@@ -505,7 +634,33 @@ async def api_state(request):
 async def api_system(request):
     info = await asyncio.get_running_loop().run_in_executor(None, hw.system_info)
     info["videos"], info["albums"] = len(sign.lib["videos"]), len(sign.lib["albums"])
+    info["storage"] = await asyncio.get_running_loop().run_in_executor(None, library.storage, sign.lib)
+    info["checks"] = await sign.run_self_check()
     return web.json_response(info)
+
+
+async def api_health(request):
+    """For "blockp status" and "blockp ledtest": the self-check, warnings, and the light engine's
+    live numbers (estimated strip current, test progress). ?format=text is the self-check as lines,
+    and ?format=test one progress line for a running strip test ("done" when none is running)."""
+    lt = sign.lights
+    fmt = request.query.get("format")
+    if fmt == "test":
+        t = lt.test_status()
+        if not t:
+            return web.Response(text="done")
+        what = (f"section {t['section']} of {L.SECTION_COUNT}" if "section" in t
+                else f"estimated {lt.amps:.2f} A (limit {L.LED_BUDGET_A:g} A)")
+        return web.Response(text=f"{what}, {t['left']:.0f} s left" +
+                            ("" if lt.connected else "  [strip not connected: preview only]"))
+    checks = await sign.run_self_check()
+    if fmt == "text":
+        lines = [f"  {'ok  ' if c['ok'] else 'FAIL'} {k}: {c['detail']}" for k, c in checks.items()]
+        lines += [f"  WARNING {a}" for a in sign.health["alerts"]]
+        return web.Response(text="\n".join(lines) + "\n")
+    return web.json_response({"checks": checks, "alerts": sign.health["alerts"],
+                              "lights": {"connected": lt.connected, "amps": round(lt.amps, 2),
+                                         "budget_amps": L.LED_BUDGET_A, "test": lt.test_status()}})
 
 
 async def api_backup(request):
@@ -518,7 +673,7 @@ async def api_backup(request):
 async def api_restore(request):
     try:
         missing = await sign.restore(json.loads(await request.text()))
-    except (ValueError, json.JSONDecodeError) as e:
+    except (ValueError, json.JSONDecodeError):
         return web.json_response({"ok": False, "error": "That file isn’t a Block P backup."}, status=400)
     await sign.toast("Backup restored" + (f", downloading {missing} video{'s' if missing != 1 else ''}" if missing else ""))
     return web.json_response({"ok": True, "downloading": missing})
@@ -535,6 +690,21 @@ async def api_photos_zip(request):
     await asyncio.get_running_loop().run_in_executor(None, build)
     return web.FileResponse(out, headers={"Content-Disposition":
                                           f'attachment; filename="blockp-photos-{time.strftime("%Y-%m-%d")}.zip"'})
+
+
+async def api_video_info(request):
+    """Title, season and kind for a link, so the Add page can fill them in before downloading."""
+    url = (request.query.get("url") or "").strip()
+    if not url.startswith("http"):
+        return web.json_response({"ok": False, "error": "Not a link"}, status=400)
+    try:
+        info = await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, downloader.lookup, url), 30)
+    except Exception as e:
+        print("video lookup failed:", type(e).__name__, str(e)[:200], flush=True)
+        return web.json_response({"ok": False, "error": "Couldn’t read that link"}, status=502)
+    have = next((v for v in sign.lib["videos"] if v["id"] == info.get("id")), None)
+    info["existing"] = {"title": have["title"], "year": have.get("year")} if have else None
+    return web.json_response({"ok": True, **info})
 
 
 async def api_wifi(request):
@@ -563,6 +733,12 @@ async def api_upload(request):
     return web.json_response({"saved": saved})
 
 
+async def api_upload_check(request):
+    """Before uploading photos: which are already in the album, so the page can ask first."""
+    body = await request.json()
+    return web.json_response(library.check_uploads(str(body.get("album") or "Photos"), list(body.get("files") or [])))
+
+
 async def lights_layout(request):
     return web.json_response({"positions": L.POSITIONS, "outline": L.OUTLINE_NORM, "screen": L.SCREEN_NORM,
                               "aspect": L.SIZE[0] / L.SIZE[1], "modes": L.MODES,
@@ -582,6 +758,8 @@ async def on_startup(app):
     await sign.rescan()
     asyncio.create_task(sign.lights.run(lambda: sign.sleeping))
     asyncio.create_task(sign.schedule_loop())
+    asyncio.create_task(sign.health_loop())
+    asyncio.create_task(sign.backfill_dates())
 
     def touched():                                   # any touch wakes the sign from night mode
         if sign.sleeping:
@@ -592,6 +770,8 @@ async def on_startup(app):
         await sign.display.find_bus()
         sign.display.set_brightness(sign.settings["display"]["brightness"])
         sign.audio.set(sign.settings["audio"]["volume"], sign.settings["audio"]["muted"])
+        await asyncio.sleep(5)                       # give the LED helper and the clock a moment
+        await sign.run_self_check(log=True)
     asyncio.create_task(hardware())
     await sign.startup_playback()
 
@@ -607,7 +787,13 @@ async def revalidate_ui(request, handler):
     """Make browsers check for a newer app (CSS, JS) on every load. Without this, phones and the screen
     kept running an old cached version after updates. On the home network the check costs almost nothing."""
     resp = await handler(request)
-    if request.path.startswith("/ui/") or request.path == "/":
+    if request.path.startswith("/ui/fonts/"):
+        # The font never changes in place (a new one gets a new file name), so phones keep it for a
+        # year instead of asking again on every visit
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if request.path.endswith(".woff2"):
+            resp.headers["Content-Type"] = "font/woff2"   # not in every system's MIME list
+    elif request.path.startswith("/ui/") or request.path == "/":
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -619,9 +805,12 @@ def make_app():
     app.router.add_post("/api/cmd", api_cmd)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/system", api_system)
+    app.router.add_get("/api/health", api_health)
     app.router.add_get("/api/qr.svg", api_qr)
     app.router.add_get("/api/wifi", api_wifi)
+    app.router.add_get("/api/video_info", api_video_info)
     app.router.add_post("/api/upload", api_upload)
+    app.router.add_post("/api/upload/check", api_upload_check)
     app.router.add_get("/api/backup", api_backup)
     app.router.add_post("/api/restore", api_restore)
     app.router.add_get("/api/photos.zip", api_photos_zip)

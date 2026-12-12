@@ -32,13 +32,18 @@ A fully read-only system would need a separate data partition on the SD card. Se
 ## Commands on the Pi
 
 ```
-blockp status               screen rotation, kiosk, server, browser, number of videos
+blockp status               screen rotation, kiosk, server, LED helper, browser, videos, and the self-check
 blockp rotate 180|normal    flip the picture and touch (use normal on the bench)
 blockp kiosk on|off         sign app at boot, or the normal Pi desktop
 blockp restart              reload the screen
 blockp restart-server       restart the sign server
 blockp add <link> [--title T] [--year Y]   download a video to the sign
 blockp logs                 recent server messages
+blockp ledtest sections     light the 12 strip sections one at a time (first LED of each in white)
+blockp ledtest white        full white for 60 s, showing the estimated current to compare with a meter
+blockp ledtest off          stop a strip test
 ```
+
+`blockp ledtest` and `blockp status` need the newer server, which `python deploy.py` installs along with this command.
 
 The Pi's name is `blockp`, so it's at `blockp.local` on the home network.
