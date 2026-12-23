@@ -416,6 +416,17 @@ body.remote #sleepCover { display: none; }
 .upBar { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
 .upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }
 
+/* Idle screens */
+.idleCard { cursor: pointer; }
+.idleCard .th { aspect-ratio: 16 / 10; }
+.idleCard .playing { display: none; }
+.idleCard.on { box-shadow: 0 0 0 3px var(--gold-hi); }
+.idleCard.on .playing { display: block; }
+.idleDel { position: absolute; right: 10px; bottom: 12px; }
+.idleMini { width: 96px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; flex: none; background: var(--tile-hi); }
+.drop.off { opacity: .45; pointer-events: none; }
+#idleStyle[hidden] { display: none; }
+
 /* Add video: link preview, season and kind */
 .vInfo { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: var(--tile); color: var(--text-2); }
 .vInfo img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; flex: none; }

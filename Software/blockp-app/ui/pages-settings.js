@@ -9,6 +9,8 @@
 // every system refresh rebuilt the whole page (~70 ms on the Pi).
 const infoItem = (k, v) => `<div class="item"><div class="k">${k}</div><div class="v">${esc(v ?? '—')}</div></div>`;
 const SET_PARTS = {
+  idle: () => `<div class="item"><img class="idleMini" src="${esc(idleNow().thumb)}" alt=""><div class="k">${esc(idleNow().name)}<small>Shows when nothing is playing</small></div>
+      <button class="btn" data-act="idleScreens">${icon('image')}Change</button></div>`,
   sched: () => {
     const evs = S().events.filter(e => e.enabled), next = evs.map(e => nextRun(e)).filter(Boolean).sort((a, b) => a - b)[0];
     return `<div class="item"><div class="k">Scheduled events<small>${evs.length
@@ -97,8 +99,7 @@ function settingsView() {
       ${seg('Screen direction', 'screen.rotation', [[180, 'Mounted'], [0, 'Bench']], 'Mounted is upside down to match the sign')}
       ${seg('Close the menu after', 'screen.auto_close', [[10, '10 s'], [15, '15 s'], [30, '30 s'], [0, 'Never']])}
     </div>
-    <h3>Idle screen</h3><div class="group">
-      ${seg('Style', 'playback.idle_style', [['animated', 'Animated'], ['still', 'Still']])}
+    <h3>Idle screen</h3>${setPart('idle')}<div class="group" style="margin-top:12px">
       ${tog('Show the time', 'playback.idle_clock')}
     </div>
     <h3>Playback</h3><div class="group">
@@ -120,16 +121,73 @@ function settingsView() {
     <h3>System</h3>${setPart('sys')}
     <h3>About</h3><div class="group"><div class="item"><div class="k"><small style="font-size:15px;line-height:1.5">
       Built for the Purdue “All-American” Marching Band keepsake sign. Inter typeface and Pinyon Script (SIL Open Font License),
-      Lucide icons (ISC license). Formation photo: Wikimedia Commons, public domain.</small></div></div></div>
+      Lucide icons (ISC license). Formation and 1921 drum photos: Wikimedia Commons, public domain.</small></div></div></div>
     <div style="height:20px"></div>`;
+}
+
+// ----- idle screens -----
+// The page is built once per list of screens; what's picked, and how an upload is going, are patched in
+// place, so a file being sent from a phone isn't disturbed by other changes.
+const idleNow = () => app.state.idle_screens.find(s => s.id === S().playback.idle_screen) || app.state.idle_screens[0];
+const idleKeyOf = () => app.state.idle_screens.map(s => s.id).join();
+const IDLE_TYPES = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.mkv,.mov,.m4v';
+app.idleUp = null;                               // share of the file sent so far, while this phone is sending one
+function idleView() {
+  const card = s => `<div class="card idleCard" data-idle="${s.id}" role="button" tabindex="0"><div class="th" style="background-image:url('${esc(s.thumb)}')"><span class="playing">Picked</span></div>
+    <div class="cap"><b>${esc(s.name)}</b><span>${s.video ? 'Moving' : 'Still picture'}</span></div>
+    ${s.own ? `<button class="round danger idleDel" data-idledel="${s.id}" aria-label="Delete" title="Delete">${icon('trash-2')}</button>` : ''}</div>`;
+  const all = app.state.idle_screens, own = all.filter(s => s.own);
+  return `<div id="idleStyle" class="row" style="margin-bottom:18px"><span style="color:var(--text-2)">Band formation</span>
+      <div class="seg"><button data-seg="playback.idle_style" data-v="animated">Animated</button><button data-seg="playback.idle_style" data-v="still">Still</button></div></div>
+    <div class="grid">${all.filter(s => !s.own).map(card).join('')}</div>
+    <h3>Your own</h3>
+    ${SCREEN ? `<button class="btn" data-act="idlePhone">${icon('smartphone')}Add from your phone</button>`
+    : `<label class="drop" id="idleDrop"><input type="file" id="idleFile" accept="${IDLE_TYPES}" hidden>
+      <div class="dropEmpty">${icon('image')}<b>Add a photo or video</b><span>Videos show their first 30 seconds, without sound</span></div></label>`}
+    <div id="idleJob" hidden><p class="hint"></p><div class="upBar"><div></div></div></div>
+    ${own.length ? `<div class="grid" style="margin-top:18px">${own.map(card).join('')}</div>` : ''}
+    <div style="height:20px"></div>`;
+}
+function updateIdle() {
+  const now = idleNow(), job = app.state.idle_job, box = $('#idleJob');
+  if (!box) return;
+  $$('[data-idle]').forEach(c => c.classList.toggle('on', c.dataset.idle === now.id));
+  $('#idleStyle').hidden = now !== app.state.idle_screens[0];
+  $$('[data-seg]').forEach(b => b.classList.toggle('on', String(get(b.dataset.seg)) === b.dataset.v));
+  const sending = app.idleUp !== null, busy = sending || (job && job.status !== 'failed');
+  const pct = sending ? app.idleUp : job?.progress || 0;
+  box.hidden = !busy && !job;
+  $('.hint', box).textContent = sending ? 'Sending it to the sign. Keep this page open…'
+    : job?.status === 'receiving' ? 'Another phone is sending an idle screen…'
+    : job?.status === 'converting' ? 'Getting it ready for the screen. A video can take a few minutes, and you can close this page.'
+    : job?.message || '';
+  $('.upBar', box).hidden = !busy;
+  $('.upBar div', box).style.width = `${(100 * pct).toFixed(1)}%`;
+  $('#idleDrop')?.classList.toggle('off', !!busy);
+}
+function uploadIdle(file) {
+  if (!file || app.idleUp !== null) return;
+  const max = file.type.startsWith('image/') ? 60 : 500;      // the server checks too; this saves sending it for nothing
+  if (file.size > max * 1048576) return toast(`That file is too big. The most is ${max} MB`);
+  const x = new XMLHttpRequest();
+  const done = text => { app.idleUp = null; if (text) toast(text); update(); };
+  x.open('POST', '/api/idle');
+  x.upload.onprogress = e => { if (e.lengthComputable) { app.idleUp = e.loaded / e.total; if (app.view === 'idle') updateIdle(); } };
+  x.upload.onload = () => { app.idleUp = null; update(); };   // all sent: the rest is the sign's work
+  x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch { /* not from the sign */ } done(r.ok ? '' : r.error || 'Upload failed. Try again.'); };
+  x.onerror = () => done('Upload failed. Try again.');
+  app.idleUp = 0;
+  updateIdle();
+  x.send(file);
 }
 
 // ----- phone (QR) and add -----
 function phoneView() {
   const host = (app.sys?.hostname || 'blockp') + '.local';
-  const target = app.addKind === 'qr-add' ? `http://${host}/#add` : `http://${host}/`;
+  const [hash, title] = { 'qr-add': ['#add', 'Add from your phone'], 'qr-idle': ['#idle', 'Add an idle screen'] }[app.addKind] || ['', 'Control from your phone'];
+  const target = `http://${host}/${hash}`;
   return `<div class="qrWrap"><div class="qr"><img src="/api/qr.svg?u=${encodeURIComponent(target)}" alt="QR code"></div>
-    <div class="qrText"><b>${app.addKind === 'qr-add' ? 'Add from your phone' : 'Control from your phone'}</b>
+    <div class="qrText"><b>${title}</b>
     <p>Point your phone’s camera at the code. Your phone needs to be on the same Wi-Fi as the sign.</p>
     <p>Or type <code>${esc(host)}</code></p>${app.sys?.ip ? `<p style="font-size:15px">If that doesn’t open, use http://${esc(app.sys.ip)}</p>` : ''}</div></div>`;
 }

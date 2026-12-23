@@ -7,7 +7,7 @@ from pathlib import Path
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, guard, hw, library, lights as L, meta as META, schedule as SCH, settings as S
+import downloader, guard, hw, idle, library, lights as L, meta as META, schedule as SCH, settings as S
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +29,9 @@ class Sign:
         self.updater = {"status": "idle", "message": None}
         self._dl_lock = None                     # one download at a time (restores can queue many)
         self.lib = {"videos": [], "albums": []}
+        self.idle = idle.screens()
+        self.idle_job = None                     # an idle screen being added, or why the last one failed
+        self._idle_task = None
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
@@ -48,7 +51,8 @@ class Sign:
         return {"player": self.player, "settings": self.settings, "sleeping": self.sleeping, "wifi": self.wifi,
                 "downloads": list(self.downloads.values()), "version": VERSION,
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
-                "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval}
+                "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval,
+                "idle_screens": self.idle, "idle_job": self.idle_job}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
@@ -185,6 +189,42 @@ class Sign:
     def photo_items(self, albums):
         return [{"kind": "photo", "id": p["id"], "url": p["url"], "title": a["name"], "thumb_url": p["thumb_url"]}
                 for a in albums for p in a["photos"]]
+
+    # ---------- idle screens ----------
+    def idle_busy(self):
+        return bool(self.idle_job) and self.idle_job["status"] != "failed"
+
+    async def add_idle(self, path, what):
+        """Turn an upload into an idle screen and show it. A video takes a few minutes on the Pi, so
+        this carries on after the phone that sent it has gone, and reports to every screen."""
+        self.idle_job = {"status": "converting", "progress": 0, "message": None}
+        await self.push_state()
+        last = 0.0
+
+        def progress(done):
+            nonlocal last
+            if time.monotonic() - last > 1:
+                last = time.monotonic()
+                self.idle_job = {**self.idle_job, "progress": round(done, 2)}
+                asyncio.ensure_future(self.push_state())
+        try:
+            new = await idle.save(path, what, progress)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if not isinstance(e, idle.Refused):
+                print("idle upload failed:", type(e).__name__, flush=True)
+            why = str(e) if isinstance(e, idle.Refused) else "Something went wrong"
+            self.idle_job = {"status": "failed", "progress": 0, "message": why}
+            await self.push_state()
+            await self.toast(why)
+            return None
+        self.idle_job, self.idle = None, idle.screens()
+        self.settings["playback"]["idle_screen"] = new
+        self.save_soon()
+        await self.push_state()
+        await self.toast("Your idle screen is ready")
+        return new
 
     # ---------- playback ----------
     async def play(self, items, start=0, loop=False, shuffle=False):
@@ -647,6 +687,14 @@ class Sign:
             except (ValueError, OSError):
                 await self.toast("That couldn’t be changed")
             await self.rescan()
+        elif t == "idle_delete":
+            try:
+                idle.delete(c.get("id"))
+            except (ValueError, OSError):
+                return await self.toast("That couldn’t be deleted")
+            self.idle = idle.screens()
+            if st["playback"]["idle_screen"] == c["id"]:
+                st["playback"]["idle_screen"] = idle.DEFAULT
         elif t == "download":
             url = str(c.get("url") or "").strip()
             if len(self.downloads) >= 200:
@@ -900,6 +948,37 @@ async def api_upload(request):
     return web.json_response({"saved": saved, "skipped": skipped})
 
 
+async def api_idle(request):
+    """A photo or short video to use as an idle screen: the file itself is the whole request."""
+    def no(message, status):
+        return web.json_response({"ok": False, "error": message}, status=status)
+    if sign.idle_busy():
+        return no("The sign is still working on another idle screen. Try again in a moment.", 409)
+    if sum(s["own"] for s in sign.idle) >= idle.MAX_OWN:
+        return no(f"The sign keeps {idle.MAX_OWN} of your own idle screens. Delete one first.", 409)
+    sign.idle_job = {"status": "receiving", "progress": 0, "message": None}
+    try:
+        await sign.push_state()
+        path, what = await idle.receive(request.content, request.content_length, MIN_FREE)
+    except idle.Refused as e:
+        return no(str(e), e.status)
+    except OSError as e:                                 # the card is full or failing, or the phone left
+        print("idle upload stopped:", type(e).__name__, flush=True)
+        return no("The upload stopped partway. Try again", 507)
+    else:
+        sign._idle_task = asyncio.create_task(sign.add_idle(path, what))
+        sign.idle_job = {"status": "converting", "progress": 0, "message": None}
+    finally:
+        if sign.idle_job and sign.idle_job["status"] == "receiving":
+            sign.idle_job = None
+        await sign.push_state()
+    if what != "photo":                                  # the page follows the rest in the sign's state
+        return web.json_response({"ok": True, "converting": True}, status=202)
+    if not await asyncio.shield(sign._idle_task):
+        return no(sign.idle_job["message"] if sign.idle_job else "Something went wrong", 415)
+    return web.json_response({"ok": True, "converting": False})
+
+
 async def api_upload_check(request):
     """Before uploading photos: which are already in the album, so the page can ask first."""
     body = await guard.read_json(request)
@@ -950,6 +1029,8 @@ async def on_startup(app):
 
 async def on_shutdown(app):
     sign.save_now()
+    if sign._idle_task:
+        sign._idle_task.cancel()                     # stops ffmpeg too
     for ws in list(sign.clients):                    # close live connections so shutdown doesn't wait on them
         await ws.close(code=1001, message=b"server restarting")
 
@@ -987,12 +1068,16 @@ def make_app():
     app.router.add_post("/api/restore", api_restore)
     app.router.add_get("/api/photos.zip", api_photos_zip)
     app.router.add_get("/api/lights/layout", lights_layout)
+    app.router.add_post("/api/idle", api_idle)
     app.router.add_get("/idle.mp4", idle_file("idle.mp4"))
     app.router.add_get("/idle.png", idle_file("idle.png"))
     library.VIDEOS.mkdir(parents=True, exist_ok=True)
     library.CACHE.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/media/videos", library.VIDEOS)
     app.router.add_static("/media/cache", library.CACHE)
+    idle.start()
+    sign.idle = idle.screens()
+    app.router.add_static("/media/idle", idle.IDLE)
     app.router.add_static("/ui", UI)
     app.on_startup.append(on_startup)
     app.on_shutdown.append(on_shutdown)

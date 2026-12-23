@@ -43,11 +43,11 @@ function updateNow() {
   const p = app.state.player, item = currentItem();
   const pr = SCREEN ? app.progress : (app.progress.duration ? app.progress : p);
   const frac = pr.duration ? Math.min(1, pr.position / pr.duration) : 0;
-  const key = `${p.serial}:${p.paused}:${!!item}`;
+  const key = `${p.serial}:${p.paused}:${item ? '' : idleNow().name}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     if (!item) {
-      el.innerHTML = `<div class="lbl">Idle screen</div><div class="t">Purdue All-American Marching Band</div>
+      el.innerHTML = `<div class="lbl">Idle screen</div><div class="t">${esc(idleNow().name)}</div>
         <div class="grow"></div><div class="row"><button class="btn primary" data-act="playAll">${icon('play')}Play videos</button>
         <button class="btn" data-act="shufflePhotos">${icon('shuffle')}Photos</button></div>`;
     } else {

@@ -71,7 +71,7 @@ function onMessage(m) {
   if (m.type === 'state' || (m.type === 'patch' && app.state)) {
     const first = !app.state;
     const wasConnecting = app.state?.wifi?.status === 'connecting';
-    if (m.type === 'state') app.state = m.state; else mergePatch(m.state);
+    if (m.type === 'state') { app.state = m.state; idleBroken.clear(); } else mergePatch(m.state);
     if (wasConnecting && app.state.wifi.status !== 'connecting') { loadSystem(); if (app.view === 'wifi') loadWifi(); }
     applyPlayback();
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
