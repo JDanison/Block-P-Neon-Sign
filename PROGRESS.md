@@ -75,6 +75,15 @@ Done in software and tested on a computer; not yet on the Pi, and not yet tried 
 - A startup self-check, power and heat warnings, a settings backup copy, and the night schedule now holds after a restart
 - Faster syncing between screens, a font 80% smaller, tests that run on GitHub, and the app's script split by page
 
+## Locking down the sign (December 23, 2026)
+
+Step 1 of the plan for signs given as gifts. Done in software and tested on a computer; not yet on the Pi:
+
+- Other websites can't control the sign or read from it
+- Changing Wi-Fi, restoring a backup or updating the downloader from a phone needs a tap on the sign's screen
+- Garbled, oversized or flooding messages can't crash it or save bad settings
+- Still to do, with the gift setup: lock the light helper's code and limit `sudo` on gift signs
+
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.

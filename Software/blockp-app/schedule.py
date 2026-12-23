@@ -6,7 +6,7 @@ from datetime import date, datetime
 ACTIONS = ("preset", "lights_on", "lights_off", "sleep", "wake", "videos", "shuffle", "photos", "idle")
 LIGHT_KEYS = ("on", "mode", "color", "brightness", "speed")
 MAX_PRESETS, MAX_EVENTS = 24, 60
-_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d\Z")
 
 
 def new_id(prefix):
@@ -32,25 +32,28 @@ def make_preset(presets, lights, name=None):
 
 def clean_event(e, presets):
     """A checked copy of an event from a client, or None if it can't run."""
+    if not isinstance(e, dict):
+        return None
     t = str(e.get("time", ""))
     if not _TIME.match(t):
         return None
-    a = e.get("action") or {}
-    if a.get("type") not in ACTIONS:
+    a = e.get("action")
+    if not isinstance(a, dict) or a.get("type") not in ACTIONS:
         return None
     action = {"type": a["type"]}
     if a["type"] == "preset":
         if not any(p["id"] == a.get("preset") for p in presets):
             return None
         action["preset"] = a["preset"]
-    out = {"id": str(e.get("id") or new_id("e")), "enabled": bool(e.get("enabled", True)), "time": t, "action": action}
+    out = {"id": str(e.get("id") or new_id("e"))[:64], "enabled": bool(e.get("enabled", True)), "time": t, "action": action}
     if e.get("date"):
         try:
             out["date"] = date.fromisoformat(str(e["date"])).isoformat()
         except ValueError:
             return None
     else:
-        days = sorted({int(d) for d in e.get("days", []) if str(d).lstrip("-").isdigit() and 0 <= int(d) <= 6})
+        days = e.get("days")
+        days = sorted({int(d) for d in days if str(d) in ("0", "1", "2", "3", "4", "5", "6")}) if isinstance(days, list) else []
         if not days:
             return None
         out["days"] = days
