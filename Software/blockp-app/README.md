@@ -81,8 +81,8 @@ To change networks, go to **Settings**, then **Wi-Fi**, then **Change network**.
 **Set up with a phone** (on the same page, only on the sign's screen) saves typing the password on the sign:
 
 1. The sign leaves its Wi-Fi, makes its own temporary one and shows a code. Scanning it with a phone's camera joins it.
-2. The setup page should open by itself. If not, a second code opens it. Pick the home Wi-Fi there and type its password.
-3. The sign joins it and shows a code for its normal page. After a wrong password, the first code comes back, and it's still the same Wi-Fi, so the phone can rejoin.
+2. The setup page opens by itself, which can take half a minute. If it doesn't, a second code opens it. Pick the home Wi-Fi there and type its password.
+3. The sign joins it and shows a code for its normal page. After a wrong password, the first code comes back, and it's still the same Wi-Fi, so the phone can rejoin. If the phone's page is still open by then, it asks for the password again.
 
 - **It starts by itself** only on a sign with no saved Wi-Fi and no network cable, about 20 seconds after starting.
 - **It closes** after 10 minutes without an answer, or with **Cancel**, and the sign goes back to the Wi-Fi it was on. It's never saved, so a restart or power cut ends it too.

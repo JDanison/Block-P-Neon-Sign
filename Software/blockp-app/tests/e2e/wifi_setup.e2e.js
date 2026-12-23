@@ -43,43 +43,63 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   });
   await step('phone: any address opens the setup page', async () => {
     await phone.goto('http://captive.apple.com/hotspot-detect.html');
-    await phone.waitForSelector('.list button');
+    await phone.waitForSelector('.group .item');
+    await phone.evaluate(() => document.fonts.ready);
     await snap(phone, 'phone-list');
-    return phone.url() === 'http://10.42.0.1/setup' && await phone.$$eval('.list button', e => e.length) === 5 && await fits(phone);
+    return phone.url() === 'http://10.42.0.1/setup' && await phone.$$eval('.group .item', e => e.length) === 5 && await fits(phone);
   });
   await step('phone: a network name is only ever text', () => phone.evaluate(() =>
-    !document.querySelector('img') && document.querySelector('.list b').textContent.includes('<img src=x')));
+    document.querySelectorAll('img').length === 1 && document.querySelector('.item .k').textContent.includes('<img src=x')));
+  await step('phone: uses the sign\'s own look', () => phone.evaluate(() => document.fonts.check('16px Inter') && document.querySelector('.brand img').naturalWidth > 0
+    && getComputedStyle(document.querySelector('.group')).borderRadius === '20px'));
+  await step('sign: says that the phone is there', async () => {
+    await sign.waitForSelector('#setup[data-phone="page"]');
+    await sign.waitForTimeout(500);
+    await snap(sign, 'sign-phone');
+    return await sign.isVisible('#setup b:text("Now pick your Wi-Fi")') && !await sign.isVisible('#setup b:text("Scan this")');
+  });
   await step('phone: the sign\'s own page and photos stay closed', async () =>
     (await phone.evaluate(async () => (await Promise.all(['/api/state', '/api/library', '/api/setup', '/api/wifi'].map(u => fetch(u)))).map(r => r.status))).every(s => s === 403));
   await step('phone: a short password is caught there', async () => {
-    await phone.tap('.list button >> nth=1');
+    await phone.tap('.group .item >> nth=1');
     await phone.fill('input[type=password]', 'short');
-    await phone.tap('.go');
+    await phone.tap('.gold');
     await snap(phone, 'phone-password');
-    return await says(phone, '#err', /at least 8/) && await fits(phone);
+    return await says(phone, '.bad', /at least 8/) && await fits(phone);
   });
   await step('phone: Show password', async () => {
-    await phone.tap('.show input');
-    return await phone.$eval('label input', i => i.type) === 'text';
+    await phone.tap('.eye');
+    return await phone.$eval('.pw input', i => i.type) === 'text';
   });
   await step('phone: a wrong password is sent, and points to the sign', async () => {
-    await phone.fill('label input[type=text]', 'wrong pass');
-    await phone.tap('.go');
-    return says(phone, 'h1', /Look at the sign/);
+    await phone.fill('.pw input', 'wrong pass');
+    await phone.tap('.gold');
+    await says(phone, 'h1', /Joining O'Brien/);
+    await snap(phone, 'phone-joining');
+    return fits(phone);
   });
-  await step('sign: says it is joining', () => says(sign, '#setup', /Joining O'Brien "5G" & Söhne 🏈/));
+  await step('sign: says it is joining', async () => {
+    await says(sign, '#setup', /Joining O'Brien "5G" & Söhne 🏈/);
+    await snap(sign, 'sign-joining');
+    return sign.evaluate(() => !!document.querySelector('#setup .neonP .run'));
+  });
   await step('sign: brings the codes back with what went wrong', async () => {
     await says(sign, '#setup h2', /Wrong password/);
     await snap(sign, 'sign-wrong');
     return true;
   });
+  await step('phone: comes back to the password by itself', async () => {
+    await says(phone, '.bad', /Wrong password/);
+    await snap(phone, 'phone-wrong');
+    return await phone.textContent('h1') === 'O\'Brien "5G" & Söhne 🏈';
+  });
   await step('phone: a hidden network with the right password', async () => {
     await phone.goto('http://10.42.0.1/setup');
-    await phone.tap('.list button >> nth=4');
+    await phone.tap('.group .item >> nth=4');
     await phone.fill('input[type=text]', 'Hidden <b>x</b>');
     await phone.fill('input[type=password]', 'right pass;"\\');
-    await phone.tap('.go');
-    return says(phone, 'h1', /Look at the sign/);
+    await phone.tap('.gold');
+    return says(phone, 'h1', /Joining Hidden <b>x/);
   });
   await step('sign: connected, with a code for its page', async () => {
     await says(sign, '#setup', /Connected to Hidden <b>x<\/b>/);
@@ -98,9 +118,9 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   await step('phone: an open network needs no password', async () => {
     await start();
     await phone.goto('http://10.42.0.1/');
-    await phone.tap('.list button >> nth=3');
+    await phone.tap('.group .item >> nth=3');
     if (await phone.$('input')) return 'asked for one';
-    await phone.tap('.go');
+    await phone.tap('.gold');
     return says(sign, '#setup', /Connected to Cafe/);
   });
   await step('no errors on either page', async () => errs.length ? errs : true);

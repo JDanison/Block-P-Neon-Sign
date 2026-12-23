@@ -15,7 +15,8 @@ import guard, hw
 
 NET = ipaddress.ip_network(hw.HOTSPOT_IP + "/24", strict=False)
 PAGE = f"http://{hw.HOTSPOT_IP}/setup"
-OPEN = {("GET", "/setup"), ("GET", "/ui/setup.js"), ("GET", "/api/setup/networks"), ("POST", "/api/setup/join")}
+LOOKS = ("/ui/setup.js", "/ui/app.css", "/ui/icons.js", "/ui/icons/icon-192.png", "/ui/fonts/Inter-latin.woff2")
+OPEN = {("GET", "/setup"), ("GET", "/api/setup/networks"), ("POST", "/api/setup/join"), *(("GET", p) for p in LOOKS)}
 LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"           # no l, 1, o or 0: someone may have to type it
 MINUTES, HIDE_SECONDS = 10, 300
 
@@ -24,7 +25,7 @@ class Setup:
     def __init__(self, sign):
         self.sign, self.task, self.networks = sign, None, []
         self.ssid = self.password = None              # the temporary Wi-Fi's; only the sign's own screen may read them
-        self.state = None                             # {"status", "message", "network"}, sent to every screen
+        self.state = None                             # {"status", "message", "network", "phone"}, sent to every screen
         self._joins = asyncio.Queue(1)
         self._ending = False                          # already going back to normal: must not be interrupted
         self._hide = None                             # takes the last message off the screen after a while
@@ -36,8 +37,15 @@ class Setup:
         if self._hide:
             self._hide.cancel()
             self._hide = None
-        self.state = {"status": status, "message": message, "network": network} if status else None
+        self.state = {"status": status, "message": message, "network": network, "phone": None} if status else None
         await self.sign.push_state()
+
+    async def seen(self, page):
+        """A phone has joined ("joined") and then opened the page ("page"): the sign's screen says so."""
+        now = "page" if page else "joined"
+        if self.state and self.state["status"] == "ready" and self.state["phone"] not in (now, "page"):
+            self.state = {**self.state, "phone": now}
+            await self.sign.push_state()
 
     async def start(self):
         if not self.active():
@@ -80,7 +88,7 @@ class Setup:
                     end = ("expired", None)
                     break
                 await self._show("joining", network=ssid)
-                await asyncio.sleep(1.5)              # the phone gets its answer before its connection goes
+                await asyncio.sleep(3)                # time to read on the phone what happens next, before its connection goes
                 await hw.hotspot_stop()
                 joined, message = await self._connect(ssid, password, hidden)
                 if joined:
@@ -132,6 +140,7 @@ def gate(setup):
             if (request.path == "/setup" or request.path.startswith("/api/setup/")) and not guard.refuse(request):
                 raise web.HTTPNotFound()
             return await handler(request)
+        await setup().seen(request.path == "/api/setup/networks" and request.headers.get("Host") == hw.HOTSPOT_IP)
         if (request.method, request.path) in OPEN and request.headers.get("Host") == hw.HOTSPOT_IP:
             return await handler(request)
         if request.method in ("GET", "HEAD") and not request.path.startswith("/api/") and not request.headers.get("Upgrade"):

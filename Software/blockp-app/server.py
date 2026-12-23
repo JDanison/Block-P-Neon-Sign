@@ -930,7 +930,9 @@ async def api_setup(request):
 
 
 async def api_setup_networks(request):
-    return web.json_response({"networks": [{k: n[k] for k in ("ssid", "signal", "secure")} for n in sign.setup.networks]})
+    state = sign.setup.state or {}
+    return web.json_response({"networks": [{k: n[k] for k in ("ssid", "signal", "secure")} for n in sign.setup.networks],
+                              "status": state.get("status"), "message": state.get("message")}, headers={"Cache-Control": "no-store"})
 
 
 async def api_setup_join(request):

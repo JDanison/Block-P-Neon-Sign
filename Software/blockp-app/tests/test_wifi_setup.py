@@ -85,6 +85,11 @@ async def ask(http, method, url, **kw):
         return r.status, (await r.json() if "json" in r.headers.get("Content-Type", "") else await r.text()), r.headers
 
 
+async def ask_file(http, url):
+    async with http.get(url, headers=H) as r:
+        return r.status, await r.read()
+
+
 def test_the_whole_trip(sign, monkeypatch, remote):
     radio = Radio(monkeypatch)
 
@@ -103,6 +108,7 @@ def test_the_whole_trip(sign, monkeypatch, remote):
             assert (await ask(http, "GET", base + "/ui/setup.js", headers=H))[0] == 200
             s, nets, _ = await ask(http, "GET", base + "/api/setup/networks", headers=H)
             assert [n["ssid"] for n in nets["networks"]] == ["Home <b>&\"' 🏈", "Cafe"] and "saved" not in nets["networks"][0]
+            assert sign.setup.state["phone"] == "page"
             s, r, _ = await ask(http, "POST", base + "/api/setup/join", headers=H, json={"ssid": "New", "password": "wrongpass"})
             assert s == 200 and r["ok"]
             await until(lambda: status(sign) == "ready" and sign.setup.state["message"])
@@ -126,6 +132,8 @@ def test_phones_on_the_hotspot_get_the_setup_page_only(sign, monkeypatch, remote
             routes = {(r.method, r.resource.canonical) for r in server.make_app().router.routes()}
             await sign.setup.start()
             await until(lambda: status(sign) == "ready")
+            for path in wifi_setup.LOOKS:                                                # only looks, no data
+                assert (await ask_file(http, base + path))[0] == 200, path
             for method, path in routes - wifi_setup.OPEN:
                 for headers in (H, {**H, "Host": "captive.apple.com"}, {"X-From": PHONE, "Host": hw.HOTSPOT_IP}):
                     s, body, h = await ask(http, method, base + path, headers=headers)

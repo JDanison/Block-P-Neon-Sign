@@ -94,7 +94,7 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 
 ## Wi-Fi setup by phone (December 23, 2026)
 
-Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend radio. The Pi has made a hotspot in a separate test, but no phone has tried the setup yet:
+Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend radio, and once on the Pi with a real phone, which joined the home Wi-Fi first try. A wrong password hasn't been tried with a real phone yet:
 
 - Scan a code on the sign, pick the Wi-Fi on the phone and type its password there
 - The sign's temporary Wi-Fi has a new password each time, closes after 10 minutes and opens only the setup page

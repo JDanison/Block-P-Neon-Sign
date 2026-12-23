@@ -336,7 +336,7 @@ function wifiView() {
 let setupShown = null;
 async function syncSetup() {
   const s = app.state.wifi_setup, key = SCREEN && s ? `${s.status}|${s.message}` : null;
-  if (key === setupShown) return;
+  if (key === setupShown) { if (key) $('#setup')?.setAttribute('data-phone', s.phone || ''); return; }
   setupShown = key;
   let net = null;
   if (key && s.status === 'ready') { try { net = await (await fetch('/api/setup')).json(); } catch { /* it just closed */ } }
@@ -345,18 +345,19 @@ async function syncSetup() {
   if (!key) { if (app.view === 'wifi') loadWifi(); return; }
   if (s.status === 'ready' && !net) return;
   const host = `${app.sys?.hostname || 'blockp'}.local`, btn = (label, on, cls = '') => `<button class="btn ${cls}" data-setup="${on ? 1 : 0}">${label}</button>`;
-  const wait = (title, text) => `<div class="setupMsg"><div class="spin"></div><b>${title}</b><p>${text}</p></div>`;
+  const wait = (title, text, slow = '') => `<div class="setupMsg">${neonP()}<b>${title}</b><p>${text}</p><p class="slow">${slow}</p></div>`;
   const d = document.createElement('div');
   d.id = 'setup';
+  d.dataset.phone = s.phone || '';
   d.innerHTML = {
-    starting: () => wait(s.message ? esc(s.message) : 'Getting ready…', s.message ? 'The code comes back in a moment.' : 'The sign is making its own Wi-Fi for your phone.'),
+    starting: () => wait(s.message ? esc(s.message) : 'Getting ready…', s.message ? 'The code comes back in a moment.' : 'The sign is looking for Wi-Fi nearby and making its own for your phone.'),
     ready: () => `<h2>${s.message ? esc(s.message) : 'Connect the sign to your Wi-Fi'}</h2>
-      <div class="setupCodes"><div><div class="qr"><img src="/api/setup?code=wifi&n=${encodeURIComponent(net.ssid)}" alt="Code for the sign’s Wi-Fi"></div><b>1. Scan this with your phone’s camera</b>
+      <div class="setupCodes"><div><div class="qr"><img src="/api/setup?code=wifi&n=${encodeURIComponent(net.ssid)}" alt="Code for the sign’s Wi-Fi"></div><b class="s0">1. Scan this with your phone’s camera</b><b class="s1 s2">${icon('check')}Phone connected</b>
           <p>Tap to join <code>${esc(net.ssid)}</code><br>Password: <code>${esc(net.password)}</code></p></div>
-        <div><div class="qr"><img src="/api/setup?code=page" alt="Code for the setup page"></div><b>2. Pick your Wi-Fi on your phone</b>
-          <p>The page should open by itself. If it doesn’t, scan this one, or open <code>${esc(net.page.replace('http://', ''))}</code></p></div></div>${btn('Cancel', false)}`,
+        <div><div class="qr"><img src="/api/setup?code=page" alt="Code for the setup page"></div><b class="s0">2. Pick your Wi-Fi on your phone</b><b class="s1"><i class="spin"></i>Opening the page…</b><b class="s2">${icon('check')}Now pick your Wi-Fi on your phone</b>
+          <p>The page opens by itself, which can take half a minute. If it doesn’t, scan this one, or open <code>${esc(net.page.replace('http://', ''))}</code></p></div></div>${btn('Cancel', false)}`,
     stopping: () => wait('Going back…', 'The sign is closing its own Wi-Fi.'),
-    joining: () => wait(`Joining ${esc(s.network)}…`, 'This takes up to a minute.'),
+    joining: () => wait(`Joining ${esc(s.network)}…`, 'This usually takes about 10 seconds. Your phone leaves the sign’s Wi-Fi now, and that’s normal.', 'Still trying. It can take up to a minute.'),
     done: () => `<div class="setupMsg"><div class="qr"><img src="/api/qr.svg?u=${encodeURIComponent(`http://${host}/`)}" alt="Code for the sign’s page"></div><b>${esc(s.message)}</b>
       <p>Once your phone is on the same Wi-Fi, scan this to control the sign.</p>${btn('Done', false, 'primary')}</div>`,
     expired: () => `<div class="setupMsg"><b>Wi-Fi setup has closed</b><p>It turns off after 10 minutes to keep the sign safe. Everything on the sign works without Wi-Fi.</p><div class="row">${btn('Not now', false)}${btn('Start again', true, 'primary')}</div></div>`,
