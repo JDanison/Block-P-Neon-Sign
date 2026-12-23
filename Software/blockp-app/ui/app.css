@@ -425,7 +425,7 @@ body.remote #sleepCover { display: none; }
 .setupMsg code { font-family: inherit; color: var(--gold-hi); font-weight: 700; }
 .setupMsg .row { margin-top: 26px; justify-content: center; }
 .setupBad { margin-bottom: 26px; padding: 14px 24px; border-radius: 16px; background: rgba(255, 138, 128, .12); color: #ff8a80; font-size: 22px; font-weight: 600; }
-.setupMsg .slow { display: block; color: var(--gold-hi); opacity: 0; animation: appear .4s 20s forwards; }
+.setupMsg .slow { display: block; color: var(--gold-hi); opacity: 0; animation: appear .4s 30s forwards; }
 @keyframes appear { to { opacity: 1; } }
 /* No blur or shadow: the glow is a wider, fainter line, which costs the Pi almost nothing */
 .neonP { width: 150px; margin-bottom: 14px; fill: none; stroke-linejoin: round; stroke-linecap: round; }

@@ -217,14 +217,14 @@ async def wifi_saved() -> list[dict]:
 
 
 async def wifi_scan(spots=None) -> dict:
-    """spots, if given, is filled with each network's 2.4 GHz access points for wifi_setup.py, strongest
-    first: {name: {channel: address}}. Kept out of the result, because their addresses can reveal a location."""
-    out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN,BSSID", "dev", "wifi", "list",
+    """spots, if given, is filled with each network's 2.4 GHz channels for wifi_setup.py, strongest first."""
+    out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN", "dev", "wifi", "list",
                     "ifname", "wlan0", "--rescan", "yes", timeout=30)
     if spots is not None:
-        for f in sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 6 and f[1]), key=lambda f: -int(f[2] or 0)):
+        for f in sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 5 and f[1]), key=lambda f: -int(f[2] or 0)):
             if f[4].isdigit() and 1 <= int(f[4]) <= 11:
-                spots.setdefault(f[1], {}).setdefault(int(f[4]), f[5])
+                found = spots.setdefault(f[1], [])
+                found += [int(f[4])] if int(f[4]) not in found else []
     saved = await wifi_saved()
     saved_ssids = {s["ssid"] for s in saved}
     nets = {}
@@ -244,11 +244,11 @@ async def wifi_scan(spots=None) -> dict:
 
 async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot=None) -> tuple[bool, str]:
     """Join a network. Uses the saved profile if there is one and no new password was typed.
-    spot: (channel, address) of the one access point to use, while the hotspot is on that channel.
+    spot: the 2.4 GHz channel to stay on, while the hotspot is there too.
     Returns (ok, message). Never logs the password."""
     saved = {s["ssid"]: s["name"] for s in await wifi_saved()}
-    if ssid in saved and password:
-        out = await _new_password(saved[ssid], ssid, password, hidden, spot)
+    if spot or (ssid in saved and password):
+        out = await _try_password(saved.get(ssid), ssid, password, hidden, spot)
     elif ssid in saved:
         out = await run("nmcli", "--wait", "40", "con", "up", "id", saved[ssid], timeout=50)
     else:
@@ -257,11 +257,7 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot
             cmd += ["password", password]
         if hidden:
             cmd += ["hidden", "yes"]
-        if spot:
-            cmd += ["bssid", spot[1]]
         out = await run(*cmd, timeout=50)
-        if spot and "successfully activated" in out:     # any of the network's access points from now on
-            await run("nmcli", "con", "modify", "id", ssid, "802-11-wireless.bssid", "")
     if "successfully activated" in out:
         return True, f"Connected to {ssid}"
     if ssid not in saved:                            # don't leave a profile with a wrong password behind
@@ -274,14 +270,19 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot
     return False, "Couldn’t connect. Try again."
 
 
-async def _new_password(name, ssid, password, hidden, spot=None):
-    """Try another password for a saved network on a copy, because "dev wifi connect" would save it over the
-    working one even when it's wrong. The copy is only in memory until it has worked."""
+async def _try_password(name, ssid, password, hidden, spot=None):
+    """Try a password on a profile that's only in memory until it has worked. "dev wifi connect" can't do two
+    things this can: leave the working password of a saved network (name) alone when the new one is wrong, and
+    stay on one channel (its "bssid" option didn't, on the Pi)."""
     await run("nmcli", "con", "delete", "id", TRIAL)
-    await run("nmcli", "con", "clone", "--temporary", "id", name, TRIAL)
-    changes = ["wifi-sec.psk", password, "connection.autoconnect", "no"] + (["802-11-wireless.hidden", "yes"] if hidden else [])
+    if name:
+        await run("nmcli", "con", "clone", "--temporary", "id", name, TRIAL)
+    else:
+        await run("nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", "wlan0", "con-name", TRIAL, "autoconnect", "no",
+                  "ssid", ssid, *(["wifi-sec.key-mgmt", "wpa-psk"] if password else []))        # WPA2 and WPA3
+    changes = (["wifi-sec.psk", password] if password else []) + ["connection.autoconnect", "no"] + (["802-11-wireless.hidden", "yes"] if hidden else [])
     if spot:
-        changes += ["802-11-wireless.band", "bg", "802-11-wireless.channel", str(spot[0])]
+        changes += ["802-11-wireless.band", "bg", "802-11-wireless.channel", str(spot)]
     out = await run("nmcli", "con", "modify", "--temporary", "id", TRIAL, *changes)
     if "Error" not in out:
         out = await run("nmcli", "--wait", "40", "con", "up", "id", TRIAL, "ifname", "wlan0", timeout=50)
@@ -292,7 +293,7 @@ async def _new_password(name, ssid, password, hidden, spot=None):
               *(["802-11-wireless.channel", "", "802-11-wireless.band", ""] if spot else []))
     for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME,ACTIVE", "con", "show")).splitlines():
         f = _fields(line)
-        if len(f) >= 4 and f[1] == "802-11-wireless" and f[2] == name and f[3] == "no":
+        if name and len(f) >= 4 and f[1] == "802-11-wireless" and f[2] == name and f[3] == "no":
             await run("nmcli", "con", "delete", "uuid", f[0])
     return out
 
@@ -323,7 +324,7 @@ async def wifi_needs_setup() -> bool:
 # their password. The Pi 4's radio only does both properly on one channel: tested there, a right password on
 # another channel failed, or was even reported as wrong.
 HOTSPOT, HOTSPOT_IP, HOTSPOT_IF = "blockp-setup", "10.42.0.1", "uap0"
-TRIAL = "blockp-trial"                               # see _new_password
+TRIAL = "blockp-trial"                               # see _try_password
 
 
 async def hotspot_start(ssid: str, password: str, channel: int = 6):

@@ -23,7 +23,7 @@ async def wifi_active():
 
 async def wifi_scan(spots=None):
     if spots is not None:
-        spots.update({NAMES[0]: {1: "aa:01"}, NAMES[1]: {1: "aa:02"}, NAMES[2]: {6: "aa:03"}})
+        spots.update({NAMES[0]: [1], NAMES[1]: [1], NAMES[2]: [6]})
     return {"networks": [{"ssid": n, "signal": 90 - 20 * i, "secure": n != "Cafe", "connected": False, "saved": False}
                          for i, n in enumerate(NAMES)], "saved": [], "current": None}
 

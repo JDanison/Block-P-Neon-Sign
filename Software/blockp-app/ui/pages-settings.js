@@ -366,7 +366,7 @@ async function syncSetup() {
     starting: () => say(s.message ? esc(s.message) : 'Getting ready…', s.message ? 'The code comes back in a moment.' : 'The sign is looking for Wi-Fi nearby and making its own for your phone.', neonP()),
     ready: () => ready[view](),
     stopping: () => say('Going back…', 'The sign is closing its own Wi-Fi.', neonP()),
-    joining: () => say(`Joining ${esc(s.network)}…`, `This usually takes ${s.stays ? '10 to 20' : 'about 10'} seconds.<span class="slow">Still trying. It can take up to a minute.</span>`, neonP()),
+    joining: () => say(`Joining ${esc(s.network)}…`, `This ${s.stays ? 'can take up to 30' : 'usually takes about 10'} seconds.<span class="slow">Still trying. It can take up to a minute.</span>`, neonP()),
     done: () => say(esc(s.message), 'Once your phone is on the same Wi-Fi, scan this to control the sign.', qr(`/api/qr.svg?u=${encodeURIComponent(`http://${host}/`)}`, 'Code for the sign’s page'), btn('Done', 'stop', 'primary')),
     expired: () => say('Wi-Fi setup has closed', 'It turns off after 10 minutes to keep the sign safe. Everything on the sign works without Wi-Fi.', '', btn('Not now', 'stop') + btn('Start again', 'start', 'primary')),
     failed: () => say('That didn’t work', esc(s.message), '', btn('Close', 'stop') + btn('Try again', 'start', 'primary')),

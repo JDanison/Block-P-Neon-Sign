@@ -83,7 +83,7 @@ async function joining(net, ssid, secure, stays) {
     return box;
   };
   const sent = line(ic('check'), secure ? 'Password sent to the sign' : 'Sent to the sign');
-  const trying = to => to ? show('', `Joining ${net}`, 'This usually takes 10 to 20 seconds.', sent, line(el('i', { className: 'spin' }), 'Trying it now. Keep this page open.'))
+  const trying = to => to ? show('', `Joining ${net}`, 'This can take up to 30 seconds.', sent, line(el('i', { className: 'spin' }), 'Trying it now. Keep this page open.'))
     : show('', `Joining ${net}`, 'This usually takes about 10 seconds.', sent, line(el('i', { className: 'spin' }), 'Look at the sign’s screen. It says when it’s connected.'),
       line(ic('info'), 'This page may close, because the sign has to leave your phone for this. If the password is wrong, scan the code again.'));
   let box = trying(stays);

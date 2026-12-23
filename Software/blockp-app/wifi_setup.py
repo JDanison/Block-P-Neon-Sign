@@ -91,7 +91,7 @@ class Setup:
             self.ssid = "BlockP-" + "".join(secrets.choice(LETTERS) for _ in range(4)).upper()
             self.password = "".join(secrets.choice(LETTERS) for _ in range(12))
             # The network it was on, or else the strongest, is most likely the one they'll pick
-            channel = next((next(iter(spots[n["ssid"]])) for n in self.networks if n["ssid"] in spots), 6)
+            channel = next((spots[n["ssid"]][0] for n in self.networks if n["ssid"] in spots), 6)
             kind = message = phone = None
             while True:
                 kind = kind or await hw.hotspot_start(self.ssid, self.password, channel)
@@ -103,10 +103,10 @@ class Setup:
                 except asyncio.TimeoutError:
                     end = ("expired", None)
                     break
-                address = kind == "beside" and not hidden and spots.get(ssid, {}).get(channel)
-                await self._show("joining", network=ssid, stays=bool(address))
-                if address:
-                    joined, message = await hw.wifi_connect(ssid, password, spot=(channel, address))
+                together = kind == "beside" and not hidden and channel in spots.get(ssid, [])
+                await self._show("joining", network=ssid, stays=together)
+                if together:
+                    joined, message = await hw.wifi_connect(ssid, password, spot=channel)
                     if joined:
                         end = ("done", message)
                         await self._show(*end, network=ssid, stays=True)
@@ -123,7 +123,7 @@ class Setup:
                 if joined:
                     end = ("done", message)
                     break
-                channel = next(iter(spots.get(ssid, {})), channel)
+                channel = next(iter(spots.get(ssid, [])), channel)
                 await self._show("starting", message)
         except Exception as e:
             print("wifi setup failed:", type(e).__name__, flush=True)

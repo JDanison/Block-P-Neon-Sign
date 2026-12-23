@@ -30,7 +30,7 @@ class Radio:
         if self.broken:
             raise OSError("no radio")
         assert not self.channel, "scanned while phones were connected"
-        spots.update({"Near": {11: "aa:11", 1: "aa:01"}, "Far": {1: "bb:01"}})
+        spots.update({"Near": [11, 1], "Far": [1]})
         return {"networks": [{"ssid": n, "signal": 80, "secure": n != "Cafe", "connected": False, "saved": False}
                              for n in ("Home <b>&\"' 🏈", "Near", "Far", "Cafe")]}
 
@@ -46,7 +46,7 @@ class Radio:
         self.channel = None
 
     async def wifi_connect(self, ssid, password="", hidden=False, spot=None):
-        assert (spot[0] if spot else None) == self.channel, "tried on another channel than the temporary Wi-Fi's"
+        assert spot == self.channel, "tried on another channel than the temporary Wi-Fi's"
         self.log.append(("join", ssid, password, hidden, spot))
         await (self.hold.wait() if self.hold else asyncio.sleep(self.delay or 0.02))
         if self.answers:
@@ -117,7 +117,6 @@ def test_the_whole_trip(sign, monkeypatch, remote):
             assert (await ask(http, "GET", base + "/ui/setup.js", headers=H))[0] == 200
             s, nets, _ = await ask(http, "GET", base + "/api/setup/networks", headers=H)
             assert [n["ssid"] for n in nets["networks"]] == ["Home <b>&\"' 🏈", "Near", "Far", "Cafe"] and "saved" not in nets["networks"][0]
-            assert "aa:" not in str(nets) + str(sign.public_state())                      # routers' addresses can tell where the sign is
             assert sign.setup.state["phone"] == "page" and radio.channel == 11             # the strongest network's
 
             async def send(ssid, password, hidden=False):
@@ -180,7 +179,7 @@ def test_a_trial_that_fails_oddly_is_tried_again_alone(sign, monkeypatch):
         await _ready(sign)
         await sign.setup.join("Near", "rightpass", False)
         await until(lambda: status(sign) == "done")
-        assert [x[4] for x in radio.log if x[0] == "join"] == [(11, "aa:11"), None] and radio.on == "Near"
+        assert [x[4] for x in radio.log if x[0] == "join"] == [11, None] and radio.on == "Near"
         await sign.setup.stop()
     asyncio.run(go())
 
@@ -380,23 +379,33 @@ def test_the_hotspot_gets_its_own_interface(nmcli):
 def test_joining_on_one_channel_leaves_the_network_unpinned(nmcli):
     calls, answers = nmcli
     answers.update({"NAME,TYPE": "Home:802-11-wireless\n", "ssid con show": "Home\n", "con up": "successfully activated", "wifi connect": "successfully activated"})
-    assert asyncio.run(hw.wifi_connect("Home", "some password", spot=(11, "aa:11")))[0]
+    assert asyncio.run(hw.wifi_connect("Home", "some password", spot=11))[0]
     pin, save = [c for c in calls if "modify" in c]
     assert pin[-4:] == ("802-11-wireless.band", "bg", "802-11-wireless.channel", "11") and "--temporary" in pin
     assert save[-4:] == ("802-11-wireless.channel", "", "802-11-wireless.band", "") and "--temporary" not in save
     calls.clear()
-    assert asyncio.run(hw.wifi_connect("New", "some password", spot=(11, "aa:11")))[0]
-    assert next(c for c in calls if "connect" in c)[-2:] == ("bssid", "aa:11")
-    assert calls[-1] == ("nmcli", "con", "modify", "id", "New", "802-11-wireless.bssid", "")
+    assert asyncio.run(hw.wifi_connect("New", "some password", spot=11))[0]
+    add = next(c for c in calls if "add" in c)                                           # a new network is pinned the same way
+    assert add[add.index("save") + 1] == "no" and ("ssid", "New", "wifi-sec.key-mgmt", "wpa-psk") == add[-4:]
+    pin, save = [c for c in calls if "modify" in c]
+    assert pin[-1] == "11" and save[-4:] == ("802-11-wireless.channel", "", "802-11-wireless.band", "") and not any("connect" in c for c in calls)
+    assert not any("uuid" in c for c in calls)                                           # nothing old to remove
+    calls.clear()
+    assert asyncio.run(hw.wifi_connect("Cafe", "", spot=11))[0]
+    assert not any("wifi-sec" in x for c in calls for x in c)
+    calls.clear()
+    answers["con up"] = "Error: Passwords or encryption keys are required to access the wireless network"
+    assert asyncio.run(hw.wifi_connect("New", "wrong password", spot=11)) == (False, "Wrong password. Try again.")
+    assert ("nmcli", "con", "delete", "id", hw.TRIAL) in calls[-2:] and not any("--temporary" not in c for c in calls if "modify" in c)
 
 
 def test_scan_finds_each_networks_channels(nmcli):
-    nmcli[1]["dev wifi list"] = ("*:Home:70:WPA2:112:AA\\:01\n:Home:60:WPA2:6:AA\\:02\n:Home:80:WPA2:1:AA\\:03\n:Home:10:WPA2:1:AA\\:04\n"
-                                 ":Far:20:WPA2:13:BB\\:01\n::90:WPA2:1:CC\\:01\n:Odd:5::x:DD\nbroken\n")
+    nmcli[1]["dev wifi list"] = ("*:Home:70:WPA2:112\n:Home:60:WPA2:6\n:Home:80:WPA2:1\n:Home:10:WPA2:1\n"
+                                 ":Far:20:WPA2:13\n::90:WPA2:1\n:Odd:5::x\nbroken\n")
     spots = {}
     found = asyncio.run(hw.wifi_scan(spots))
-    assert list(spots.items()) == [("Home", {1: "AA:03", 6: "AA:02"})] and list(spots["Home"]) == [1, 6]
-    assert "AA" not in str(found) and [n["ssid"] for n in found["networks"]] == ["Home", "Far", "Odd"]
+    assert spots == {"Home": [1, 6]}
+    assert [n["ssid"] for n in found["networks"]] == ["Home", "Far", "Odd"]
 
 
 def test_a_hotspot_left_by_a_crash_is_removed(sign, nmcli, monkeypatch):
