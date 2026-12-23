@@ -1,39 +1,53 @@
 # Block P Print List
 
-Drag these STL files into Bambu Studio. They're already laid flat, and each filename starts with its filament color.
+These are the 315 mm wide parts from December 23, 2026. Don't mix them with older files, which were 322.7 mm wide and too big for the printer.
+
+## Which folder
+
+- `Option A`: the main version. Every filename ends in `_A`.
+- `Option B`: the backup shape. The same 20 files, ending in `_B`.
+
+Print from one folder only. The upper shell, upper cover, upper diffuser, two bottom screen clips and body corner test piece are different shapes in A and B. The other parts are identical. The tables below use the Option A names.
+
+Drag the STL files into Bambu Studio. They're already laid flat, and each filename starts with its filament color.
 
 The model still uses estimated sizes for several parts, so print the test pieces first and wait to print the full sign until your parts are measured.
+
+Before printing the upper shell, print `BLACK_speaker_mounts_A.stl` and try a foot and cap on a speaker's corner tab. They should drop into the corner without force.
+
+The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 mm. Older 33 x 16 mm clips are too short to hold the screen.
 
 ## Print first: `test_pieces`
 
 | File | Filament |
 |---|---|
-| `BLACK_test_body_corner.stl` | Black |
-| `WHITE_test_diffuser_corner.stl` | Translucent white |
-| `BLACK_test_screw_holes.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Try a screw in each to find the best fit |
+| `BLACK_test_body_corner_A.stl` | Black |
+| `WHITE_test_diffuser_corner_A.stl` | Translucent white |
+| `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Try a screw in each to find the best fit |
 
 ## Black filament: `black`
 
 | File | Qty | What it is | Notes |
 |---|---:|---|---|
-| `BLACK_shell_upper.stl` | 1 | Top of the sign | Left nozzle only. Use a smooth plate for a smooth face |
-| `BLACK_shell_lower.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
-| `BLACK_cover_upper.stl` | 1 | Back cover, upper | Left nozzle only |
-| `BLACK_cover_lower.stl` | 1 | Back cover, lower | |
-| `BLACK_screen_clip_top_left.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_top_right.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_bottom_left.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_bottom_right.stl` | 1 | Screen clip | |
-| `BLACK_stem_splice.stl` | 1 | Joins the two shell sections | |
-| `BLACK_audio_strap.stl` | 1 | Holds the USB audio dongle | |
-| `BLACK_jack_strap.stl` | 1 | Holds the DC jack on the lower cover | |
-| `BLACK_pi_bracket_left.stl` | 1 | Pi case bracket | |
-| `BLACK_pi_bracket_low.stl` | 1 | Pi case bracket | |
-| `BLACK_pi_bracket_high.stl` | 1 | Pi case bracket | |
+| `BLACK_shell_upper_A.stl` | 1 | Top of the sign | Try the speaker mounts first, see above. Left nozzle only. Use a smooth plate for a smooth face |
+| `BLACK_shell_lower_A.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
+| `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Left nozzle only |
+| `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | |
+| `BLACK_speaker_mounts_A.stl` | 1 | 4 speaker feet and 4 caps, in one file | They stand upright and need no supports |
+| `BLACK_screen_clip_top_left_A.stl` | 1 | Screen clip | |
+| `BLACK_screen_clip_top_right_A.stl` | 1 | Screen clip | |
+| `BLACK_screen_clip_bottom_left_A.stl` | 1 | Screen clip | |
+| `BLACK_screen_clip_bottom_right_A.stl` | 1 | Screen clip | |
+| `BLACK_stem_splice_A.stl` | 1 | Joins the two shell sections | |
+| `BLACK_audio_strap_A.stl` | 1 | Holds the USB audio dongle | |
+| `BLACK_jack_strap_A.stl` | 1 | Holds the DC jack on the lower cover | |
+| `BLACK_pi_bracket_left_A.stl` | 1 | Pi case bracket | |
+| `BLACK_pi_bracket_low_A.stl` | 1 | Pi case bracket | |
+| `BLACK_pi_bracket_high_A.stl` | 1 | Pi case bracket | |
 
 ## Translucent white filament: `white`
 
 | File | Qty | What it is | Notes |
 |---|---:|---|---|
-| `WHITE_diffuser_upper.stl` | 1 | Glowing outline, upper | Left nozzle only |
-| `WHITE_diffuser_lower.stl` | 1 | Glowing outline, lower | |
+| `WHITE_diffuser_upper_A.stl` | 1 | Glowing outline, upper | Left nozzle only |
+| `WHITE_diffuser_lower_A.stl` | 1 | Glowing outline, lower | |

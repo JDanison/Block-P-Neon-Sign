@@ -117,7 +117,7 @@ class Sign:
             if not to:
                 continue
             self._preview_due[screen] = max(self._preview_due[screen] + 1 / fps, now - 0.5 / fps)
-            data = data or bytes(c for px in frame for c in px)   # binary: r, g, b per LED, 612 bytes
+            data = data or bytes(c for px in frame for c in px)   # binary: r, g, b per LED, 600 bytes
             for ws in to:
                 try:
                     await ws.send_bytes(data)

@@ -7,11 +7,11 @@ wire routes stay as they are. It also moves the ~6 ms strip send off the server'
 touches and phones never wait on the strip.
 
 Frames are datagrams: b"BP1", a little-endian float32 level (brightness after the gamma curve and
-power limit), then 204 x RGB bytes at full level. The server never blocks on this program: if it
+power limit), then 200 x RGB bytes at full level. The server never blocks on this program: if it
 isn't running, the server just shows the on-screen preview. Run by blockp-leds.service."""
 import os, signal, socket, struct, sys
 
-N = 204
+N = 200
 PIN, FREQ, DMA = 18, 800_000, 10          # GPIO 18 = header pin 12, PWM channel 0
 HEADER = struct.Struct("<3sf")
 MAGIC = b"BP1"

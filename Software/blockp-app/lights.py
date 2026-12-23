@@ -1,4 +1,4 @@
-"""Gold LED outline: 204 WS2812B LEDs around the P. Renders frames on a fixed clock for the real
+"""Gold LED outline: 200 WS2812B LEDs around the P. Renders frames on a fixed clock for the real
 strip (when it's connected) and streams them to the screens for a live preview.
 
 The outline and LED count come from Hardware/CAD/block_p.py (outline O, in mm, y up).
@@ -10,11 +10,11 @@ import asyncio, colorsys, math, random, socket
 
 import ledd
 
-N = 204                 # 5 mm FCOB strip, 160 LEDs/m, 12 sections (Hardware/CAD/block_p.py prints the count)
-FPS = 60                # strip refresh. 204 LEDs take 6.1 ms to send (in ledd.py), so 60 fps leaves plenty of room
+N = 200                 # 5 mm FCOB strip, 160 LEDs/m, 12 sections (Hardware/CAD/block_p.py prints the count)
+FPS = 60                # strip refresh. 200 LEDs take 6.0 ms to send (in ledd.py), so 60 fps leaves plenty of room
 PREVIEW_FPS = 30        # with no strip, the screens are the only viewers, and they use at most 30
 # Power limit. The FCOB strip is rated 12 W per meter at full white: 12 / 5 V / 160 LEDs = 15 mA per
-# LED, 5 mA per color. That puts all 204 LEDs at full white near 3.1 A. Frames are scaled so the
+# LED, 5 mA per color. That puts all 200 LEDs at full white near 3.0 A. Frames are scaled so the
 # estimate never passes this budget, under the LED branch's 5 A fuse. Check MA_PER_CHANNEL once with a
 # meter at full white: if the real draw is higher, raise it so the limit stays honest.
 LED_BUDGET_A = 4.0
@@ -26,9 +26,9 @@ GAMMA = 2.2
 EASE = {"speed": 0.35, "level": 0.25, "brightness": 0.15}   # seconds to cover ~63% of a change
 CROSSFADE = 0.5                                              # seconds to blend to a new effect or colour
 
-OUTLINE = [(0, 0), (120.33, 0), (120.33, 63), (91.67, 63), (91.67, 163.8), (322.67, 163.8),
-           (322.67, 382.8), (0, 382.8), (0, 319.8), (28.67, 319.8), (28.67, 63), (0, 63)]
-SIZE = (322.67, 382.8)
+OUTLINE = [(0, 0), (117.56, 0), (117.56, 61.81), (89.69, 61.81), (89.69, 159.9), (315, 159.9),
+           (315, 376.52), (0, 376.52), (0, 314.71), (27.88, 314.71), (27.88, 61.81), (0, 61.81)]
+SIZE = (315, 376.52)
 
 COLORS = {                                    # names shown in the app -> LED RGB (tuned for WS2812B, not screens)
     "gold": (255, 85, 0),                     # John's tested strip gold, 195:65:0 from the old goldshimmer.py
@@ -64,9 +64,9 @@ POSITIONS, SECTIONS = _led_positions()
 SECTION_COUNT = len(OUTLINE)
 TESTS = {"sections": 1.5 * SECTION_COUNT * 2, "white": 60.0}   # test -> how long it runs, seconds
 OUTLINE_NORM = [(round(x / SIZE[0], 4), round(1 - y / SIZE[1], 4)) for x, y in OUTLINE]
-# Screen window from block_p.py: centre (175.67, 273.3) mm, 188 x 113 mm, y up
-SCREEN_NORM = (round((175.67 - 94) / SIZE[0], 4), round(1 - (273.3 + 56.5) / SIZE[1], 4),
-               round(188 / SIZE[0], 4), round(113 / SIZE[1], 4))          # x, y, w, h with y down
+# Screen window from block_p.py: centre (171.44, 268.21) mm, 183.5 x 113 mm, y up
+SCREEN_NORM = (round((171.44 - 91.75) / SIZE[0], 4), round(1 - (268.21 + 56.5) / SIZE[1], 4),
+               round(183.5 / SIZE[0], 4), round(113 / SIZE[1], 4))          # x, y, w, h with y down
 
 
 def hex_rgb(h):
