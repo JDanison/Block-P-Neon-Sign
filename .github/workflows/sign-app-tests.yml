@@ -31,6 +31,8 @@ jobs:
       - name: Browser for the Library end-to-end test
         working-directory: Software/blockp-app/tests/e2e
         run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - name: ffmpeg for the video tests
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - name: Tests (including the end-to-end browser test)
         env:
           BLOCKP_E2E_REQUIRED: "1"

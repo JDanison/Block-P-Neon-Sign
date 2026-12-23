@@ -55,7 +55,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
@@ -80,6 +80,14 @@ function bind() {
       const n = await promptBox('Rename photo', file, 'Rename', stem);
       if (n && n !== stem) cmd('rename_photo', { id: d.renphoto, new: n });
       return;
+    }
+    if (d.idledel) {
+      if (await confirmBox('Delete this idle screen?', 'It will be removed from the sign.', 'Delete', true)) cmd('idle_delete', { id: d.idledel });
+      return;
+    }
+    if (d.idle) {
+      setSetting('playback.idle_screen', d.idle);
+      return currentItem() ? toast('Saved. It shows when nothing is playing') : undefined;
     }
     if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
     if (d.net) {
@@ -125,7 +133,8 @@ function bind() {
     switch (d.act) {
       case 'close': return closeSheet();
       case 'back': app.libEdit = false; app.presetEdit = false;
-        return go({ add: 'library', join: 'wifi', wifi: 'settings', album: 'library', event: 'schedule',
+        return go({ add: 'library', join: 'wifi', wifi: 'settings', album: 'library', event: 'schedule', idle: 'settings',
+          phone: app.addKind === 'qr-idle' ? 'idle' : 'home',
           schedule: app.schedFrom || 'settings' }[app.view] || 'home');
       // ----- presets -----
       case 'presetApply': return cmd('preset_apply', { id: d.id });
@@ -175,6 +184,8 @@ function bind() {
       case 'albumPlay': cmd('play_album', { name: app.album }); return closeSheet();
       case 'albumShuffle': cmd('play_album', { name: app.album, shuffle: true }); return closeSheet();
       case 'wifi': return go('wifi');
+      case 'idleScreens': return go('idle');
+      case 'idlePhone': app.addKind = 'qr-idle'; return go('phone');
       case 'mute': return cmd('mute');
       case 'updateDl': return cmd('update_downloader');
       case 'wake': return cmd('sleep', { on: false });
@@ -257,6 +268,13 @@ function bind() {
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addUpFiles(e.dataTransfer.files); });
+  }
+  const idleDrop = $('#idleDrop');
+  if (idleDrop) {
+    $('#idleFile').addEventListener('change', e => { uploadIdle(e.target.files[0]); e.target.value = ''; });
+    idleDrop.addEventListener('dragover', e => { e.preventDefault(); idleDrop.classList.add('over'); });
+    idleDrop.addEventListener('dragleave', () => idleDrop.classList.remove('over'));
+    idleDrop.addEventListener('drop', e => { e.preventDefault(); idleDrop.classList.remove('over'); uploadIdle(e.dataTransfer.files[0]); });
   }
   $('#restoreFile')?.addEventListener('change', async e => {
     const f = e.target.files[0], msg = $('#restoreMsg');
@@ -455,4 +473,5 @@ async function upload() {
 // ---------- start ----------
 fetch('/api/lights/layout').then(r => r.json()).then(l => { app.layout = l; update(); });
 if (!SCREEN && location.hash === '#add') { app.view = 'add'; app.addKind = 'video'; }
+if (!SCREEN && location.hash === '#idle') app.view = 'idle';
 connect();

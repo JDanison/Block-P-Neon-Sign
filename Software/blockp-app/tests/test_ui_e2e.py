@@ -1,7 +1,7 @@
 """Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
 library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
-sign from another website and checks that big actions wait for a tap on the sign. Skipped where Node
-or Playwright isn't installed."""
+sign from another website and checks that big actions wait for a tap on the sign, and idle.e2e.js picks,
+uploads and deletes idle screens. Skipped where Node or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
@@ -74,3 +74,12 @@ def test_library_end_to_end(tmp_path):
 
 def test_lockdown_end_to_end(tmp_path):
     _run(tmp_path, "lockdown.e2e.js", lambda port: [str(port)], 16, HERE / "e2e" / "lockdown_server.py")
+
+
+def test_idle_screens_end_to_end(tmp_path):
+    shutil.copy(HERE / "e2e" / "clip.mp4", tmp_path / "idle.mp4")
+    Image.new("RGB", (1280, 800), "navy").save(tmp_path / "idle.png")
+    (tmp_path / "broken.jpg").write_bytes((tmp_path / "idle.png").read_bytes()[:500])
+    video = str(HERE / "e2e" / "clip.mp4") if shutil.which("ffmpeg") or os.environ.get("BLOCKP_E2E_REQUIRED") else "-"
+    _run(tmp_path, "idle.e2e.js", lambda port: [str(port), str(tmp_path / "a.jpg"), video, str(tmp_path / "broken.jpg")],
+         14, HERE / "e2e" / "lockdown_server.py")

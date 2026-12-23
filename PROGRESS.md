@@ -84,6 +84,14 @@ Step 1 of the plan for signs given as gifts. Done in software and tested on a co
 - Garbled, oversized or flooding messages can't crash it or save bad settings
 - Still to do, with the gift setup: lock the light helper's code and limit `sudo` on gift signs
 
+## Idle screens (December 23, 2026)
+
+Step 2 of the plan for signs given as gifts. Done in software and tested on a computer:
+
+- Five built-in idle screens to pick from, on the sign or a phone
+- Upload your own photo or a video of up to 30 seconds from a phone or computer
+- Broken, huge or fake files are turned away, and the band formation always stays as the fallback
+
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.

@@ -4,16 +4,16 @@
 
 // ---------- playback (sign screen only) ----------
 const vid = $('#vid'), idleVid = $('#idleVid'), idleImg = $('#idleImg'), photos = [$('#photoA'), $('#photoB')];
-let loadedSerial = -1, photoFlip = 0, slide = { timer: null, left: 0, start: 0, index: -1 }, idleStyle = null;
+let loadedSerial = -1, photoFlip = 0, slide = { timer: null, left: 0, start: 0, index: -1 }, idleKey = null;
 
 function applyPlayback() {
   if (!SCREEN) return;
   const p = app.state.player, item = currentItem();
   if (p.serial !== loadedSerial) { loadedSerial = p.serial; load(item); }
-  if (!item && idleStyle !== S().playback.idle_style) showIdle();
+  if (!item && idleKey !== idleWanted().key) showIdle();
   if (item?.kind === 'video') { if (p.paused || app.state.sleeping) vid.pause(); else vid.play().catch(() => {}); }
   if (item?.kind === 'photo') { if (p.paused || app.state.sleeping) pauseSlide(); else resumeSlide(); }
-  if (!item) { if (app.state.sleeping) idleVid.pause(); else if (idleStyle === 'animated') idleVid.play().catch(() => {}); }
+  if (!item) { if (app.state.sleeping) idleVid.pause(); else if (idleVid.classList.contains('show')) idleVid.play().catch(() => {}); }
   $('#idleClock').classList.toggle('show', !item && S().playback.idle_clock);
 }
 
@@ -36,21 +36,39 @@ function load(item) {
   }
 }
 
+// Which idle screen to show, and the file for it. One that was deleted or won't play falls back to the
+// band formation, and that to its still picture, so there's always something on the screen.
+const idleBroken = new Set();                    // files that wouldn't load; tried again when the sign's server restarts
+function idleWanted() {
+  const all = app.state.idle_screens, pb = S().playback;
+  const ok = s => s && !idleBroken.has(s.video || s.image);
+  const main = all[0], pick = all.find(s => s.id === pb.idle_screen);
+  const s = ok(pick) ? pick : main;
+  const video = s.video && !idleBroken.has(s.video) && (s !== main || pb.idle_style === 'animated');
+  const url = video ? s.video : s.image;
+  return { key: url, url, video };
+}
 function showIdle() {
-  idleStyle = S().playback.idle_style;
-  if (idleStyle === 'animated') {
-    if (!idleVid.src.endsWith('/idle.mp4')) idleVid.src = '/idle.mp4';
-    idleVid.play().catch(() => {});
+  const w = idleWanted();
+  idleKey = w.key;
+  if (w.video) {
+    if (idleVid.getAttribute('src') !== w.url || idleVid.error) idleVid.src = w.url;
+    if (!app.state.sleeping) idleVid.play().catch(() => {});
     idleVid.classList.add('show'); idleImg.classList.remove('show');
   } else {
-    idleImg.src = '/idle.png';
+    if (idleImg.getAttribute('src') !== w.url || (idleImg.complete && !idleImg.naturalWidth)) idleImg.src = w.url;
     idleImg.classList.add('show'); idleVid.classList.remove('show'); idleVid.pause();
   }
+}
+function idleFailed(url) {
+  if (!url || idleBroken.has(url)) return;
+  idleBroken.add(url);
+  if (app.state && !currentItem()) showIdle();
 }
 // Night mode switches the HDMI output off, which can hide the page; when it's visible again,
 // re-apply playback so the video or idle loop picks up where it should
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.state) applyPlayback(); });
-idleVid.addEventListener('error', () => { idleStyle = 'still'; idleImg.src = '/idle.png'; idleImg.classList.add('show'); });
+for (const el of [idleVid, idleImg]) el.addEventListener('error', () => idleFailed(el.getAttribute('src')));
 
 vid.addEventListener('playing', () => {
   vid.classList.add('show');
