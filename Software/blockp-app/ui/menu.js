@@ -185,7 +185,7 @@ const CACHED = SCREEN ? { home: () => '', settings: () => '', lights: lightsKey 
 function render() {
   if (!app.state) return;
   const scroll = app.shown === app.view ? $('.body', sheet)?.scrollTop || 0 : 0;   // a new page opens at its top
-  if (!SCREEN && app.shown && app.shown !== app.view) window.scrollTo(0, 0);
+  if (!SCREEN && app.shown !== app.view) document.body.scrollTop = 0;
   app.shown = app.view;
   const views = { home: homeView, library: libraryView, lights: lightsView, settings: settingsView, phone: phoneView, add: addView,
     wifi: wifiView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };

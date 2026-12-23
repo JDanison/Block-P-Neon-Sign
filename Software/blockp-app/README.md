@@ -17,6 +17,7 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 | `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
 | `tests/` | Tests that run on any computer: `python -m pytest -q tests`. GitHub runs them on every push |
 | `idle.py` | Idle screens: the built-in ones, and turning uploaded photos and videos into screen-sized copies in `~/blockp/idle` |
+| `picture.py` | Converts one uploaded photo, run by `idle.py` as a separate program so a harmful file can't reach the server |
 | `library.py` | Videos, photo albums and resized photo copies in `~/blockp/library` |
 | `downloader.py` | Saves a video from a link (yt-dlp) as H.264 720p at 30 fps, so it plays without the internet. Also reads a link's details for the Add page |
 | `meta.py` | Guesses a video's season and kind (halftime, pregame, other) from its title and upload date |

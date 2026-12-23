@@ -6,15 +6,14 @@ video, so nothing hidden in the file (where it was taken, or something nasty) re
     idle/<id>.mp4          the video, if it is one
     idle/<id>.thumb.jpg    the small picture in the list, written last: without it, the upload isn't there
 Uploads arrive in idle-incoming/, which is emptied at every start, so a power cut leaves nothing behind."""
-import asyncio, ctypes, json, os, re, secrets, shutil, time
+import asyncio, json, os, re, secrets, shutil, sys, time
 from pathlib import Path
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
-
 import guard, settings as S
+from picture import SCREEN, crops_well
 
 IDLE, INCOMING = S.DATA / "idle", S.DATA / "idle-incoming"
-SCREEN, THUMB = (1280, 800), (480, 300)
+HERE = Path(__file__).resolve().parent
 DEFAULT = "formation"
 # Made by "Pi Setup/Idle Options/builtin.py"; the first one is idle.mp4 and idle.png
 BUILTIN = {DEFAULT: "Band formation", "neon_p": "Neon Block P", "night_field": "Night field",
@@ -22,12 +21,10 @@ BUILTIN = {DEFAULT: "Band formation", "neon_p": "Neon Block P", "night_field": "
 
 MAX_OWN = 12
 MAX_PHOTO, MAX_VIDEO = 60 * 1024 * 1024, 500 * 1024 * 1024
-MAX_PIXELS, MAX_DECODED = 110_000_000, 40_000_000     # the largest photo taken on, and the most ever held in memory
-MAX_MEMORY = 2_000_000_000                             # address space for ffmpeg; real use peaks near 400 MB for 4K
+MAX_MEMORY = 2_000_000_000                             # address space for each program; real use peaks near 400 MB for 4K
 MAX_FRAME = 4096 * 2304                               # 4K video; 8K would need more memory than the Pi has
 SECONDS = 30                                          # a video idle screen loops, so it needn't be long
 RECEIVE_TIMEOUT, CONVERT_TIMEOUT = 30 * 60, 20 * 60
-CROP_OK = 0.25                                        # fill the screen if that hides no more than this much
 _ID = re.compile(r"u[0-9a-f]{12}")
 
 
@@ -131,56 +128,26 @@ def _commit(tmp: Path, dest: Path):
     os.replace(tmp, dest)
 
 
-def _finish(i, im, video=None):
+def _finish(i, video=None):
     """Put the finished files in place. The thumbnail goes last, because that's what lists it."""
-    im.save(INCOMING / f"{i}.jpg", "JPEG", quality=90)
-    im.resize(THUMB, Image.LANCZOS).save(INCOMING / f"{i}.thumb.jpg", "JPEG", quality=82)
     if video:
         _commit(video, IDLE / f"{i}.mp4")
     for name in (f"{i}.jpg", f"{i}.thumb.jpg"):
         _commit(INCOMING / name, IDLE / name)
 
 
-def crops_well(w, h) -> bool:
-    a, b = w / h, SCREEN[0] / SCREEN[1]
-    return 1 - min(a, b) / max(a, b) <= CROP_OK
+async def make_pictures(path: Path, i: str):
+    """Write the screen-sized picture and its thumbnail, in a separate program (picture.py)."""
+    text = await _tool(sys.executable, "-I", str(HERE / "picture.py"), str(path), str(INCOMING / f"{i}.jpg"),
+                       str(INCOMING / f"{i}.thumb.jpg"), timeout=120, failed="That photo couldn’t be read")
+    if text.strip():
+        raise Refused(text.strip())
 
 
-def fit(im):
-    """Fill the screen when little is lost; otherwise show all of it over a dim, blurred copy of itself."""
-    if crops_well(*im.size):
-        return ImageOps.fit(im, SCREEN, Image.LANCZOS)
-    small = ImageOps.fit(im, (160, 100), Image.BILINEAR).filter(ImageFilter.GaussianBlur(5))
-    out = ImageEnhance.Brightness(small.resize(SCREEN, Image.BICUBIC)).enhance(0.35)
-    front = ImageOps.contain(im, SCREEN, Image.LANCZOS)
-    out.paste(front, ((SCREEN[0] - front.width) // 2, (SCREEN[1] - front.height) // 2))
-    return out
-
-
-def save_photo(path: Path) -> str:
-    Image.init()                                                  # so every format named below is loaded
-    try:
-        with Image.open(path, formats=("JPEG", "PNG", "WEBP")) as im:
-            if im.width * im.height > MAX_PIXELS:
-                raise Refused("That photo is too large for the sign. Try a smaller copy")
-            im.draft("RGB", (SCREEN[0] * 2, SCREEN[1] * 2))       # a big JPEG is read at a fraction of its size
-            if im.width * im.height > MAX_DECODED:
-                raise Refused("That photo is too large for the sign. Try a smaller copy")
-            im.load()
-            im = ImageOps.exif_transpose(im)
-            see_through = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
-            im = im.convert("RGBA" if see_through else "RGB")
-        if see_through:
-            im = Image.alpha_composite(Image.new("RGBA", im.size, "black"), im).convert("RGB")
-        im.info = {}                                              # no location, camera or anything else goes along
-        im = fit(im)
-    except Refused:
-        raise
-    except Exception as e:                                        # Pillow raises many kinds of error for broken files
-        print("idle photo refused:", type(e).__name__, flush=True)
-        raise Refused("That photo couldn’t be read") from e
+async def save_photo(path: Path) -> str:
     i = "u" + secrets.token_hex(6)
-    _finish(i, im)
+    await make_pictures(path, i)
+    await asyncio.get_running_loop().run_in_executor(None, _finish, i)
     return i
 
 
@@ -189,8 +156,8 @@ CODECS = "h264,hevc,vp8,vp9,av1,libdav1d,mpeg4"
 SAFE_INPUT = ["-protocol_whitelist", "file"]          # nothing in the file can make ffmpeg open a web address
 
 
-async def _tool(*cmd, timeout, line=None) -> str:
-    """Run ffmpeg or ffprobe at the lowest priority, with a limit on time and memory, and return what
+async def _tool(*cmd, timeout, line=None, failed="That video couldn’t be read") -> str:
+    """Run a program that reads an upload (ffmpeg, ffprobe or picture.py) at the lowest priority, with a limit on time and memory, and return what
     it printed. Raises Refused if it fails."""
     if shutil.which("prlimit"):
         cmd = ("prlimit", f"--as={MAX_MEMORY}", *cmd)
@@ -210,7 +177,7 @@ async def _tool(*cmd, timeout, line=None) -> str:
     try:
         code = await asyncio.wait_for(read(), timeout)
     except asyncio.TimeoutError:
-        raise Refused("That video took too long to convert. Try a shorter one")
+        raise Refused("That took too long to convert. Try a smaller file")
     except ValueError:                                # one endless line: not something ffprobe prints
         code = 1
     finally:                                          # also when the server is stopping
@@ -218,7 +185,7 @@ async def _tool(*cmd, timeout, line=None) -> str:
             proc.kill()
             await proc.wait()
     if code:
-        raise Refused("That video couldn’t be read")
+        raise Refused(failed)
     return "".join(out)
 
 
@@ -288,26 +255,16 @@ async def save_video(path: Path, container: str, progress=None) -> str:
         raise Refused("That video is too short. Use at least a second")
     await make_still(out, best["seconds"], still)
 
-    def finish():
-        with Image.open(still) as im:
-            _finish(i, im.convert("RGB"), out)
-    await asyncio.get_running_loop().run_in_executor(None, finish)
+    await make_pictures(still, i)
+    await asyncio.get_running_loop().run_in_executor(None, _finish, i, out)
     return i
-
-
-def _free_memory():
-    """Hand memory back to the system. Without this, Python kept up to 400 MB after a few big photos."""
-    try:
-        ctypes.CDLL(None).malloc_trim(0)
-    except (AttributeError, OSError, TypeError):      # not Linux
-        pass
 
 
 async def save(path: Path, what: str, progress=None) -> str:
     """Turn a received upload into an idle screen and return its id. Always clears up after itself."""
     try:
         if what == "photo":
-            return await asyncio.get_running_loop().run_in_executor(None, save_photo, path)
+            return await save_photo(path)
         return await save_video(path, what, progress)
     except OSError as e:
         print("idle upload failed:", type(e).__name__, flush=True)
@@ -315,4 +272,3 @@ async def save(path: Path, what: str, progress=None) -> str:
     finally:
         for p in INCOMING.iterdir():                  # one upload at a time, so everything here is from this one
             p.unlink(missing_ok=True)
-        await asyncio.get_running_loop().run_in_executor(None, _free_memory)

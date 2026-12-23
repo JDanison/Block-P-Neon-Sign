@@ -58,7 +58,7 @@ function bind() {
     const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle]');
     if (!t) return;
     const d = t.dataset;
-    if (d.go) { window.scrollTo(0, 0); app.libEdit = false; return go(d.go); }
+    if (d.go) { app.libEdit = false; return go(d.go); }
     if (d.rot) { const v = app.lib.videos.find(x => x.id === d.rot); return cmd('video_rotation', { id: d.rot, on: v?.rotation === false }); }
     if (d.del) {
       const v = app.lib.videos.find(x => x.id === d.del);

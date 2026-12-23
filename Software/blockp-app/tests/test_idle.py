@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 from aiohttp import ClientError
 
-import guard, idle, server, settings as S
+import guard, idle, picture as P, server, settings as S
 from live import running
 
 HAVE = shutil.which("ffmpeg") and shutil.which("ffprobe")
@@ -100,6 +100,13 @@ def test_memory_is_given_back(sign):
     assert grown < 60, grown
 
 
+def test_a_crashing_or_stuck_picture_reader_doesnt_hurt_the_sign(sign, monkeypatch, tmp_path):
+    for body in ("import os; os.abort()", "import sys; sys.exit(3)", "print('x' * 10 ** 6)"):
+        (tmp_path / "picture.py").write_text(body)
+        monkeypatch.setattr(idle, "HERE", tmp_path)
+        assert refused(sign, picture(), 415)
+
+
 def test_location_and_everything_else_hidden_is_dropped(sign):
     ex = Image.Exif()
     ex[0x010F], ex[0x9286] = "SecretPhone", "SecretComment"
@@ -126,7 +133,7 @@ def test_sideways_phone_photos_are_turned_upright(sign):
 
 
 def test_tall_photos_show_whole_and_wide_ones_fill():
-    tall, near = idle.fit(Image.new("RGB", (900, 1600), "white")), idle.fit(Image.new("RGB", (1600, 1200), "white"))
+    tall, near = P.fit(Image.new("RGB", (900, 1600), "white")), P.fit(Image.new("RGB", (1600, 1200), "white"))
     assert tall.getpixel((640, 2)) == (255, 255, 255) and max(tall.getpixel((10, 400))) < 120
     assert near.getpixel((2, 2)) == near.getpixel((1277, 797)) == (255, 255, 255)
 

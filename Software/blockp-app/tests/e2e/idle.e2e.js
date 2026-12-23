@@ -67,6 +67,20 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await sign.tap('[data-act="back"]'); await wait(200);
     return /%23idle$/.test(src) && await sign.isVisible('.idleCard') && !(await sign.$('#idleFile'));
   });
+  await step('phone: a page opened from far down the last one starts at its top', async () => {
+    const top = () => phone.evaluate(() => Math.round(sheet.getBoundingClientRect().top));
+    await phone.tap('[data-go="settings"]'); await wait(200);
+    const start = await top();
+    await phone.evaluate(() => { document.body.scrollTop = 900; });
+    if (await top() > start - 300) return 'the page did not scroll';
+    await phone.evaluate(() => document.querySelector('[data-act="idleScreens"]').click()); await wait(200);
+    if (await top() !== start) return `picker opened at ${await top()}, not ${start}`;
+    await phone.evaluate(() => { document.body.scrollTop = 200; });
+    await phone.tap('[data-idle="neon_p"]'); await wait(300);
+    if (await top() === start) return 'picking a screen jumped to the top';
+    await phone.tap('[data-idle="formation"]');
+    return until(/^\/idle\.mp4 moving/);
+  });
   let photoId;
   await step('phone: a photo uploads, shows, and is picked', async () => {
     await phone.setInputFiles('#idleFile', PHOTO);
