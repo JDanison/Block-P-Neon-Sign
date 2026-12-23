@@ -40,12 +40,22 @@ def _library(root: Path):
             Image.new("RGB", (64, 48), colour).save(d / f"p{i}.jpg")
 
 
+def _free_ports():
+    """A port that's free, with the next one up free too (see e2e/lockdown_server.py)."""
+    while True:
+        with socket.socket() as a, socket.socket() as b:
+            a.bind(("127.0.0.1", 0))
+            try:
+                b.bind(("127.0.0.1", a.getsockname()[1] + 1))
+            except (OSError, OverflowError):
+                continue
+            return a.getsockname()[1]
+
+
 def _run(tmp_path, script, args, at_least, server_py=APP / "server.py"):
     """Start a server, run the script with args(port), and check every line it reports."""
     _library(tmp_path)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    port = _free_ports()
     env = dict(os.environ, BLOCKP_DATA=str(tmp_path), BLOCKP_LIBRARY=str(tmp_path / "library"),
                BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
     server = subprocess.Popen([sys.executable, str(server_py)], cwd=APP, env=env,
