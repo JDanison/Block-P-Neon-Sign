@@ -16,6 +16,8 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 | `ledd.py` | The LED helper: the only part that runs as root (`blockp-leds.service`). It takes frames from the server over a local socket, dithers them and drives GPIO 18 |
 | `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
 | `tests/` | Tests that run on any computer: `python -m pytest -q tests`. GitHub runs them on every push |
+| `idle.py` | Idle screens: the built-in ones, and turning uploaded photos and videos into screen-sized copies in `~/blockp/idle` |
+| `picture.py` | Converts one uploaded photo, run by `idle.py` as a separate program so a harmful file can't reach the server |
 | `library.py` | Videos, photo albums and resized photo copies in `~/blockp/library` |
 | `downloader.py` | Saves a video from a link (yt-dlp) as H.264 720p at 30 fps, so it plays without the internet. Also reads a link's details for the Add page |
 | `meta.py` | Guesses a video's season and kind (halftime, pregame, other) from its title and upload date |
@@ -86,6 +88,18 @@ Without Wi-Fi, everything on the sign keeps working, because the page loads only
 - **Filters:** the Videos page has Halftime, Pregame and Other chips. Videos added before this get their kind guessed from the title, and **Edit** (the pencil on a video, on a phone or PC) changes it.
 
 Converting a 60 fps video takes about 2.5 times its length, once, after it downloads.
+
+## Idle screens
+
+**Settings → Idle screen → Change** picks what shows when nothing is playing: the band formation (animated or still), four other built-in pictures, or your own.
+
+- **Add your own** from a phone or computer: a JPEG, PNG or WebP photo up to 60 MB, or an MP4, MOV, WebM or MKV video up to 500 MB. The sign keeps 12.
+- **Photos** fill the screen if that hides no more than a quarter of them. Otherwise the whole photo shows over a dim, blurred copy.
+- **Videos** show their first 30 seconds, without sound, converted to 30 fps H.264 at the screen's size. Upright ones get black bars at the sides. That can take a few minutes on the Pi, at the lowest priority, and the phone can leave meanwhile. HDR videos can look a little pale.
+- **Privacy and safety:** what you upload is decoded and saved again as a new file, so location, camera details and anything hidden in it are dropped. The file's first bytes decide what it is, not its name, and ffmpeg is told the format, can only open that one file, and has limits on time and memory.
+- **If one won't play** or is deleted, the band formation shows. A power cut during an upload leaves nothing behind.
+- **Backups** hold which screen is picked, not the uploaded files.
+- **Built-in pictures** are made by `../Pi Setup/Idle Options/builtin.py`. To add one, put it in `ui/idle/` with its `.thumb.jpg` and add a line to `BUILTIN` in `idle.py`.
 
 ## Security
 

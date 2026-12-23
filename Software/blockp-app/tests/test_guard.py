@@ -2,13 +2,13 @@
 flooding messages, and big actions without a tap on the sign. The server runs for real on a local
 port. "Phone" means a connection the server is told isn't from the Pi itself."""
 import asyncio, io, json, random, socket, string
-from contextlib import asynccontextmanager
 
 import pytest
 from PIL import Image
-from aiohttp import ClientSession, FormData, WSMsgType, WSServerHandshakeError, web
+from aiohttp import FormData, WSMsgType, WSServerHandshakeError
 
 import guard, library, schedule as SCH, server, settings as S
+from live import running
 
 ME = "blockp"
 
@@ -58,38 +58,8 @@ def test_rate():
 
 # ---------- against a running server ----------
 @pytest.fixture
-def sign(monkeypatch):
-    s = server.Sign()
-    monkeypatch.setattr(server, "sign", s)
-    monkeypatch.setattr(s, "save_soon", lambda: None)
-    monkeypatch.setattr(s, "save_now", lambda: None)
-    s.joined = []
-
-    async def connect(ssid, password="", hidden=False):
-        s.joined.append((ssid, password))
-        return True, "ok"
-
-    async def forget(name):
-        s.joined.append(("forget", name))
-    monkeypatch.setattr(server.hw, "wifi_connect", connect)
-    monkeypatch.setattr(server.hw, "wifi_forget", forget)
-    return s
-
-
-@asynccontextmanager
-async def running(host="127.0.0.1"):
-    app = server.make_app()
-    app.on_startup.clear()
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, host, 0)
-    await site.start()
-    base = f"http://{host}:{site._server.sockets[0].getsockname()[1]}"
-    async with ClientSession() as http:
-        try:
-            yield http, base
-        finally:
-            await runner.cleanup()
+def sign(live_sign):
+    return live_sign
 
 
 @pytest.fixture

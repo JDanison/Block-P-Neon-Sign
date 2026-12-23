@@ -19,7 +19,8 @@ DEFAULTS = {
         "slide_seconds": 8,
         "ken_burns": True,            # slow pan and zoom on photos
         "show_titles": True,          # show the title for a few seconds when a video starts
-        "idle_style": "animated",     # animated | still
+        "idle_screen": "formation",   # an id from idle.py; if it's gone, the formation shows
+        "idle_style": "animated",     # animated | still, for the formation
         "idle_clock": False,          # small clock on the idle screen
     },
     # Which videos Shuffle picks from (also used by Shuffle at startup and by scheduled shuffles).
@@ -55,6 +56,7 @@ RULES = {
     ("lights", "speed"): _between(0, 5),
     ("playback", "startup"): lambda v: v in ("idle", "videos", "shuffle_videos", "photos"),
     ("playback", "slide_seconds"): _between(1, 3600),
+    ("playback", "idle_screen"): lambda v: bool(re.fullmatch(r"[a-z0-9_]{1,40}", v)),
     ("playback", "idle_style"): lambda v: v in ("animated", "still"),
     ("shuffle", "kinds"): lambda v: all(k in meta.KINDS for k in v),
     ("shuffle", "seasons"): lambda v: len(v) <= 200 and all(type(y) is int and 0 < y < 10000 for y in v),

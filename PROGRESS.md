@@ -77,12 +77,20 @@ Done in software and tested on a computer; not yet on the Pi, and not yet tried 
 
 ## Locking down the sign (December 23, 2026)
 
-Step 1 of the plan for signs given as gifts. Done in software and tested on a computer; not yet on the Pi:
+Step 1 of the plan for signs given as gifts. Installed on the Pi and attacked there from a laptop; nothing got past it, and speed is unchanged:
 
 - Other websites can't control the sign or read from it
 - Changing Wi-Fi, restoring a backup or updating the downloader from a phone needs a tap on the sign's screen
 - Garbled, oversized or flooding messages can't crash it or save bad settings
 - Still to do, with the gift setup: lock the light helper's code and limit `sudo` on gift signs
+
+## Idle screens (December 23, 2026)
+
+Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi, where a 30-second video takes about 22 s to convert and then plays smoothly:
+
+- Five built-in idle screens to pick from, on the sign or a phone
+- Upload your own photo or a video of up to 30 seconds from a phone or computer
+- Broken, huge or fake files are turned away, and the band formation always stays as the fallback
 
 ## Next steps
 

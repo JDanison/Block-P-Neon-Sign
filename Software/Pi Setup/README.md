@@ -14,7 +14,7 @@ These files make the Pi boot straight into the sign app (`../blockp-app`), fulls
 | `idle.mp4`, `idle.png` | `~/blockp/` | The idle screen: option 5, "bright cinematic". The animated loop comes from `Idle Options/animate_idle.py`, the still from `bright_cinematic()` in `Idle Options/blends.py` |
 | `blockp` | `/usr/local/bin/` | The commands below |
 | `50-blockp-network.rules` | `/etc/polkit-1/rules.d/` | Lets the sign's account change Wi-Fi without sudo, for the Wi-Fi page in Settings. Without sudo, Wi-Fi passwords never land in sudo's command log |
-| `Idle Options/` | (not copied to the Pi) | The scripts that made the idle screen. `blends.py` makes `idle.png` and `animate_idle.py` makes `idle.mp4`. The other scripts made the earlier options and still supply shared pieces |
+| `Idle Options/` | (not copied to the Pi) | The scripts that made the idle screen. `blends.py` makes `idle.png` and `animate_idle.py` makes `idle.mp4`. `builtin.py` makes the other built-in idle screens, which ship inside the app. The other scripts made the earlier options and still supply shared pieces |
 
 To use the kiosk session, set `autologin-session=blockp-kiosk` in `/etc/lightdm/lightdm.conf`. To switch off screen blanking, run `sudo raspi-config nonint do_blanking 1`.
 
