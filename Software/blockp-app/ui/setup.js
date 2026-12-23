@@ -65,29 +65,39 @@ function password(ssid, secure, problem = '') {
     } catch { r = { error: 'The sign didn’t answer. Try again.' }; }
     if (!r.ok) { go.disabled = false; go.replaceChildren('Connect'); err.textContent = r.error; return; }
     document.activeElement?.blur();                        // puts the keyboard away
-    joining(net, ssid, secure);
+    joining(net, ssid, secure, r.stays);
   };
   page(ssid ?? 'Other network', secure ? 'Type its Wi-Fi password.' : 'This network has no password.', form, wide('Pick another network', pick, 'back'));
   if (!problem) (ssid === null ? name : pw).focus();
 }
 
-// The sign has to leave this phone to join the Wi-Fi, so this page usually ends here. If the password was
-// wrong and the phone comes back to the sign by itself, it carries on.
-async function joining(net, ssid, secure) {
+// The sign tries the password, and this page follows along. When the sign has to leave this phone to do that
+// (stays is false), the page may end here, or carry on if the phone comes back to the sign by itself.
+async function joining(net, ssid, secure, stays) {
   const line = (mark, text) => el('div', { className: 'item' }, mark, el('div', { className: 'k', textContent: text }));
-  const box = el('div', { className: 'joining' }, picture(neonP()), el('h1', { className: 'rtitle', textContent: `Joining ${net}` }),
-    el('p', { className: 'sub', textContent: 'This usually takes about 10 seconds.' }),
-    el('div', { className: 'group steps' }, line(ic('check'), secure ? 'Password sent to the sign' : 'Sent to the sign'), line(el('i', { className: 'spin' }), 'Look at the sign’s screen. It says when it’s connected.'),
-      line(ic('info'), 'This page may close, and your phone goes back to your own Wi-Fi. That’s normal.')));
-  main.replaceChildren(box);
-  document.body.scrollTop = 0;
-  await new Promise(ok => setTimeout(ok, 5000));
+  const show = (look, title, text, ...lines) => {
+    const box = el('div', { className: 'joining' }, picture(neonP(look)), el('h1', { className: 'rtitle', textContent: title }),
+      el('p', { className: 'sub', textContent: text }), el('div', { className: 'group steps' }, ...lines));
+    main.replaceChildren(box);
+    document.body.scrollTop = 0;
+    return box;
+  };
+  const sent = line(ic('check'), secure ? 'Password sent to the sign' : 'Sent to the sign');
+  const trying = to => to ? show('', `Joining ${net}`, 'This usually takes 10 to 20 seconds.', sent, line(el('i', { className: 'spin' }), 'Trying it now. Keep this page open.'))
+    : show('', `Joining ${net}`, 'This usually takes about 10 seconds.', sent, line(el('i', { className: 'spin' }), 'Look at the sign’s screen. It says when it’s connected.'),
+      line(ic('info'), 'This page may close, because the sign has to leave your phone for this. If the password is wrong, scan the code again.'));
+  let box = trying(stays);
   while (box.isConnected) {
-    try {
-      const r = await ask();
-      if (r.status === 'ready' && box.isConnected) return password(ssid, secure, r.message || 'That didn’t work. Try again.');
-    } catch { /* the sign is away, as expected */ }
-    await new Promise(ok => setTimeout(ok, 2000));
+    await new Promise(ok => setTimeout(ok, 500));
+    let r;
+    try { r = await ask(); } catch { continue; }          // the sign is away
+    if (!box.isConnected) return;
+    if (r.status === 'ready') return password(ssid, secure, r.message || 'That didn’t work. Try again.');
+    if (r.status === 'done') {
+      return show('ok', 'Connected!', `Your sign is on ${net}.`, line(ic('wifi'), 'Your phone goes back to your own Wi-Fi by itself.'),
+        line(ic('smartphone'), 'Then scan the code on the sign to control it from your phone.'));
+    }
+    if (r.status === 'joining' && stays && !r.stays) box = trying(stays = false);
   }
 }
 pick();

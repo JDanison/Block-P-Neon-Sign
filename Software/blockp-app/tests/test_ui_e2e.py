@@ -96,4 +96,4 @@ def test_idle_screens_end_to_end(tmp_path):
 
 
 def test_wifi_setup_end_to_end(tmp_path):
-    _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 17, HERE / "e2e" / "wifi_setup_server.py")
+    _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 18, HERE / "e2e" / "wifi_setup_server.py")

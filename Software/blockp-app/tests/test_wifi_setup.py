@@ -11,38 +11,45 @@ PHONE = "10.42.0.50"
 
 
 class Radio:
-    """Stands in for hw's nmcli calls and remembers what the Wi-Fi is doing."""
-    def __init__(self, monkeypatch, saved=True):
-        self.on, self.log, self.starts, self.right, self.delay, self.broken = "Home" if saved else None, [], True, "rightpass", 0, False
-        self.before = "uuid-home" if saved else None
+    """Stands in for hw's nmcli calls and remembers what the Wi-Fi is doing: on is wlan0's network, and
+    spot the temporary Wi-Fi's channel. Like the real one, it can only join on that channel meanwhile."""
+    def __init__(self, monkeypatch, saved=True, kind="beside"):
+        self.on, self.log, self.kind, self.right, self.delay, self.broken = "Home" if saved else None, [], kind, "rightpass", 0, False
+        self.before, self.channel, self.answers = "uuid-home" if saved else None, None, []
         for name in ("wifi_active", "wifi_scan", "hotspot_start", "hotspot_stop", "wifi_connect", "wifi_up"):
             monkeypatch.setattr(hw, name, getattr(self, name))
+        monkeypatch.setattr(wifi_setup, "READ_SECONDS", 0.05)
+        monkeypatch.setattr(wifi_setup, "SEE_SECONDS", 0.3)
 
     async def wifi_active(self):
-        return self.before
+        return self.before if self.on == "Home" else None
 
-    async def wifi_scan(self):
+    async def wifi_scan(self, spots=None):
         await asyncio.sleep(self.delay)
         if self.broken:
             raise OSError("no radio")
-        assert self.on != "hotspot", "scanned while phones were connected"
-        return {"networks": [{"ssid": "Home <b>&\"' 🏈", "signal": 80, "secure": True, "connected": False, "saved": False},
-                             {"ssid": "Cafe", "signal": 30, "secure": False, "connected": False, "saved": False}]}
+        assert not self.channel, "scanned while phones were connected"
+        spots.update({"Near": {11: "aa:11", 1: "aa:01"}, "Far": {1: "bb:01"}})
+        return {"networks": [{"ssid": n, "signal": 80, "secure": n != "Cafe", "connected": False, "saved": False}
+                             for n in ("Home <b>&\"' 🏈", "Near", "Far", "Cafe")]}
 
-    async def hotspot_start(self, ssid, password):
+    async def hotspot_start(self, ssid, password, channel):
+        assert not self.channel
         await asyncio.sleep(self.delay)
-        self.log.append(("hotspot", ssid, password))
-        self.on = "hotspot" if self.starts else None
-        return self.starts
+        self.log.append(("hotspot", ssid, password, channel))
+        self.on, self.channel = None, channel if self.kind else None
+        return self.kind
 
     async def hotspot_stop(self):
         await asyncio.sleep(self.delay)
-        if self.on == "hotspot":
-            self.on = None
+        self.channel = None
 
-    async def wifi_connect(self, ssid, password="", hidden=False):
-        assert self.on != "hotspot", "joined before closing the hotspot"
-        self.log.append(("join", ssid, password, hidden))
+    async def wifi_connect(self, ssid, password="", hidden=False, spot=None):
+        assert (spot[0] if spot else None) == self.channel, "tried on another channel than the temporary Wi-Fi's"
+        self.log.append(("join", ssid, password, hidden, spot))
+        await asyncio.sleep(self.delay or 0.02)
+        if self.answers:
+            return False, self.answers.pop(0)
         if password == self.right:
             self.on = ssid
             return True, f"Connected to {ssid}"
@@ -107,20 +114,83 @@ def test_the_whole_trip(sign, monkeypatch, remote):
             assert s == 200 and "setup.js" in page and "script-src 'self'" in h["Content-Security-Policy"]
             assert (await ask(http, "GET", base + "/ui/setup.js", headers=H))[0] == 200
             s, nets, _ = await ask(http, "GET", base + "/api/setup/networks", headers=H)
-            assert [n["ssid"] for n in nets["networks"]] == ["Home <b>&\"' 🏈", "Cafe"] and "saved" not in nets["networks"][0]
-            assert sign.setup.state["phone"] == "page"
-            s, r, _ = await ask(http, "POST", base + "/api/setup/join", headers=H, json={"ssid": "New", "password": "wrongpass"})
-            assert s == 200 and r["ok"]
-            await until(lambda: status(sign) == "ready" and sign.setup.state["message"])
+            assert [n["ssid"] for n in nets["networks"]] == ["Home <b>&\"' 🏈", "Near", "Far", "Cafe"] and "saved" not in nets["networks"][0]
+            assert "aa:" not in str(nets) + str(sign.public_state())                      # routers' addresses can tell where the sign is
+            assert sign.setup.state["phone"] == "page" and radio.channel == 11             # the strongest network's
+
+            async def send(ssid, password, hidden=False):
+                return (await ask(http, "POST", base + "/api/setup/join", headers=H, json={"ssid": ssid, "password": password, "hidden": hidden}))[:2]
+
+            async def poll():
+                return (await ask(http, "GET", base + "/api/setup/networks", headers=H))[1]
+
+            # On the same channel: a wrong password is told to the phone, which never lost the sign
+            assert await send("Near", "wrongpass") == (200, {"ok": True, "stays": True})
+            assert (await poll())["status"] == "joining"
+            await until(lambda: status(sign) == "ready")
+            assert "Wrong password" in (await poll())["message"] and sign.setup.state["phone"] == "page"
+            assert len([x for x in radio.log if x[0] == "hotspot"]) == 1 and radio.channel == 11
+            # On another channel: the sign has to leave the phone, and comes back on that network's channel
+            assert await send("Far", "wrongpass") == (200, {"ok": True, "stays": False})
+            await until(lambda: status(sign) == "ready")
             assert "Wrong password" in sign.setup.state["message"]
-            assert radio.log[-1] == ("hotspot", mine["ssid"], mine["password"])          # the same one, so the phone rejoins
-            assert (await ask(http, "POST", base + "/api/setup/join", headers=H, json={"ssid": "New", "password": "rightpass", "hidden": True}))[0] == 200
-            assert (await ask(http, "POST", base + "/api/setup/join", headers=H, json={"ssid": "Evil", "password": "rightpass"}))[0] == 409
+            assert radio.log[-1] == ("hotspot", mine["ssid"], mine["password"], 1)        # the same one, so the phone rejoins
+            # And then it can stay
+            assert await send("Far", "rightpass") == (200, {"ok": True, "stays": True})
+            assert (await send("Evil", "rightpass"))[0] == 409
             await until(lambda: status(sign) == "done")
-            assert radio.on == "New" and ("join", "New", "rightpass", True) in radio.log and sign.setup.password is None
+            r = await poll()
+            assert r["status"] == "done" and r["network"] == "Far" and radio.channel == 1   # the phone sees that it worked
+            await until(lambda: not sign.setup.active())
+            assert radio.on == "Far" and not radio.channel and sign.setup.password is None and status(sign) == "done"
             assert (await ask(http, "GET", base + "/api/setup"))[0] == 404
             await sign.setup.stop()
-            assert sign.setup.state is None and radio.on == "New"
+            assert sign.setup.state is None and radio.on == "Far"
+    asyncio.run(go())
+
+
+async def _ready(sign):
+    await sign.setup.start()
+    await until(lambda: status(sign) == "ready")
+
+
+@pytest.mark.parametrize("kind,ssid,hidden", [("alone", "Near", False), ("beside", "Hidden", True), ("beside", "Near", True), ("beside", "Cafe", False)])
+def test_joining_after_closing_the_temporary_wifi(sign, monkeypatch, kind, ssid, hidden):
+    radio = Radio(monkeypatch, kind=kind)
+
+    async def go():
+        await _ready(sign)
+        assert await sign.setup.join(ssid, "rightpass", hidden) and not sign.setup.state["stays"]
+        await until(lambda: status(sign) == "done")
+        assert radio.on == ssid and radio.log[-1] == ("join", ssid, "rightpass", hidden, None)
+        await sign.setup.stop()
+    asyncio.run(go())
+
+
+def test_a_trial_that_fails_oddly_is_tried_again_alone(sign, monkeypatch):
+    """Not a wrong password, so it may be the radio doing two things at once."""
+    radio = Radio(monkeypatch)
+    radio.answers = ["Couldn’t connect. Try again."]
+
+    async def go():
+        await _ready(sign)
+        await sign.setup.join("Near", "rightpass", False)
+        await until(lambda: status(sign) == "done")
+        assert [x[4] for x in radio.log if x[0] == "join"] == [(11, "aa:11"), None] and radio.on == "Near"
+        await sign.setup.stop()
+    asyncio.run(go())
+
+
+def test_done_on_the_sign_closes_it_at_once_and_keeps_the_new_wifi(sign, monkeypatch):
+    radio = Radio(monkeypatch)
+    monkeypatch.setattr(wifi_setup, "SEE_SECONDS", 60)
+
+    async def go():
+        await _ready(sign)
+        await sign.setup.join("Near", "rightpass", False)
+        await until(lambda: status(sign) == "done")
+        await asyncio.wait_for(sign.setup.stop(), 1)
+        assert radio.on == "Near" and not radio.channel and sign.setup.state is None
     asyncio.run(go())
 
 
@@ -185,15 +255,15 @@ def test_running_out_of_time(sign, monkeypatch, saved):
     async def go():
         await sign.setup.start()
         await until(lambda: status(sign) == "expired")
-        assert radio.on == ("Home" if saved else None) and sign.setup.password is None and not sign.setup.join("a", "", False)
+        assert radio.on == ("Home" if saved else None) and sign.setup.password is None and not await sign.setup.join("a", "", False)
         await until(lambda: sign.setup.state is None)
     asyncio.run(go())
 
 
-@pytest.mark.parametrize("how", ["starts", "broken"])
+@pytest.mark.parametrize("how", ["kind", "broken"])
 def test_a_radio_that_wont_do_it(sign, monkeypatch, how):
     radio = Radio(monkeypatch)
-    setattr(radio, how, how == "broken")
+    setattr(radio, how, how == "broken" or None)
 
     async def go():
         await sign.setup.start()
@@ -215,7 +285,7 @@ def test_giving_up_at_any_moment_goes_back(sign, monkeypatch):
         for n in range(150):
             await sign.setup.start()
             await real_sleep(r.random() * 0.04)
-            sign.setup.join("New", "wrongpass", False)
+            asyncio.ensure_future(sign.setup.join(r.choice(("Near", "Far", "New")), "wrongpass", False))
             await real_sleep(r.random() * 0.03)
             await asyncio.gather(*(sign.setup.stop() for _ in range(r.choice((1, 1, 3)))))           # impatient taps too
             assert radio.on == "Home" and sign.setup.state is None and sign.setup.password is None, n
@@ -232,7 +302,7 @@ def test_two_starts_make_one_hotspot(sign, monkeypatch):
         await sign.setup.start()
         assert len(radio.log) == 1
         await sign.command({"type": "wifi_connect", "ssid": "Other", "password": "rightpass"}, local=True)      # not in the middle of it
-        assert not sign.joined and radio.on == "hotspot"
+        assert not sign.joined and radio.channel
         await sign.setup.stop()
         await sign.setup.start()
         await until(lambda: status(sign) == "ready")
@@ -247,22 +317,29 @@ def test_hotspot_addresses():
 
 
 # ---------- the commands behind it ----------
+class Calls(list):
+    uap0 = False                                     # whether the second Wi-Fi interface exists
+
+
 @pytest.fixture
 def nmcli(monkeypatch):
-    calls, answers = [], {}
+    calls, answers = Calls(), {}
 
     async def run(*cmd, timeout=10):
         calls.append(cmd)
         return next((v for k, v in answers.items() if k in " ".join(cmd)), "")
     monkeypatch.setattr(hw, "run", run)
+    monkeypatch.setattr(hw, "_has_interface", lambda name: calls.uap0)
+    real = asyncio.sleep
+    monkeypatch.setattr(hw.asyncio, "sleep", lambda s: real(0))
     return calls, answers
 
 
 def test_the_hotspot_is_never_saved_and_never_forwards(nmcli):
     calls, answers = nmcli
     answers["con up"] = "Connection successfully activated"
-    assert asyncio.run(hw.hotspot_start("BlockP-AB12", "secretsecret"))
-    add = next(c for c in calls if "add" in c)
+    assert asyncio.run(hw.hotspot_start("BlockP-AB12", "secretsecret")) == "alone"
+    add = next(c for c in calls if "ap" in c)
     assert add[add.index("save") + 1] == "no" and add[add.index("autoconnect") + 1] == "no" and add[add.index("mode") + 1] == "ap"
     assert calls[-1][-1] == "net.ipv4.ip_forward=0" and not any("pmf" in " ".join(c) for c in calls)
     calls.clear()
@@ -277,6 +354,45 @@ def test_the_hotspot_is_never_saved_and_never_forwards(nmcli):
 def test_only_a_sign_without_wifi_starts_by_itself(nmcli, dev, con, want):
     nmcli[1].update({"TYPE,STATE": dev, "NAME,TYPE": con})
     assert asyncio.run(hw.wifi_needs_setup()) is want
+
+
+def test_the_hotspot_gets_its_own_interface(nmcli):
+    calls, answers = nmcli
+    calls.uap0 = True
+    answers.update({"con up": "Connection successfully activated", "DEVICE,STATE": "wlan0:disconnected\nuap0:disconnected\n"})
+    assert asyncio.run(hw.hotspot_start("BlockP-AB12", "secretsecret", 11)) == "beside"
+    add = next(c for c in calls if "ap" in c)
+    assert add[add.index("ifname") + 1] == "uap0" and add[add.index("802-11-wireless.channel") + 1] == "11"
+    assert calls.index(("nmcli", "dev", "set", "wlan0", "autoconnect", "no")) < calls.index(add)
+    calls.clear()
+    assert asyncio.run(hw.hotspot_stop())                                                # and gives everything back
+    assert ("sudo", "-n", "iw", "dev", "uap0", "del") in calls and ("nmcli", "dev", "set", "wlan0", "autoconnect", "yes") in calls
+    calls.clear()
+    answers["DEVICE,STATE"] = "uap0:unmanaged\n"                                         # never becomes usable
+    asyncio.run(hw.hotspot_start("BlockP-AB12", "secretsecret", 11))
+    assert next(c for c in calls if "ap" in c)[7:9] == ("ifname", "wlan0")
+
+
+def test_joining_on_one_channel_leaves_the_network_unpinned(nmcli):
+    calls, answers = nmcli
+    answers.update({"NAME,TYPE": "Home:802-11-wireless\n", "ssid con show": "Home\n", "con up": "successfully activated", "wifi connect": "successfully activated"})
+    assert asyncio.run(hw.wifi_connect("Home", "some password", spot=(11, "aa:11")))[0]
+    pin, save = [c for c in calls if "modify" in c]
+    assert pin[-4:] == ("802-11-wireless.band", "bg", "802-11-wireless.channel", "11") and "--temporary" in pin
+    assert save[-4:] == ("802-11-wireless.channel", "", "802-11-wireless.band", "") and "--temporary" not in save
+    calls.clear()
+    assert asyncio.run(hw.wifi_connect("New", "some password", spot=(11, "aa:11")))[0]
+    assert next(c for c in calls if "connect" in c)[-2:] == ("bssid", "aa:11")
+    assert calls[-1] == ("nmcli", "con", "modify", "id", "New", "802-11-wireless.bssid", "")
+
+
+def test_scan_finds_each_networks_channels(nmcli):
+    nmcli[1]["dev wifi list"] = ("*:Home:70:WPA2:112:AA\\:01\n:Home:60:WPA2:6:AA\\:02\n:Home:80:WPA2:1:AA\\:03\n:Home:10:WPA2:1:AA\\:04\n"
+                                 ":Far:20:WPA2:13:BB\\:01\n::90:WPA2:1:CC\\:01\n:Odd:5::x:DD\nbroken\n")
+    spots = {}
+    found = asyncio.run(hw.wifi_scan(spots))
+    assert list(spots.items()) == [("Home", {1: "AA:03", 6: "AA:02"})] and list(spots["Home"]) == [1, 6]
+    assert "AA" not in str(found) and [n["ssid"] for n in found["networks"]] == ["Home", "Far", "Odd"]
 
 
 def test_a_hotspot_left_by_a_crash_is_removed(sign, nmcli, monkeypatch):

@@ -5,6 +5,9 @@ it gets one page, where someone picks their Wi-Fi and types its password. Then t
     after 10 minutes. It's never saved, so a restart always ends it.
   - It only starts from a tap on the sign, or by itself on a sign that has no saved Wi-Fi at all.
   - Phones on it get the setup page and nothing else of the sign's (gate, below).
+  - The phone stays connected while the sign tries the password, if that network has an access point on the
+    temporary Wi-Fi's channel. Otherwise the sign has to leave the phone for a moment, and takes that
+    network's channel if it comes back.
   - If anything goes wrong, or nobody finishes, the sign goes back to the Wi-Fi it was on.
 """
 import asyncio, ipaddress, secrets
@@ -19,13 +22,14 @@ LOOKS = ("/ui/setup.js", "/ui/app.css", "/ui/icons.js", "/ui/icons/icon-192.png"
 OPEN = {("GET", "/setup"), ("GET", "/api/setup/networks"), ("POST", "/api/setup/join"), *(("GET", p) for p in LOOKS)}
 LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"           # no l, 1, o or 0: someone may have to type it
 MINUTES, HIDE_SECONDS = 10, 300
+READ_SECONDS, SEE_SECONDS = 3, 12                      # for the phone to show what happens next, and that it worked
 
 
 class Setup:
     def __init__(self, sign):
         self.sign, self.task, self.networks = sign, None, []
         self.ssid = self.password = None              # the temporary Wi-Fi's; only the sign's own screen may read them
-        self.state = None                             # {"status", "message", "network", "phone"}, sent to every screen
+        self.state = None                             # {"status", "message", "network", "phone", "stays"}, sent to every screen
         self._joins = asyncio.Queue(1)
         self._ending = False                          # already going back to normal: must not be interrupted
         self._hide = None                             # takes the last message off the screen after a while
@@ -33,11 +37,11 @@ class Setup:
     def active(self):
         return bool(self.task) and not self.task.done()
 
-    async def _show(self, status, message=None, network=None):
+    async def _show(self, status, message=None, network=None, phone=None, stays=False):
         if self._hide:
             self._hide.cancel()
             self._hide = None
-        self.state = {"status": status, "message": message, "network": network, "phone": None} if status else None
+        self.state = {"status": status, "message": message, "network": network, "phone": phone, "stays": stays} if status else None
         await self.sign.push_state()
 
     async def seen(self, page):
@@ -45,6 +49,7 @@ class Setup:
         now = "page" if page else "joined"
         if self.state and self.state["status"] == "ready" and self.state["phone"] not in (now, "page"):
             self.state = {**self.state, "phone": now}
+            print("wifi setup: phone", "opened the page" if page else "connected", flush=True)
             await self.sign.push_state()
 
     async def start(self):
@@ -59,16 +64,21 @@ class Setup:
             if not self._ending:
                 self._ending = True
                 task.cancel()
-                await self._show("stopping")
+                if (self.state or {}).get("status") != "done":
+                    await self._show("stopping")
             await asyncio.wait([task])
         if task is self.task:                         # unless it was started again meanwhile
             await self._show(None)
 
-    def join(self, ssid, password, hidden) -> bool:
-        """What the phone sent. False if another phone got there first."""
+    async def join(self, ssid, password, hidden) -> bool:
+        """What the phone sent. False if another phone got there first. Returns once every screen says "joining"."""
         if not self.state or self.state["status"] != "ready" or self._joins.full():
             return False
         self._joins.put_nowait((ssid, password, hidden))
+        for _ in range(100):
+            if (self.state or {}).get("status") != "ready":
+                break
+            await asyncio.sleep(0.01)
         return True
 
     async def _run(self):
@@ -76,31 +86,51 @@ class Setup:
         try:
             await self._show("starting")
             before = await hw.wifi_active()
-            self.networks = (await hw.wifi_scan())["networks"][:60]     # now, because scanning can drop phones later
+            spots = {}
+            self.networks = (await hw.wifi_scan(spots))["networks"][:60]     # now, because scanning can drop phones later
             self.ssid = "BlockP-" + "".join(secrets.choice(LETTERS) for _ in range(4)).upper()
             self.password = "".join(secrets.choice(LETTERS) for _ in range(12))
-            message = None
-            while await hw.hotspot_start(self.ssid, self.password):
-                await self._show("ready", message)
+            # The network it was on, or else the strongest, is most likely the one they'll pick
+            channel = next((next(iter(spots[n["ssid"]])) for n in self.networks if n["ssid"] in spots), 6)
+            kind = message = phone = None
+            while True:
+                kind = kind or await hw.hotspot_start(self.ssid, self.password, channel)
+                if not kind:
+                    break
+                await self._show("ready", message, phone=phone)
                 try:
                     ssid, password, hidden = await asyncio.wait_for(self._joins.get(), MINUTES * 60)
                 except asyncio.TimeoutError:
                     end = ("expired", None)
                     break
-                await self._show("joining", network=ssid)
-                await asyncio.sleep(3)                # time to read on the phone what happens next, before its connection goes
+                address = kind == "beside" and not hidden and spots.get(ssid, {}).get(channel)
+                await self._show("joining", network=ssid, stays=bool(address))
+                if address:
+                    joined, message = await hw.wifi_connect(ssid, password, spot=(channel, address))
+                    if joined:
+                        end = ("done", message)
+                        await self._show(*end, network=ssid)
+                        await asyncio.sleep(SEE_SECONDS)
+                        break
+                    if message.startswith("Wrong password"):
+                        phone = "page"
+                        continue
+                    await self._show("joining", network=ssid)     # anything else: once more, without the temporary Wi-Fi
+                await asyncio.sleep(READ_SECONDS)
                 await hw.hotspot_stop()
+                kind = phone = None
                 joined, message = await self._connect(ssid, password, hidden)
                 if joined:
                     end = ("done", message)
                     break
+                channel = next(iter(spots.get(ssid, {})), channel)
                 await self._show("starting", message)
         except Exception as e:
             print("wifi setup failed:", type(e).__name__, flush=True)
         finally:                                      # also when it's cancelled
             self._ending, self.password = True, None
             await hw.hotspot_stop()
-            if before and not joined:
+            if before and not joined and await hw.wifi_active() != before:
                 await hw.wifi_up(before)
         await self._show(*end)
         self._hide = asyncio.get_running_loop().call_later(HIDE_SECONDS, lambda: asyncio.ensure_future(self._show(None)))

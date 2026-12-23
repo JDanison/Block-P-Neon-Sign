@@ -932,16 +932,16 @@ async def api_setup(request):
 async def api_setup_networks(request):
     state = sign.setup.state or {}
     return web.json_response({"networks": [{k: n[k] for k in ("ssid", "signal", "secure")} for n in sign.setup.networks],
-                              "status": state.get("status"), "message": state.get("message")}, headers={"Cache-Control": "no-store"})
+                              **{k: state.get(k) for k in ("status", "message", "network", "stays")}}, headers={"Cache-Control": "no-store"})
 
 
 async def api_setup_join(request):
     wanted = wifi_setup.check(await guard.read_json(request))
     if not wanted:
         return web.json_response({"ok": False, "error": "That name or password can’t be right."}, status=400)
-    if not sign.setup.join(*wanted):
+    if not await sign.setup.join(*wanted):
         return web.json_response({"ok": False, "error": "The sign is busy with another phone."}, status=409)
-    return web.json_response({"ok": True})
+    return web.json_response({"ok": True, "stays": (sign.setup.state or {}).get("stays")})
 
 
 async def api_wifi(request):

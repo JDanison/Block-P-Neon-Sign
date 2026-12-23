@@ -417,19 +417,15 @@ body.remote #sleepCover { display: none; }
 .upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }
 
 /* Wi-Fi setup by phone, on the sign's screen. A solid background: it covers a moving picture */
-#setup { position: fixed; inset: 0; z-index: 40; background: #0b0b0c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; }
-#setup h2 { margin: 0; font-size: 34px; }
-#setup b { display: block; font-size: 22px; margin: 18px 0 6px; }
-#setup p { margin: 0; color: var(--text-2); font-size: 18px; line-height: 1.6; }
-#setup code { font-family: inherit; color: var(--gold-hi); font-weight: 700; }
-.setupCodes { display: flex; gap: 70px; }
-.setupCodes > div, .setupMsg { width: 440px; display: flex; flex-direction: column; align-items: center; }
-#setup .btn { margin-top: 22px; }
-#setup b .ic, #setup b .spin { display: inline-block; vertical-align: -4px; margin-right: 10px; color: #4cd964; }
-#setup b .spin { width: 22px; height: 22px; }
-#setup .s1, #setup .s2, #setup[data-phone="joined"] .s0, #setup[data-phone="page"] .s0 { display: none; }
-#setup[data-phone="joined"] .s1, #setup[data-phone="page"] .s2 { display: block; }
-#setup .slow { color: var(--gold-hi); min-height: 1.6em; opacity: 0; animation: appear .4s 20s forwards; }
+#setup { position: fixed; inset: 0; z-index: 40; background: #0b0b0c; display: grid; place-items: center; }
+.setupMsg { width: 760px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.setupMsg h2 { margin: 0 0 24px; font-size: 34px; }
+.setupMsg b { font-size: 26px; margin: 22px 0 8px; }
+.setupMsg p { margin: 0; color: var(--text-2); font-size: 18px; line-height: 1.6; }
+.setupMsg code { font-family: inherit; color: var(--gold-hi); font-weight: 700; }
+.setupMsg .row { margin-top: 26px; justify-content: center; }
+.setupBad { margin-bottom: 26px; padding: 14px 24px; border-radius: 16px; background: rgba(255, 138, 128, .12); color: #ff8a80; font-size: 22px; font-weight: 600; }
+.setupMsg .slow { display: block; color: var(--gold-hi); opacity: 0; animation: appear .4s 20s forwards; }
 @keyframes appear { to { opacity: 1; } }
 /* No blur or shadow: the glow is a wider, fainter line, which costs the Pi almost nothing */
 .neonP { width: 150px; margin-bottom: 14px; fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -437,6 +433,7 @@ body.remote #sleepCover { display: none; }
 .neonP .base { stroke: rgba(232, 190, 95, .2); stroke-width: 3; fill: #0d0d0f; }
 .neonP .run, .neonP .glow { stroke: var(--gold-hi); stroke-width: 3; stroke-dasharray: 30 70; animation: chase 1.8s linear infinite; }
 .neonP .glow { stroke-width: 11; opacity: .22; }
+.neonP.still .run, .neonP.still .glow, .neonP.ok .run, .neonP.ok .glow { stroke-dasharray: none; animation: none; }
 @keyframes chase { to { stroke-dashoffset: -100; } }
 
 /* Idle screens */

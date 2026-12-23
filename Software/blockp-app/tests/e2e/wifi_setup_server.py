@@ -21,20 +21,22 @@ async def wifi_active():
     return None
 
 
-async def wifi_scan():
+async def wifi_scan(spots=None):
+    if spots is not None:
+        spots.update({NAMES[0]: {1: "aa:01"}, NAMES[1]: {1: "aa:02"}, NAMES[2]: {6: "aa:03"}})
     return {"networks": [{"ssid": n, "signal": 90 - 20 * i, "secure": n != "Cafe", "connected": False, "saved": False}
                          for i, n in enumerate(NAMES)], "saved": [], "current": None}
 
 
-async def hotspot_start(ssid, password):
-    return True
+async def hotspot_start(ssid, password, channel):
+    return "beside"
 
 
 async def hotspot_stop():
     return False
 
 
-async def wifi_connect(ssid, password="", hidden=False):
+async def wifi_connect(ssid, password="", hidden=False, spot=None):
     await asyncio.sleep(1)
     if password != "right pass;\"\\" and ssid != "Cafe":
         return False, "Wrong password. Try again."

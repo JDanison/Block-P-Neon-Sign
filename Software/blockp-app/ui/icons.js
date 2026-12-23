@@ -47,5 +47,5 @@ function icon(name, cls = '') {
 }
 
 // The sign's outline with a light running around it: the loading picture for Wi-Fi setup, on the sign and phones
-const neonP = () => `<svg class="neonP" viewBox="126 581 139 162" aria-hidden="true">${['base', 'glow', 'run'].map(c =>
+const neonP = (cls = '') => `<svg class="neonP ${cls}" viewBox="126 581 139 162" aria-hidden="true">${['base', 'glow', 'run'].map(c =>
   `<path class="${c}" pathLength="100" d="M136 591H255V673H169V710H181V733H136V710H147V616H136Z"/>`).join('')}<rect x="166" y="612" width="69" height="42" rx="2"/></svg>`;

@@ -35,11 +35,25 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await sign.tap('[data-act="wifiPhone"]');
     return says(sign, '#setup', /Scan this with your phone/);
   };
-  await step('sign: Set up with a phone shows both codes', async () => {
+  const loaded = () => sign.waitForFunction(() => { const i = document.querySelectorAll('#setup img'); return i.length === 1 && i[0].complete && i[0].naturalWidth; });
+  const inside = () => sign.evaluate(() => { const s = document.querySelector('#setup'); return s.scrollHeight <= innerHeight && s.scrollWidth <= innerWidth; });
+  await step('sign: Set up with a phone shows one code', async () => {
     await start();
-    await sign.waitForFunction(() => [...document.querySelectorAll('#setup img')].length === 2 && [...document.querySelectorAll('#setup img')].every(i => i.complete && i.naturalWidth));
+    await loaded();
     await snap(sign, 'sign-codes');
-    return sign.evaluate(() => { const s = document.querySelector('#setup'); return s.scrollHeight <= innerHeight && s.scrollWidth <= innerWidth; });
+    return inside();
+  });
+  await step('sign: Page not loading? shows the second code, and goes back', async () => {
+    const src = () => sign.getAttribute('#setup img', 'src');
+    const first = await src();
+    await sign.tap('[data-setup="help"]');
+    await says(sign, '#setup', /10\.42\.0\.1\/setup/);
+    await loaded();
+    await snap(sign, 'sign-help');
+    if (await src() !== '/api/setup?code=page' || !await inside()) return await src();
+    await sign.tap('[data-setup="code"]');
+    await says(sign, '#setup', /Scan this with your phone/);
+    return await src() === first;
   });
   await step('phone: any address opens the setup page', async () => {
     await phone.goto('http://captive.apple.com/hotspot-detect.html');
@@ -52,11 +66,10 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     document.querySelectorAll('img').length === 1 && document.querySelector('.item .k').textContent.includes('<img src=x')));
   await step('phone: uses the sign\'s own look', () => phone.evaluate(() => document.fonts.check('16px Inter') && document.querySelector('.brand img').naturalWidth > 0
     && getComputedStyle(document.querySelector('.group')).borderRadius === '20px'));
-  await step('sign: says that the phone is there', async () => {
-    await sign.waitForSelector('#setup[data-phone="page"]');
-    await sign.waitForTimeout(500);
+  await step('sign: the code makes way for the next step', async () => {
+    await says(sign, '#setup', /Now pick your Wi-Fi on your phone/);
     await snap(sign, 'sign-phone');
-    return await sign.isVisible('#setup b:text("Now pick your Wi-Fi")') && !await sign.isVisible('#setup b:text("Scan this")');
+    return inside();
   });
   await step('phone: the sign\'s own page and photos stay closed', async () =>
     (await phone.evaluate(async () => (await Promise.all(['/api/state', '/api/library', '/api/setup', '/api/wifi'].map(u => fetch(u)))).map(r => r.status))).every(s => s === 403));
@@ -71,11 +84,12 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await phone.tap('.eye');
     return await phone.$eval('.pw input', i => i.type) === 'text';
   });
-  await step('phone: a wrong password is sent, and points to the sign', async () => {
+  await step('phone: a wrong password is sent, and the page says to stay', async () => {
     await phone.fill('.pw input', 'wrong pass');
     await phone.tap('.gold');
     await says(phone, 'h1', /Joining O'Brien/);
     await snap(phone, 'phone-joining');
+    if (!/Keep this page open/.test(await phone.textContent('main'))) return 'no';
     return fits(phone);
   });
   await step('sign: says it is joining', async () => {
@@ -83,35 +97,46 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await snap(sign, 'sign-joining');
     return sign.evaluate(() => !!document.querySelector('#setup .neonP .run'));
   });
-  await step('sign: brings the codes back with what went wrong', async () => {
-    await says(sign, '#setup h2', /Wrong password/);
-    await snap(sign, 'sign-wrong');
-    return true;
-  });
-  await step('phone: comes back to the password by itself', async () => {
-    await says(phone, '.bad', /Wrong password/);
+  await step('both: say Wrong password within a second of each other, with no code to scan', async () => {
+    const at = p => says(p[0], p[1], /Wrong password/).then(() => Date.now());
+    const [a, c] = await Promise.all([[phone, '.bad'], [sign, '.setupBad']].map(at));
     await snap(phone, 'phone-wrong');
-    return await phone.textContent('h1') === 'O\'Brien "5G" & Söhne 🏈';
+    await snap(sign, 'sign-wrong');
+    if (await sign.$('#setup img')) return 'shows a code';
+    return Math.abs(a - c) < 1000 && await phone.textContent('h1') === 'O\'Brien "5G" & Söhne 🏈' || a - c;
+  });
+  await step('both: say Connected within a second of each other', async () => {
+    await phone.fill('.pw input', 'right pass;"\\');
+    await phone.tap('.gold');
+    const [a, c] = await Promise.all([says(phone, 'h1', /Connected!/), says(sign, '#setup', /Connected to O'Brien/)].map(p => p.then(() => Date.now())));
+    await snap(phone, 'phone-done');
+    await sign.tap('[data-setup="stop"]');
+    await sign.waitForSelector('#setup', { state: 'detached' });
+    await sign.waitForFunction(() => !app.state.wifi_setup);
+    return Math.abs(a - c) < 1000 || a - c;
   });
   await step('phone: a hidden network with the right password', async () => {
+    await start();
     await phone.goto('http://10.42.0.1/setup');
     await phone.tap('.group .item >> nth=4');
     await phone.fill('input[type=text]', 'Hidden <b>x</b>');
     await phone.fill('input[type=password]', 'right pass;"\\');
     await phone.tap('.gold');
+    await says(phone, 'main', /This page may close/);
+    await snap(phone, 'phone-leaving');
     return says(phone, 'h1', /Joining Hidden <b>x/);
   });
   await step('sign: connected, with a code for its page', async () => {
     await says(sign, '#setup', /Connected to Hidden <b>x<\/b>/);
     await sign.waitForFunction(() => document.querySelector('#setup img')?.naturalWidth);
     await snap(sign, 'sign-done');
-    await sign.tap('#setup .btn');
+    await sign.tap('[data-setup="stop"]');
     await sign.waitForSelector('#setup', { state: 'detached' });
     return true;
   });
   await step('sign: a second time, and Cancel', async () => {
     await start();
-    await sign.tap('#setup .btn');
+    await sign.tap('[data-setup="stop"]');
     await sign.waitForSelector('#setup', { state: 'detached' });
     return true;
   });
