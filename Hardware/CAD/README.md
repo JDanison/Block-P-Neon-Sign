@@ -1,6 +1,6 @@
 # Block P CAD
 
-The current 8" build, sized for the Bambu H2C.
+The current 8" build, sized for the Bambu H2C. The widest parts are 315 mm: 320 mm is the most that fits, and the rest is room for supports. `SIGN_W` near the top of `block_p.py` sets this width.
 
 ## See the model
 

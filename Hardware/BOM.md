@@ -1,6 +1,6 @@
 # Block P Sign: Bill of Materials
 
-For the locked Block P shape with the 8" screen: about 15.4 x 12.6 x 2.2 in, black print, a 5 mm FCOB WS2812B strip at 160 LEDs/m (204 LEDs, about 1.3 m in 12 sections).
+For the locked Block P shape with the 8" screen: about 14.8 x 12.4 x 2.2 in, black print, a 5 mm FCOB WS2812B strip at 160 LEDs/m (200 LEDs, about 1.3 m in 12 sections).
 
 Only the screen's details come from the maker. Other details are seller listings, so check each listing before buying.
 
@@ -20,7 +20,7 @@ Only the screen's details come from the maker. Other details are seller listings
 | [Glvaner M3 x 10 mm self-tapping screws, 100 pack](https://www.amazon.com/dp/B09NPL4P9W) | 304 stainless steel, pan washer head | Uses 46 |
 | [PATIKIL perfboard, 24 pack](https://www.amazon.com/dp/B0CBPRBRTT) | 1.2 x 1.2 in | Holds the level shifter |
 | [eSUN Lithophane White PLA+, 1 kg](https://www.amazon.com/dp/B0D7PZS1VV) | LED diffuser | Translucent white. Test with your strip first |
-| [FCOB WS2812B strip, 6.56 ft](https://www.amazon.com/dp/B0FL7GKGVM) | 5V, 160 LEDs/m, 5 mm wide | The sign's LED outline: 204 LEDs, about 1.3 m. Check where its cut marks are; the CAD assumes every LED (6.25 mm) |
+| [FCOB WS2812B strip, 6.56 ft](https://www.amazon.com/dp/B0FL7GKGVM) | 5V, 160 LEDs/m, 5 mm wide | The sign's LED outline: 200 LEDs, about 1.3 m. Check where its cut marks are; the CAD assumes every LED (6.25 mm) |
 
 ## Optional
 

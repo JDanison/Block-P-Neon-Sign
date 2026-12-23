@@ -1,6 +1,6 @@
 # Block P Sign: Progress
 
-Last updated: November 19, 2026
+Last updated: December 23, 2026
 
 ## Get back to everything
 
@@ -29,11 +29,11 @@ A wall-mounted, 3D-printed keepsake of four years in the Purdue All-American Mar
 | Shape | Locked. Taken from the drill chart, then adjusted by hand |
 | Screen location | Fills the opening of the P |
 | Screen | Waveshare 8DP-CAPLCD, 8", 1280 x 800, 194 x 119 x 5 mm (11 mm with its board). Mounted rotated 180 degrees with 4 corner clips, and rotated back in software |
-| Sign size | About 15.1 x 12.7 x 2.2 in (383 x 323 x 55 mm). The renders page still shows an earlier size |
+| Sign size | About 14.8 x 12.4 x 2.2 in (376.5 x 315 x 55 mm). It was 322.7 mm wide until December 23, 2026, 2.7 mm more than the printer takes |
 | Print | Black body, translucent white LED diffuser |
 | Speakers | Your QCCAN 8 ohm 5W speakers (about 100 x 45 x 21 mm, holes 92 x 36 mm), mounted under the screen and firing down |
-| Printer | Bambu H2C, with the sign printed in two main sections |
-| LEDs | FCOB WS2812B, 5 mm wide, 160 LEDs/m: 204 LEDs in 12 sections with 11 soldered corner jumpers (26 AWG, 28 AWG at the tight corner). Mostly solid gold or off |
+| Printer | Bambu H2C, with the sign printed in two main sections. 320 mm is the most that fits, so the widest parts are 315 mm to leave room for supports |
+| LEDs | FCOB WS2812B, 5 mm wide, 160 LEDs/m: 200 LEDs in 12 sections with 11 soldered corner jumpers (26 AWG, 28 AWG at the tight corner). Mostly solid gold or off |
 | Power | 12V 5A adapter into a 10A 5V converter, with separate 5V branches for the Pi, screen and LEDs |
 | Fuses | No 12V fuse. A 5A fuse on the LED branch is optional and recommended |
 | Software | One Python service on the Pi that runs the LEDs, plays media with `mpv` and serves a React control page |
@@ -41,7 +41,7 @@ A wall-mounted, 3D-printed keepsake of four years in the Purdue All-American Mar
 
 ## Locked shape
 
-Proportions come from the band's formation, counted in people. One person is 14.33 mm of visible black, a size set by the H2C's 325 mm bed. `Hardware/CAD/block_p.py` checks these on every rebuild.
+Proportions come from the band's formation, counted in people. One person is 13.94 mm of visible black, a size set by the 315 mm width limit. The screen opening is 183.5 x 113 mm. `Hardware/CAD/block_p.py` checks these on every rebuild.
 
 - **Stem:** 3 people wide
 - **Base:** 7 people wide by 3 people tall, so it sticks out 2 people on each side of the stem
@@ -55,14 +55,14 @@ Proportions come from the band's formation, counted in people. One person is 14.
 | Design and renders | Done |
 | Parts list | Done, nothing ordered that I know of |
 | Pi | Set up November 15, 2026. It's named `blockp` (`blockp.local`), uses SSH keys only, and passed a power test. The old school project is backed up and removed. The address is in `Software/RPi IP Address.txt`, which is kept out of git |
-| LED code | Done in `Software/blockp-app/lights.py`, with 8 effects, your tested gold color, and 204 LEDs for the 5 mm FCOB strip. A current limiter caps the strip at 4 A, using the strip's 12 W/m rating. It shows a live preview until the strip is connected, then needs the `rpi_ws281x` driver installed. Updated November 20, 2026: the off button works, speed changes glide instead of jumping, effects and colors crossfade, and the strip will run at 60 fps with gamma correction. Not yet copied to the Pi |
+| LED code | Done in `Software/blockp-app/lights.py`, with 8 effects, your tested gold color, and 200 LEDs for the 5 mm FCOB strip. A current limiter caps the strip at 4 A, using the strip's 12 W/m rating. It shows a live preview until the strip is connected, then needs the `rpi_ws281x` driver installed. Updated November 20, 2026: the off button works, speed changes glide instead of jumping, effects and colors crossfade, and the strip will run at 60 fps with gamma correction. Not yet copied to the Pi |
 | Screen setup | Done November 15, 2026. The 8" screen and touch work, rotated 180 degrees for mounting. Brightness control over HDMI works. The screen needs its own USB-C power: powered from the Pi alone, it overloads the Pi's USB ports |
 | Kiosk | Done November 15, 2026. The Pi boots in about 20 seconds straight into the sign app, with no desktop. On the Pi, run `blockp` to see the commands |
 | Touch app | First version done November 15, 2026 (`Software/blockp-app`). Touching the screen drops down a frosted-glass control center with now playing, brightness, volume, lights, video and photo library, night mode, a phone QR code, and settings. Phones and PCs get the same controls at `blockp.local` |
 | Audio | Your speakers work with the USB audio board |
 | Control software | Done. The touch screen, plus phone, tablet and desktop layouts with Add to Home Screen. There's also library editing, a downloader update button, and backup and restore |
 | Video and photo player | Done. It plays videos and photo slideshows with slow pan and zoom, and shows an animated idle screen. The downloader saves YouTube links as 720p30, the format measured to play smoothly under the frosted menu |
-| Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes |
+| Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes. Updated December 23, 2026: the whole sign is resized to 315 mm wide with the same marcher grid, the electronics moved to match, and the speaker and USB dongle wires have new routes. Every check still passes |
 | Boot and reliability | Done November 15, 2026. Logs are kept in RAM, the hardware watchdog is on, automatic updates are off, saved files survive power cuts, and the Pi is renamed to `blockp` |
 
 ## Software prep for the strip (December 12, 2026)
@@ -79,7 +79,8 @@ Done in software and tested on a computer; not yet on the Pi, and not yet tried 
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
 2. Print the test pieces in `Hardware/CAD/print/test_pieces` to check the diffuser and screw hole size.
-3. Measure the screen board, speakers and USB dongle, then update the CAD model.
+3. Measure the screen board and USB dongle, then update the CAD model. Check the speakers' tab position too; their body size matches three sellers' listings.
+   Also run `python Software/deploy.py` so the Pi has the 200-LED layout before the strip is wired.
 4. Order the remaining parts in `Hardware/BOM.md`.
 5. Wire the LED strip and install its driver.
 6. Test everything together on the bench, including a heat test inside the closed enclosure, before printing the full sign.

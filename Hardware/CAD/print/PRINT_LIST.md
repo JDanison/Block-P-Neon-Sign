@@ -1,5 +1,7 @@
 # Block P Print List
 
+These are the 315 mm wide parts from December 23, 2026. Don't mix them with older files, which were 322.7 mm wide and too big for the printer.
+
 Drag these STL files into Bambu Studio. They're already laid flat, and each filename starts with its filament color.
 
 The model still uses estimated sizes for several parts, so print the test pieces first and wait to print the full sign until your parts are measured.
