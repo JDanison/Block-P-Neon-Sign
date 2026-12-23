@@ -101,7 +101,7 @@ function drawLights(c) {
 // turning sideways), or they'd keep the old size until the lights next change
 let resizeTimer;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => $$('canvas.leds').forEach(c => drawLights(c)), 150); });
-// Each LED's glow, drawn once per colour and size and then stamped, instead of building 204
+// Each LED's glow, drawn once per colour and size and then stamped, instead of building 200
 // gradients every frame. The colour is the LED's hue at full level; the level is applied with
 // globalAlpha.
 //

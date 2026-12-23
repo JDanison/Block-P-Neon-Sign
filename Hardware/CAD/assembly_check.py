@@ -25,6 +25,12 @@ def hits(part, installed, step_axis, travel):
     return found
 
 
+def with_feet(i, speaker):
+    """The feet and caps go on the rear tabs first, then the speaker slides in as one piece."""
+    xs = [x for x, _ in b.SPK_FEET[2 * i:2 * i + 2]]
+    return b.union([speaker, *[f(x) for x in xs for f in (b.speaker_foot, b.speaker_cap)]])
+
+
 def main():
     shell = b.front_shell()
     ring = b.diffuser()
@@ -35,8 +41,8 @@ def main():
     BACK = (0, 0, -1)
     steps = [
         ("Stem splice, from the back", b.stem_splice(), BACK, 60),
-        ("Left speaker, from the back", parts["Speaker left"], BACK, 60),
-        ("Right speaker, from the back", parts["Speaker right"], BACK, 60),
+        ("Left speaker with its feet, from the back", with_feet(0, parts["Speaker left"]), BACK, 60),
+        ("Right speaker with its feet, from the back", with_feet(1, parts["Speaker right"]), BACK, 60),
         ("Screen, from the back", b.union([parts["Screen"], parts["Screen board"], parts["Screen ports"]]), BACK, 70),
         ("Screen clips, from the back", b.union([b.screen_clip(x, y) for x in b.CLAMP_XS for y in (b.CLAMP_TOP_Y, b.CLAMP_BOTTOM_Y)]), BACK, 60),
     ]

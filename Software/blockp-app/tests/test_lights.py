@@ -83,7 +83,7 @@ def test_white_test_ends_by_itself_and_reports():
     lt = L.Lights(lambda: {}, None, on_status=lambda: events.append(1), link=FakeLink(False))
     lt.start_test("white")
     run_for(lt, {"mode": "solid", "on": True}, 1)
-    assert 2.5 < lt.amps <= L.LED_BUDGET_A                        # 204 LEDs at full white: about 3.1 A
+    assert 2.5 < lt.amps <= L.LED_BUDGET_A                        # 200 LEDs at full white: about 3.0 A
     run_for(lt, {"mode": "solid", "on": True}, L.TESTS["white"])
     assert lt.test is None and events == [1]
 

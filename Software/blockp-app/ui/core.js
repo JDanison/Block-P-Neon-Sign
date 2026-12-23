@@ -104,7 +104,7 @@ function stateChanged() {
   if (!updateTimer) updateTimer = setTimeout(() => { updateTimer = null; updateLast = performance.now(); update(); }, wait);
 }
 
-// LED preview frame: r, g, b per LED. The server sends them as binary (612 bytes) at 30 fps to
+// LED preview frame: r, g, b per LED. The server sends them as binary (600 bytes) at 30 fps to
 // phones, PCs and the sign's screen with no video showing, and 15 fps to the sign while video plays.
 // Frames are drawn on the next display refresh rather than the moment they arrive, so uneven
 // network spacing doesn't show as stutter, and a burst of frames costs only one draw.

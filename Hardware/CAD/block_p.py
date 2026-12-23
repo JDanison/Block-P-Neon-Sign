@@ -10,20 +10,31 @@
 
     Run:
         .venv/Scripts/python block_p.py
+        .venv/Scripts/python block_p.py --option-b     (the backup shape)
 
     Sizes marked ASSUMED are estimates until the real parts are measured.
 """
 
 import json
 import pathlib
+import sys
 
 from wiring import build_route
 from build123d import Axis, Box, Compound, Cylinder, Polygon, Pos, Plane, Rot, Solid, Sphere, Vector, extrude, export_step, export_stl, fillet
 
-OUT = pathlib.Path(__file__).parent
+# Option B is the backup shape: an exact scale of the original look, with a screen opening 2.7 mm shorter.
+# It leaves only about 1 mm between the picture and the shell at the top and bottom.
+OPTION_B = "--option-b" in sys.argv
+OUT = pathlib.Path(__file__).parent / ("option_b" if OPTION_B else "")
+# Both options' print files sit side by side, and each filename ends in _A or _B so they can't be mixed up.
+OPTION = "B" if OPTION_B else "A"
+PRINT = pathlib.Path(__file__).parent / "print" / f"Option {OPTION}"
 
 # Locked shape, in marcher grid spots
-PERSON = 43.0 / 3         # one marcher, in visible black mm. Set by the 325 mm printer bed
+SIGN_W = 315.0            # the widest part. The H2C takes 320 mm at most, and the rest is room for supports
+WINDOW_W, WINDOW_H = 183.5, 110.3 if OPTION_B else 113.0     # screen opening. It covers bezel at the sides only, never the picture
+LED_STEP = 10.0           # how far the LED channel sits in from the outline
+PERSON = (SIGN_W - 2 * LED_STEP - WINDOW_W) / 8   # one marcher, 13.94 mm of visible black. The width is 8 marchers plus the opening
 BLACK_BAND = 3 * PERSON   # stem, base height, top-left block height, and all four sides of the screen
 OVERHANG = 2 * PERSON     # how far the base and top-left block stick out past the stem
 BASE_BLACK_W = 7 * PERSON
@@ -38,7 +49,6 @@ FRONT_SKIN = 2.0          # no blind hole may come closer than this to the front
 PILOT_HOLE = 2.7          # confirm with the test coupon. Too small is what cracks posts
 PILOT_DEPTH = 8.0         # 1 mm past the longest thread, so the tip never bottoms out
 BOSS_D = 10.0             # leaves 3.65 mm of wall around the pilot
-SPEAKER_BOSS_D = 11.6     # these posts print sideways, so they get extra wall
 SCREW_LEN = 10.0
 CLIP_RISE = 4.0           # clip posts stand this far behind the panel, for more thread
 CLEAR_HOLE = 3.4          # free fit for the screw through the part being clamped
@@ -47,7 +57,6 @@ SPLIT_SHELL = 138.6   # where the front shell splits into two sections
 SPLIT_COVER = 112.0       # covers split lower so they bridge the shell joint
 
 # LED edge
-LED_STEP = 10.0           # how far the LED channel sits in from the outline
 LED_DEPTH = 9.0           # how far the channel runs back from the front face: 2.5 mm gap + 5 mm strip + 1.5 mm
 LED_FLOOR = 2.0           # material between the channel and the rear cavity
 DIFFUSER_WALL = 2.0
@@ -63,21 +72,29 @@ STRIP_SEAM = 21.0                 # extra room at the two strip ends, so power w
 
 # Waveshare 8DP-CAPLCD
 PANEL_W, PANEL_H = 194.0, 119.0
-PANEL_T = 5.0             # from Waveshare's drawing, 11 mm including the rear board
-WINDOW_W, WINDOW_H = 188.0, 113.0
+PANEL_T = 5.0             # from Waveshare's drawing, 11 mm including the rear board. Ruler photos agree (5.1)
+GLASS_T = 2.0             # the outer border is glass only. The display behind it is smaller, so there is a step
+MODULE_W, MODULE_H = 184.16, 114.66   # Waveshare's display outline, centered on the glass to about 0.5 mm
+CLIP_GRIP = 8.0           # clips reach this far in from the glass edge, past the step and onto the display
 PICTURE_W, PICTURE_H = 172.82, 108.24
-# The panel is rotated 180 degrees so its ports face down. Rear board positions are scaled
-# from Waveshare's interface photo: u and v are mm from the panel's corner in that photo.
+# The panel is rotated 180 degrees so its ports face down. Rear board positions are read from
+# ruler photos of the real screen (three photos, corrected for perspective, good to about 1 mm):
+# u and v are mm from the panel's lower-left corner as it hangs, seen from the front.
+SCREEN_STANDOFFS = [(45.5, 30.5), (148, 30.5), (45.5, 97), (148, 97), (79.5, 39), (138.5, 39), (79.5, 89), (138.5, 89)]
+STANDOFF_D, STANDOFF_H = 6.0, 3.2   # metal standoffs on the back of the board
 SCREEN_BOARD_Z = 45.0     # rear face of the screen's circuit board
 
 # Other parts
-SPK_L, SPK_W, SPK_T = 100.0, 45.0, 21.0  # from matching speakers, confirm on yours
-SPK_HOLE_L, SPK_HOLE_W = 92.0, 36.0      # mounting hole spacing from your listing
-SPK_EAR_Y0, SPK_EAR_Y1 = 2.0, 4.5        # ASSUMED, tab position back from the speaker face
+SPK_L, SPK_W, SPK_T = 100.0, 45.0, 21.0  # QCCAN 8 ohm 5 W. Three sellers of this part agree on 100 x 45 x 21
+SPK_HOLE_L, SPK_HOLE_W = 92.0, 36.0      # mounting hole spacing, from the listings
+SPK_EAR_Y0, SPK_EAR_Y1 = 10.3, 12.6      # tabs, back from the speaker face. Read from a side photo, good to 0.6 mm
+SPK_EAR_HOLE = 6.5                       # read from photos. Too wide for an M3 head, so printed caps cover it
+SPK_NOTCH = 8.8                          # corner notches, from photos. Their inner corners are rounded
+SPK_NOTCH_R = 4.5
 SPK_CHIMNEY = 9.0                        # gap from the grille wall up to the speaker face
 # Raspberry Pi 4B positions are from the official mechanical drawing, with the board
 # corner at PI_X, PI_Y. The GPIO header faces up the sign and the USB ports face right.
-PI_X, PI_Y = 128.0, 242.0
+PI_X, PI_Y = 126.0, 237.0
 PI_L, PI_W, PI_BOARD_T = 85.0, 56.0, 1.4
 PI_HOLE_X, PI_HOLE_Y = (3.5, 61.5), (3.5, 52.5)
 # Geekworm N300 case. Thickness and spacers are published, the rest is from photos.
@@ -87,16 +104,16 @@ CASE_FIN = 5.0
 CASE_PCB_Z = 7.0          # ASSUMED, case bottom to the underside of the board
 CASE_TOP_T = 2.6
 SPACER_H = 5.0            # brass spacers from the kit, added above the top cover
-CONV_X, CONV_Y = 42.5, 245.0       # clears the shell's screw post at (34.7, 300) and the Pi's post at x 114
+CONV_X, CONV_Y = 41.7, 240.0       # clears the shell's screw post at (33.9, 295) and the Pi's post at x 112
 # 12V to 5V 10A converter. The KNACRO went out of stock, so the corner stops now fit the common
 # potted 10A/50W body (up to 66 x 60 x 22 mm), and any of those modules drops in under the same zip ties.
 # Modeled unit: uxcell 5V 10A 50W (Amazon B01ENT1PPM), 64 x 57 x 22 mm from its listing. The ordered part.
 CONV_L, CONV_W, CONV_T = 66.0, 60.0, 22.0   # pocket inside the corner stops
 CONV_BODY = (64.0, 57.0, 22.0)              # uxcell body. Wire exits are ASSUMED, check the real part
-AUDIO_X, AUDIO_Y = 285.0, 238.0          # low end, at the speaker header
+AUDIO_X, AUDIO_Y = 277.33, 233.0          # low end, at the speaker header
 AUDIO_W, AUDIO_L, AUDIO_T = 23.5, 47.0, 14.6   # body, plus a USB plug. Confirm on yours
 AUDIO_PLUG = 13.0
-PERF_X, PERF_Y, PERF_S = 150.0, 308.0, 30.5
+PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.5
 # DC jack: the 12V adapter's female 5.5 x 2.1 mm screw-terminal jack, held in a pocket on the
 # lower back cover by a screwed strap. The cord's plug goes in through the bottom of the foot.
 JACK_L, JACK_W, JACK_H = 30.0, 14.0, 11.5   # ASSUMED body size, measure yours
@@ -145,7 +162,7 @@ STEM_X0 = OVERHANG
 STEM_X1 = STEM_X0 + BLACK_BAND + 2 * LED_STEP
 SCREEN_X = STEM_X0 + LED_STEP + BLACK_BAND + WINDOW_W / 2
 W_TOTAL = SCREEN_X + WINDOW_W / 2 + BLACK_BAND + LED_STEP
-BAND_Y = 163.8            # underside of the band below the screen
+BAND_Y = 159.9            # underside of the band below the screen
 SCREEN_Y = BAND_Y + LED_STEP + BLACK_BAND + WINDOW_H / 2
 H_TOTAL = SCREEN_Y + WINDOW_H / 2 + BLACK_BAND + LED_STEP
 FOOT_W = BASE_BLACK_W + 2 * LED_STEP
@@ -165,13 +182,20 @@ PANEL_X0, PANEL_X1 = SCREEN_X - PANEL_W / 2, SCREEN_X + PANEL_W / 2
 PANEL_Y0, PANEL_Y1 = SCREEN_Y - PANEL_H / 2, SCREEN_Y + PANEL_H / 2
 CLAMP_T = 4.0
 
-SPK_CENTERS = [143.0, 259.0]
+SPK_CENTERS = [141.0, 251.3]
 SPK_Y0 = BAND_Y + WALL + SPK_CHIMNEY
 SPK_Y1 = SPK_Y0 + SPK_T
 SPK_Z0 = COVER + 1.5
 SPK_Z1 = SPK_Z0 + SPK_W
 SPK_ZC = (SPK_Z0 + SPK_Z1) / 2
 SPK_REAR_Z = SPK_ZC - SPK_HOLE_W / 2
+# Each speaker end rests on a rib. A foot screwed to each rear tab then screws to the end of the rib
+# from the back, through a slot that takes up 0.8 mm of error in the tab position either way.
+FOOT_HALF = 3.9                          # half the foot's width, inside the speaker's corner notch
+FOOT_SEAT_Z = SPK_REAR_Z + 4.0           # rear end of the rib, where the foot seats
+FOOT_SCREW_Y = BAND_Y + WALL + 4.3
+FOOT_CAP_T = 1.8
+SPK_FEET = [(cx + out * SPK_HOLE_L / 2, out) for cx in SPK_CENTERS for out in (-1, 1)]
 
 AUDIO_STRAP_XS = (AUDIO_X - 6.0, AUDIO_X + AUDIO_W + 5.5)
 AUDIO_STRAP_Y = AUDIO_Y + 26.0
@@ -179,17 +203,17 @@ AUDIO_STRAP_Y = AUDIO_Y + 26.0
 CLAMP_XS = (PANEL_X0 - 9.5, PANEL_X1 + 9.5)
 CLAMP_TOP_Y = PANEL_Y1 + 6
 CLAMP_BOTTOM_Y = PANEL_Y0 - 6
-SPLICE_XS = (49.0, 64.5)
+SPLICE_XS = (47.6, 63.1)
 SPLICE_YS = (SPLIT_SHELL - 12, SPLIT_SHELL + 12)
 SPLICE_BOSS = 9.0
 SPLICE_Z1 = DEPTH - FRONT - SPLICE_BOSS
 
-SCREWS_UPPER = [(8, H_TOTAL - 8), (150, H_TOTAL - 8), (W_TOTAL - 6, H_TOTAL - 8), (8, SERIF_Y + 7),
-                (STEM_X0 + 6, 300), (STEM_X0 + 6, 238), (STEM_X0 + 6, 175), (STEM_X0 + 6, 119), (STEM_X1 - 6, 119), (STEM_X1 - 6, 155),
-                (W_TOTAL - 6.8, 317), (W_TOTAL - 5.3, 243.5), (W_TOTAL - 5.8, 169), (201, 169)]
+SCREWS_UPPER = [(8, H_TOTAL - 8), (146.5, H_TOTAL - 8), (W_TOTAL - 6, H_TOTAL - 8), (8, SERIF_Y + 7),
+                (STEM_X0 + 6, 295), (STEM_X0 + 6, 233), (STEM_X0 + 6, 171), (STEM_X0 + 6, 119), (STEM_X1 - 6, 119), (STEM_X1 - 6, 152),
+                (W_TOTAL - 6.8, 312), (W_TOTAL - 5.3, 238.5), (W_TOTAL - 5.8, 165), (196.2, 165)]
 SCREWS_LOWER = [(STEM_X0 + 6, 104), (STEM_X1 - 6, 104), (STEM_X0 + 6, 75), (STEM_X1 - 6, 75),
                 (8, 8), (FOOT_W - 8, 8), (8, FOOT_H - 8), (FOOT_W - 8, FOOT_H - 8)]
-KEYHOLES = [(75.0, H_TOTAL - 21), (276.0, H_TOTAL - 21)]
+KEYHOLES = [(73.2, H_TOTAL - 21), (269.4, H_TOTAL - 21)]
 PI_Z0 = COVER
 PI_BOARD_Z = PI_Z0 + CASE_PCB_Z + PI_BOARD_T   # top of the board
 PI_BRACKET_Z = PI_Z0 + CASE_T + SPACER_H
@@ -225,7 +249,7 @@ def vent_slots():
         if all(abs(y - c) > 8 for c in left_y):
             slots["left"].append(y)
         y += 10
-    slots["under"] = [96.0, 101.0, 194.0, 208.0]
+    slots["under"] = [302.8]      # the speaker ribs fill the rest of this wall
     slots["foot"] = [x for x in (18.0, 26.0, 34.0, 42.0, 72.0, 80.0, 88.0, 96.0)]
     lower = [q[1] for q in SCREWS_LOWER + SCREWS_UPPER]
     y = 84.0
@@ -285,11 +309,14 @@ def front_shell():
     keep = [cyl(x, y, BOSS_D, COVER, DEPTH) for x, y in SCREWS_UPPER + SCREWS_LOWER]
     keep += [cyl(x, y, BOSS_D, PANEL_Z0 - CLIP_RISE, DEPTH) for x in CLAMP_XS for y in (CLAMP_TOP_Y, CLAMP_BOTTOM_Y)]
     keep += [cyl(x, y, BOSS_D, SPLICE_Z1, DEPTH) for x in SPLICE_XS for y in SPLICE_YS]
-    for cx in SPK_CENTERS:
-        for x in (cx - SPK_HOLE_L / 2, cx + SPK_HOLE_L / 2):
-            # Rear tabs screw down onto posts. Front tabs hook under pads on the front wall.
-            keep.append(Pos(x, BAND_Y + WALL / 2 + SPK_CHIMNEY / 2, SPK_REAR_Z) * Rot(90, 0, 0) * Cylinder(SPEAKER_BOSS_D / 2, SPK_CHIMNEY + WALL))
-            keep.append(box(x - 5, x + 5, SPK_Y0 + SPK_EAR_Y1 + 0.4, SPK_Y0 + SPK_EAR_Y1 + 3.4, DEPTH - FRONT - 9, DEPTH))
+    for x, out in SPK_FEET:
+        # The rib carries the speaker's face. The pad above the front tab stops the speaker from lifting.
+        a, b = sorted((x - 4.1 * out, x + 3.9 * out))
+        keep.append(box(a, b, BAND_Y, SPK_Y0, FOOT_SEAT_Z, DEPTH))
+        a, b = sorted((x - 3.5 * out, x + 5 * out))
+        z0, y0, y1 = SPK_Z1 - SPK_NOTCH + 0.5, SPK_Y0 + SPK_EAR_Y1 + 0.7, SPK_Y0 + SPK_EAR_Y1 + 3.7
+        corner = Polygon((x - 3.6 * out, z0 - 0.1), (x + 0.9 * out, z0 - 0.1), (x - 3.6 * out, z0 + 4.4), align=None)   # clears the rounded notch
+        keep.append(box(a, b, y0, y1, z0, DEPTH) - Pos(0, y0, 0) * Rot(90, 0, 0) * extrude(corner, amount=30, both=True))
     cavity -= union(keep)
     shell = solid - cavity
 
@@ -297,9 +324,7 @@ def front_shell():
     holes += [cyl(x, y, PILOT_HOLE, PANEL_Z0 - CLIP_RISE - 1, PANEL_Z0 - CLIP_RISE + PILOT_DEPTH) for x in CLAMP_XS for y in (CLAMP_TOP_Y, CLAMP_BOTTOM_Y)]
     holes += [cyl(x, y, PILOT_HOLE, SPLICE_Z1 - 1, SPLICE_Z1 + PILOT_DEPTH) for x in SPLICE_XS for y in SPLICE_YS]
 
-    for cx in SPK_CENTERS:
-        for x in (cx - SPK_HOLE_L / 2, cx + SPK_HOLE_L / 2):
-            holes.append(Pos(x, SPK_Y0 - PILOT_DEPTH / 2 + 0.5, SPK_REAR_Z) * Rot(90, 0, 0) * Cylinder(PILOT_HOLE / 2, PILOT_DEPTH + 1))
+    holes += [cyl(x, FOOT_SCREW_Y, PILOT_HOLE, FOOT_SEAT_Z - 1, FOOT_SEAT_Z + PILOT_DEPTH) for x, _ in SPK_FEET]
 
     holes.append(box(SCREEN_X - WINDOW_W / 2, SCREEN_X + WINDOW_W / 2, SCREEN_Y - WINDOW_H / 2,
                      SCREEN_Y + WINDOW_H / 2, DEPTH - FRONT - 1, DEPTH + 1))
@@ -333,14 +358,14 @@ def diffuser():
 ZIP_CLIPS = [
     ("Converter, lower tie", CONV_X + CONV_L / 2, CONV_Y - 7, False),
     ("Converter, upper tie", CONV_X + CONV_L / 2, CONV_Y + CONV_W + 7, False),
-    ("12V in, stem top", STEM_CX, 190, True),
+    ("12V in, stem top", STEM_CX, 186, True),
     ("12V in, stem middle", STEM_CX, 125, True),
     ("12V in, stem bottom", STEM_CX, 80, True),
-    ("5V junction", 118, 226, True),
-    ("LED far end power", 88, 223, False),
-    ("LED start power", 112, 212, True),
-    ("Speaker leads", 245, 204, False),
-    ("USB to dongle", AUDIO_X + AUDIO_W / 2, 330, True),
+    ("5V junction", 117, 221, True),
+    ("LED far end power", 87, 218, False),
+    ("LED start power", 111, 207, True),
+    ("Speaker leads", 238, 200, False),
+    ("USB to dongle", AUDIO_X + AUDIO_W / 2, 325, True),
 ]
 
 
@@ -412,7 +437,7 @@ def back_covers():
     return upper, lower
 
 
-JUNCTION = (110.0, 126.0, 221.0, 231.0)
+JUNCTION = (109.0, 125.0, 216.0, 226.0)
 CONV_GLANDS = (CONV_X + 16, CONV_X + 50)     # 12V in on the left, 5V out on the right, both facing the junction
 CONV_GLAND_Z = COVER + CONV_BODY[2] / 2
 
@@ -557,22 +582,79 @@ def jack_strap():
 
 
 def speaker(cx, cable_side):
-    """Speaker from product photos: notched body, corner tabs and two 40 mm drivers."""
-    n, hl, hw = 9.0, SPK_L / 2, SPK_W / 2
+    """Speaker from photos: notched body, corner tabs and two 40 mm drivers. The body is modeled full size
+    all the way back, though the real one steps in slightly at the rear."""
+    n, hl, hw = SPK_NOTCH, SPK_L / 2, SPK_W / 2
     outline = [(-hl + n, -hw), (hl - n, -hw), (hl - n, -hw + n), (hl, -hw + n), (hl, hw - n), (hl - n, hw - n),
                (hl - n, hw), (-hl + n, hw), (-hl + n, hw - n), (-hl, hw - n), (-hl, -hw + n), (-hl + n, -hw + n)]
-    body = prism(outline, 0, 15) + box(-hl, hl, -hw + 5, hw - 5, 15, SPK_T)
+    body = prism(outline, 0, SPK_T)
+    inner = [e for e in body.edges().filter_by(Axis.Z)
+             if abs(abs(e.center().X) - (hl - n)) < 0.01 and abs(abs(e.center().Y) - (hw - n)) < 0.01]
+    body = fillet(inner, SPK_NOTCH_R)
     for sx in (-1, 1):
         body -= cyl(sx * 24, 0, 40, -1, 2.2)
         body += cyl(sx * 24, 0, 37, 2, 3)
         for sy in (-1, 1):
             x, y = sx * SPK_HOLE_L / 2, sy * SPK_HOLE_W / 2
-            ear = cyl(x, y, 8, SPK_EAR_Y0, SPK_EAR_Y1) + box(min(x, sx * (hl - n)), max(x, sx * (hl - n)), y - 3, y + 3, SPK_EAR_Y0, SPK_EAR_Y1)
-            body += ear - cyl(x, y, 3.4, SPK_EAR_Y0 - 1, SPK_EAR_Y1 + 1)
+            x0, x1 = sorted((sx * (hl - n - 0.1), sx * (hl - 0.4)))
+            y0, y1 = sorted((sy * (hw - n - 0.1), sy * (hw - 0.4)))
+            body += box(x0, x1, y0, y1, SPK_EAR_Y0, SPK_EAR_Y1) - cyl(x, y, SPK_EAR_HOLE, SPK_EAR_Y0 - 1, SPK_EAR_Y1 + 1)
     body += cyl(-24, 0, 25, 1.4, 2.2)
     body += Pos(24, 0, 10.8) * Sphere(10.2)
     body += Pos(cable_side * (hl + 0.5), 9 * cable_side, 11) * Rot(0, 90, 0) * Cylinder(1.6, 1)
     return Pos(cx, SPK_Y0, SPK_ZC) * Rot(-90, 0, 0) * body
+
+
+def cyl_y(x, z, d, y0, y1):
+    return Pos(x, (y0 + y1) / 2, z) * Rot(90, 0, 0) * Cylinder(d / 2, y1 - y0)
+
+
+def rounded_y(x, y0, y1, z0, z1):
+    """A foot-width block with its long edges rounded."""
+    block = box(x - FOOT_HALF, x + FOOT_HALF, y0, y1, z0, z1)
+    return fillet(block.edges().filter_by(Axis.Y), 3.2)
+
+
+def speaker_foot(x):
+    """Stands under a rear tab. The tab screws down into its top, and a U-slot takes the screw into the rib."""
+    top, z0, z1 = SPK_Y0 + SPK_EAR_Y0, SPK_REAR_Z - 4, FOOT_SEAT_Z
+    y0, y1 = BAND_Y + WALL + 1, SPK_Y0 - 0.9
+    part = box(x - 3.6, x + 3.6, y0, y1 + 0.01, z1 - CLAMP_T, z1)
+    slope = Polygon((z1 - CLAMP_T, y1), (z1, y1), (z1, y1 + 4), (z0, y1 + 4), align=None)       # prints without supports
+    part += Pos(x + FOOT_HALF, 0, 0) * Rot(0, -90, 0) * extrude(slope, amount=2 * FOOT_HALF)
+    part += box(x - FOOT_HALF, x + FOOT_HALF, y1 + 3.99, top, z0, z1)
+    # Round the sides that sit in the speaker's rounded notch
+    part &= box(x - 5, x + 5, y0 - 1, y1, z0 - 1, z1 + 1) + rounded_y(x, y1 - 0.01, top, z0, z1)
+    part -= cyl(x, FOOT_SCREW_Y + 0.8, CLEAR_HOLE, z1 - CLAMP_T - 1, z1 + 1)
+    part -= box(x - CLEAR_HOLE / 2, x + CLEAR_HOLE / 2, y0 - 1, FOOT_SCREW_Y + 0.8, z1 - CLAMP_T - 1, z1 + 1)
+    return part - cyl_y(x, SPK_REAR_Z, PILOT_HOLE, top - PILOT_DEPTH, top + 1)
+
+
+def speaker_cap(x):
+    """Flat cap over a tab's wide hole. Its loose spigot leaves 0.5 mm of float for the notch size."""
+    y0 = SPK_Y0 + SPK_EAR_Y1
+    part = rounded_y(x, y0, y0 + FOOT_CAP_T, SPK_REAR_Z - 4, SPK_REAR_Z + 4)
+    part += cyl_y(x, SPK_REAR_Z, SPK_EAR_HOLE - 1.1, y0 - 1.5, y0 + 0.01)
+    return part - cyl_y(x, SPK_REAR_Z, CLEAR_HOLE, y0 - 2, y0 + FOOT_CAP_T + 1)
+
+
+def speaker_feet():
+    return Compound(children=[speaker_foot(x) for x, _ in SPK_FEET])
+
+
+def speaker_caps():
+    return Compound(children=[speaker_cap(x) for x, _ in SPK_FEET])
+
+
+def speaker_mount_plate():
+    """The 4 feet and 4 caps stood up on the bed, ready to print as one file."""
+    items = []
+    for i in range(4):
+        foot, cap = Rot(90, 0, 0) * speaker_foot(0), Rot(-90, 0, 0) * speaker_cap(0)
+        for shape, y in ((foot, 0), (cap, 16)):
+            low = shape.bounding_box().min
+            items.append(Pos(i * 14 - low.X, y - low.Y, -low.Z) * shape)
+    return Compound(children=items)
 
 
 def audio_dongle():
@@ -604,7 +686,8 @@ def screw_report():
         ("Back covers to shell", 22, COVER, BOSS_D),
         ("Screen clips", 4, CLAMP_T, BOSS_D),
         ("Stem splice", 4, 4.0, BOSS_D),
-        ("Speaker rear tabs", 4, SPK_EAR_Y1 - SPK_EAR_Y0, SPEAKER_BOSS_D),
+        ("Speaker tabs to feet", 4, FOOT_CAP_T + SPK_EAR_Y1 - SPK_EAR_Y0, 2 * FOOT_HALF),
+        ("Speaker feet to ribs", 4, CLAMP_T, 8.0),
         ("USB dongle strap", 2, 3.0, BOSS_D),
         ("DC jack strap", 2, 3.0, BOSS_D),
         ("Pi brackets", 4, PI_BRACKET_T, BOSS_D),
@@ -625,10 +708,24 @@ def screen_clip(x, y):
     """Corner clip. The screw end stands on a raised post, and the tongue steps down onto the panel."""
     toward_center = 1 if x < SCREEN_X else -1
     x0, x1 = sorted((x - 7 * toward_center, x + 26 * toward_center))
-    ear = box(x0, x1, y - 8, y + 8, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
+    # The inner edge must pass the glass border (about 2.2 mm) and land on the display behind it.
+    # Option B's screen sits lower, so its bottom clips are trimmed to keep clear of the speakers
+    if y < SCREEN_Y:
+        y0, y1 = y - (6.5 if OPTION_B else 8), PANEL_Y0 + CLIP_GRIP
+    else:
+        y0, y1 = PANEL_Y1 - CLIP_GRIP, y + 8
+    ear = box(x0, x1, y0, y1, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
     t0, t1 = sorted((x + 6.5 * toward_center, x + 26 * toward_center))
-    tongue = box(t0, t1, y - 8, y + 8, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
+    tongue = box(t0, t1, y0, y1, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
     return (ear + tongue) - cyl(x, y, CLEAR_HOLE, PANEL_Z0 - CLIP_RISE - CLAMP_T - 1, PANEL_Z0 - CLIP_RISE + 1)
+
+
+def screen_panel():
+    """Cover glass, with the smaller display bonded behind it."""
+    front = PANEL_Z0 + PANEL_T
+    glass = box(PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1, front - GLASS_T, front)
+    return glass + box(SCREEN_X - MODULE_W / 2, SCREEN_X + MODULE_W / 2, SCREEN_Y - MODULE_H / 2, SCREEN_Y + MODULE_H / 2,
+                       PANEL_Z0, front - GLASS_T + 0.01)
 
 
 def screen_uv(u, v):
@@ -636,19 +733,17 @@ def screen_uv(u, v):
 
 
 def screen_board():
-    x0, y0 = screen_uv(40.9, 28.3)
-    x1, y1 = screen_uv(150.4, 101.3)
+    x0, y0 = screen_uv(41.9, 27.0)
+    x1, y1 = screen_uv(151.4, 100.0)
     z0, z1 = SCREEN_BOARD_Z, SCREEN_BOARD_Z + 1.6
     board = box(x0, x1, y0, y1, z0, z1)
-    a0, a1 = screen_uv(40, 74.6), screen_uv(53.3, 91.7)
-    board -= box(a0[0], a1[0], a0[1], a1[1], z0 - 1, z1 + 1)
-    n0, n1 = screen_uv(73, 27), screen_uv(134, 34)
-    board -= box(n0[0], n1[0], n0[1], n1[1], z0 - 1, z1 + 1)
-    b0, b1 = screen_uv(135.5, 43), screen_uv(151, 78)
-    board -= box(b0[0], b1[0], b0[1], b1[1], z0 - 1, z1 + 1)
-    for u, v in ((45, 32), (146.5, 32), (45, 98), (146.5, 98), (77.5, 39.5), (136, 39.5), (77.5, 89), (136, 89)):
+    for u0, u1, v0, v1 in ((40, 55, 74.4, 90.4), (74.2, 143.3, 26, 35), (144.5, 152, 35, 78)):   # touch port, bottom ports, ribbon
+        a, b = screen_uv(u0, v0), screen_uv(u1, v1)
+        board -= box(a[0], b[0], a[1], b[1], z0 - 1, z1 + 1)
+    for u, v in SCREEN_STANDOFFS:
         x, y = screen_uv(u, v)
-        board -= cyl(x, y, 2.8, z0 - 1, z1 + 1)
+        board += cyl(x, y, STANDOFF_D, z0 - STANDOFF_H, z0)
+        board -= cyl(x, y, 2.8, z0 - STANDOFF_H - 1, z1 + 1)
     return board
 
 
@@ -656,30 +751,30 @@ def screen_ports():
     z1 = SCREEN_BOARD_Z
     parts = []
     # HDMI, power USB-C, touch USB-C, audio jack, chip, speaker and button headers, switch
-    x, y = screen_uv(108.5, 34.4)
+    x, y = screen_uv(109.6, 33.0)
     hdmi = box(x - 7.6, x + 7.6, y, y + 11, z1 - 3.6, z1)
     parts.append(hdmi - box(x - 6.9, x + 6.9, y - 1, y + 10, z1 - 3, z1 - 0.6))
-    x, y = screen_uv(129.7, 35)
+    x, y = screen_uv(130.7, 33.7)
     usb = box(x - 4.5, x + 4.5, y, y + 7.5, z1 - 3.2, z1)
     parts.append(usb - box(x - 3.7, x + 3.7, y - 1, y + 6.5, z1 - 2.7, z1 - 0.5))
-    x, y = screen_uv(53.3, 84.4)
+    x, y = screen_uv(53.3, 83.0)
     usb = box(x, x + 7.5, y - 4.5, y + 4.5, z1 - 3.2, z1)
     parts.append(usb - box(x - 1, x + 6.5, y - 3.7, y + 3.7, z1 - 2.7, z1 - 0.5))
-    x, y = screen_uv(86.5, 34.5)
+    x, y = screen_uv(87.5, 33.0)
     parts.append(box(x - 3.5, x + 3.5, y, y + 12, z1 - 5.5, z1))
-    x, y = screen_uv(68, 67)
+    x, y = screen_uv(69, 66)
     parts.append(box(x - 7.5, x + 7.5, y - 7.5, y + 7.5, z1 - 1.4, z1))
-    for u in (90, 102):
-        x, y = screen_uv(u, 98)
+    for u in (91, 103):
+        x, y = screen_uv(u, 98.5)
         parts.append(box(x - 4, x + 4, y - 3, y + 3, z1 - 3, z1))
     return union(parts)
 
 
 def screen_ribbon():
-    x0, y0 = screen_uv(135, 43)
-    x1, y1 = screen_uv(150, 88)
+    x0, y0 = screen_uv(143.5, 35)
+    x1, y1 = screen_uv(151, 88)
     flat = box(x0, x1, y0, y1, PANEL_Z0 - 0.3, PANEL_Z0)
-    c0, c1 = screen_uv(136.5, 78), screen_uv(148.5, 86)
+    c0, c1 = screen_uv(138.5, 78), screen_uv(150.5, 86)
     return flat + box(c0[0], c1[0], c0[1], c1[1], SCREEN_BOARD_Z - 2.4, SCREEN_BOARD_Z)
 
 
@@ -689,24 +784,24 @@ def screen_plugs():
     leaves along the board instead of standing off it."""
     zc = SCREEN_BOARD_Z - 1.8
     parts = []
-    x, y = screen_uv(108.5, 34.4)
+    x, y = screen_uv(109.6, 33.0)
     head = box(x - 6.7, x + 6.7, y - 4, y + 8, zc - 1.1, zc + 1.1)
     head += box(x - 8, x + 8, y - 22, y - 4, zc - 3.5, zc + 1.7)
     parts.append(head)
-    x, y = screen_uv(129.7, 35)
+    x, y = screen_uv(130.7, 33.7)
     collar = box(x - 3.6, x + 3.6, y - 4, y + 6, zc - 0.7, zc + 1.1)
     body = box(x - 5.5, x + 5.5, y - 22, y - 4, zc - 3.6, zc + 1.7)
     parts.append(collar + fillet(body.edges().filter_by(Axis.Y), 2) + Pos(x, y - 26, zc) * Rot(90, 0, 0) * Cylinder(2.4, 8))
-    x, y = screen_uv(53.3, 84.4)
+    x, y = screen_uv(53.3, 83.0)
     collar = box(x - 4, x + 6, y - 3.6, y + 3.6, zc - 0.7, zc + 1.1)                # USB-C tongue shell, in the port
     body = box(x - 15, x - 4, y - 6.5, y + 11, zc - 3.6, zc + 1.7)                  # side-angle housing, ASSUMED size
     body = fillet(body.edges().filter_by(Axis.Z), 2)
-    parts.append(collar + body + Pos(x - 9.5, y + 14.5, zc) * Rot(90, 0, 0) * Cylinder(1.9, 7))   # strain relief
+    parts.append(collar + body + Pos(x - 13, y + 14.5, zc) * Rot(90, 0, 0) * Cylinder(1.9, 7))   # strain relief, held 3 mm outward to pass the corner standoff
     return union(parts)
 
 
 def stem_splice():
-    plate = box(44.5, 69.0, SPLIT_SHELL - 20, SPLIT_SHELL + 20, SPLICE_Z1 - 4, SPLICE_Z1)
+    plate = box(43.1, 67.6, SPLIT_SHELL - 20, SPLIT_SHELL + 20, SPLICE_Z1 - 4, SPLICE_Z1)
     for x in SPLICE_XS:
         for y in SPLICE_YS:
             plate -= cyl(x, y, 3.4, SPLICE_Z1 - 5, SPLICE_Z1 + 1)
@@ -778,7 +873,7 @@ def converter():
 def stand_in_parts():
     shifter = level_shifter()
     items = {
-        "Screen": box(PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1, PANEL_Z0, PANEL_Z0 + PANEL_T),
+        "Screen": screen_panel(),
         "Screen board": screen_board(),
         "Screen ports": screen_ports(),
         "Screen ribbon": screen_ribbon(),
@@ -914,58 +1009,62 @@ def wire_routes():
     socket_y = AUDIO_Y + AUDIO_L + 2.4 + 32
     usb_x = PI_X + 87 + 32
     leg = usb_x + 17.2
+    climb_x, loop_x = usb_x + 18.5, xc - 33.5   # the dongle cable leans left as it climbs, so both turns keep the full 16 mm radius
+    loop_y = min(socket_y + 22, KEYHOLES[1][1] - 19)   # stays below the keyhole pocket
     turn_y = BAND_Y + LED_STEP - 6.5
     turn_x = STEM_X1 - LED_STEP + 5.2
     top = SPK_Y1 + 6
-    gap = 201.0
+    # The speaker gap is 10 mm, so each pair runs down the far side of it and the two
+    # cross without touching: the right pair passes in front (higher z), the left pair behind.
+    right_x, left_x = SPK_CENTERS[1] - SPK_L / 2 - 6.0, SPK_CENTERS[0] + SPK_L / 2 + 6.0
     sz = SCREEN_BOARD_Z - 1.8
-    pwr, tch, hdm = screen_uv(129.7, 35), screen_uv(53.3, 84.4), screen_uv(108.5, 34.4)
+    pwr, tch, hdm = screen_uv(130.7, 33.7), screen_uv(53.3, 83.0), screen_uv(109.6, 33.0)
     spk_y = SPK_Y0 + 11
     routes = [
         dict(name="12V in", colors=[ORG, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
              start=((JACK_X, JACK_Y0 + JACK_L, JACK_ZC - 1), Y, X), start_offsets=[-3.5, 3.5], end=((CONV_GLANDS[0], CONV_Y - 5, CONV_GLAND_Z), NY, X),
-             via=[(JACK_X, 58, 11), (JACK_X, 200, 11), (CONV_GLANDS[0], 225, CONV_GLAND_Z)]),
+             via=[(JACK_X, 58, 11), (JACK_X, 195, 11), (CONV_GLANDS[0], 220, CONV_GLAND_Z)]),
         dict(name="5V converter to junction", colors=[RED, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
-             start=((CONV_GLANDS[1], CONV_Y - 5, CONV_GLAND_Z), NY, X), end=((JUNCTION[0], 228, jz), NX, Y),
-             via=[(CONV_GLANDS[1], 228, jz)], lead=2),
+             start=((CONV_GLANDS[1], CONV_Y - 5, CONV_GLAND_Z), NY, X), end=((JUNCTION[0], 223, jz), NX, Y),
+             via=[(CONV_GLANDS[1], 223, jz)], lead=2),
         dict(name="5V to Pi", colors=[RED, BLK], od=3.0, bend=8, kind="USB-C power lead", pitch=1.6, lead=2,
-             start=((118, JUNCTION[2], jz), NY, X), end=((PI_X + 11.2, PI_Y - 27, t + 1.5), NY, X),
-             via=[(118, 201.5, jz), (PI_X + 11.2, 201.5, jz + 2)]),
+             start=((117, JUNCTION[2], jz), NY, X), end=((PI_X + 11.2, PI_Y - 27, t + 1.5), NY, X),
+             via=[(117, 196.5, jz), (PI_X + 11.2, 196.5, jz + 2)]),
         dict(name="5V to screen", colors=[RED, BLK], od=3.0, bend=5, kind="USB-C power lead", pitch=1.6, lead=2,
-             start=((124.5, JUNCTION[2], jz), NY, X), end=((pwr[0], pwr[1] - 29, sz), NY, X),
-             via=[(124.5, 205, jz), (pwr[0] - 6, 205, 38), (pwr[0], 205, sz)]),
+             start=((123.5, JUNCTION[2], jz), NY, X), end=((pwr[0], pwr[1] - 29, sz), NY, X),
+             via=[(123.5, 200, jz), (pwr[0] - 6, 200, 38), (pwr[0], 200, sz)]),
         dict(name="5V to LED start", colors=[RED, BLK], od=1.6, bend=5, kind="20 AWG", offsets=[-1.6, 1.6], end_offsets=[-3.2, 3.2], lead=2,
-             start=((112, JUNCTION[2], jz), NY, Z), start_offsets=[-1.2, 1.2], end=(pad_a, NX, Z), end_lead=2.5,
-             via=[(112, 206, jz), (90, 199, 26), (hole_a[0], 192, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)]),
+             start=((111, JUNCTION[2], jz), NY, Z), start_offsets=[-1.2, 1.2], end=(pad_a, NX, Z), end_lead=2.5,
+             via=[(111, 201, jz), (88.5, 195, 26), (hole_a[0], 188, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)]),
         dict(name="5V to LED far end", colors=[RED, BLK], od=1.6, bend=4.5, kind="20 AWG", offsets=[-1.6, 1.6], end_offsets=[-3.2, 3.2], lead=1.5,
-             start=((JUNCTION[0], 223, jz), NX, Z), start_offsets=[-1.2, 1.2], end=(pad_b, Y, Z),
-             end_lead=2.5, via=[(70, 223, jz), (64, 198, 34), (64, hole_b[1], led_z), hole_b, (turn_x, hole_b[1], led_z), (turn_x, pad_b[1] + 10, led_z)]),
+             start=((JUNCTION[0], 218, jz), NX, Z), start_offsets=[-1.2, 1.2], end=(pad_b, Y, Z),
+             end_lead=2.5, via=[(69, 218, jz), (62.5, 194, 34), (62.5, hole_b[1], led_z), hole_b, (turn_x, hole_b[1], led_z), (turn_x, pad_b[1] + 10, led_z)]),
         dict(name="LED data", colors=[GRN], od=1.6, bend=5, kind="20 AWG", lead=2,
              start=((PERF_X + 4, PERF_Y + 8, COVER + 9.6), NX, Z), end=(pad_a, NX, Z),
-             via=[(124, PERF_Y + 8, 30), (112, 250, 30), (100, 207, 24), (86, 199, 30), (hole_a[0], 192, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)], end_lead=2.5),
+             via=[(122, PERF_Y + 8, 30), (110, 245, 30), (99, 202, 24), (84, 195, 30), (hole_a[0], 188, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)], end_lead=2.5),
         # The SN74AHCT125 runs on 5V, from the junction. It climbs over the converter's right edge,
         # because the Pi's mounting posts and brackets close the gap between the converter and the case.
         dict(name="5V to level shifter", colors=[RED, BLK], od=1.4, bend=4, kind="22 AWG", lead=2, offsets=[-0.9, 0.9],
-             start=((116, JUNCTION[3], jz), Y, X), end=((PERF_X + 4, PERF_Y + 20, COVER + 9.6), NX, Z),
-             via=[(116, 237, 13), (106, 245, 27), (106, 258, 31), (106, PERF_Y + 20, 31)]),
+             start=((115, JUNCTION[3], jz), Y, X), end=((PERF_X + 4, PERF_Y + 20, COVER + 9.6), NX, Z),
+             via=[(115, 232, 13), (105, 240, 27), (105, 253, 31), (105, PERF_Y + 20, 31)]),
         dict(name="Pi GPIO to shifter", colors=[GRN, BLK], od=1.4, bend=4, kind="24 AWG", lead=2, offsets=[1.0, -1.0], start_offsets=[3.8, -3.8],
              start=((PI_X + 17.8, PI_Y + 54, t + 9), Y, X), end=((PERF_X + 15, PERF_Y + 2, COVER + 9.6), NY, X),
              via=[(PI_X + 17.8, PI_Y + 64, t + 8), (PERF_X + 15, PI_Y + 58, COVER + 18)]),
         dict(name="USB to dongle", colors=["#26262a"], od=4.0, bend=16, kind="USB cable", lead=1,
              start=((usb_x, PI_Y + 9, t + 4), X, Z), end=((xc, socket_y, COVER + 7.3), Y, Z),
-             via=[(leg, PI_Y + 9, t + 4), (leg, socket_y + 22, COVER + 7.3), (xc, socket_y + 22, COVER + 7.3)]),
+             via=[(climb_x, PI_Y + 9, t + 4), (loop_x, loop_y, COVER + 7.3), (xc, loop_y, COVER + 7.3)]),
         dict(name="Touch USB", colors=["#26262a"], od=4.0, bend=16, kind="USB cable", lead=1,
-             start=((usb_x, PI_Y + 9, t + 12), X, Z), end=((tch[0] - 9.5, tch[1] + 18, sz), Y, Z),
-             via=[(leg, PI_Y + 9, t + 12), (leg, 341, 33), (tch[0] - 9.5, 341, sz)]),
+             start=((usb_x, PI_Y + 9, t + 12), X, Z), end=((tch[0] - 13, tch[1] + 18, sz), Y, Z),
+             via=[(leg, PI_Y + 9, t + 12), (leg, 335, 33), (tch[0] - 13, 335, sz)]),
         dict(name="Speaker pair, right", colors=[RED, BLK], od=1.2, bend=4, kind="Speaker lead", offsets=[-0.7, 0.7], start_offsets=[-3, -1], lead=2,
-             start=((xc, plug_y, COVER + 7.3), NY, X), end=((209 - 1, spk_y, SPK_ZC + 9), NX, Z),
-             via=[(xc - 2, top, 11), (gap + 2, top, 11), (gap + 2, spk_y, SPK_ZC + 9)], end_lead=1),
+             start=((xc, plug_y, COVER + 7.3), NY, X), end=((SPK_CENTERS[1] - SPK_L / 2 - 1, spk_y, SPK_ZC + 9), NX, Z),
+             via=[(xc - 2, top + 3, 14), (right_x, top + 3, 14), (right_x, spk_y, SPK_ZC + 9)], end_lead=1),
         dict(name="Speaker pair, left", colors=[RED, BLK], od=1.2, bend=4, kind="Speaker lead", offsets=[-0.7, 0.7], start_offsets=[1, 3], lead=2,
-             start=((xc, plug_y, COVER + 7.3), NY, X), end=((193 + 1, spk_y, SPK_ZC - 9), X, Z),
-             via=[(xc + 2, top + 3, 14), (gap - 2, top + 3, 14), (gap - 2, spk_y, SPK_ZC - 9)], end_lead=1),
+             start=((xc, plug_y, COVER + 7.3), NY, X), end=((SPK_CENTERS[0] + SPK_L / 2 + 1, spk_y, SPK_ZC - 9), X, Z),
+             via=[(xc + 2, top, 11), (left_x, top, 11), (left_x, spk_y, SPK_ZC - 9)], end_lead=1),
         dict(name="HDMI ribbon", colors=["#6c6f76"] * 9, od=1.0, bend=5, kind="Flat ribbon", pitch=1.0, lead=4,
              start=((PI_X + 26, PI_Y - 18, t + 0.5), NY, X), end=((hdm[0], hdm[1] - 22, sz), NY, X),
-             via=[(PI_X + 26, 205, t + 0.5), (hdm[0], 205, sz)], check_r=0.8),
+             via=[(PI_X + 26, 200, t + 0.5), (hdm[0], 200, sz)], check_r=0.8),
     ]
     return [build_route(r) for r in routes]
 
@@ -1029,6 +1128,7 @@ SCREEN_GROUP = {"Screen", "Screen board", "Screen ports", "Screen ribbon", "Scre
 MOUNTED = {("Screen", "shell_upper"), ("Screen", "screen_clip_top_left"), ("Screen", "screen_clip_top_right"),
            ("Screen", "screen_clip_bottom_left"), ("Screen", "screen_clip_bottom_right"),
            ("Speaker left", "shell_upper"), ("Speaker right", "shell_upper"),
+           ("Speaker left", "speaker_feet"), ("Speaker right", "speaker_feet"), ("Speaker left", "speaker_caps"), ("Speaker right", "speaker_caps"),
            ("USB audio dongle", "cover_upper"), ("USB audio dongle", "audio_strap"), ("USB audio dongle", "USB cable socket"),
            ("USB audio dongle", "Speaker plug"), ("Level shifter board", "Level shifter parts"), ("Converter", "cover_upper"), ("Level shifter board", "cover_upper"),
            ("Power jack", "cover_lower"), ("Power jack", "jack_strap"),("Pi case bottom", "cover_upper"), ("Pi brass spacers", "pi_bracket_left"),
@@ -1100,15 +1200,18 @@ def main():
         "pi_bracket_left": (brackets[0], "print", "body", "back"),
         "pi_bracket_low": (brackets[1], "print", "body", "back"),
         "pi_bracket_high": (brackets[2], "print", "body", "back"),
+        "speaker_feet": (speaker_feet(), "print", "body", "back"),
+        "speaker_caps": (speaker_caps(), "print", "body", "back"),
+        "speaker_mounts": (speaker_mount_plate(), "plate", "body", "back"),
         "test_body_corner": (shell & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "body", "front"),
         "test_screw_holes": (screw_coupon(), "test", "body", "back"),
         "test_diffuser_corner": (ring & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "diffuser", "front"),
     }
 
-    for folder in ("print/black", "print/white", "print/test_pieces", "step", "viewer"):
-        (OUT / folder).mkdir(parents=True, exist_ok=True)
+    for folder in (PRINT / "black", PRINT / "white", PRINT / "test_pieces", OUT / "step", OUT / "viewer"):
+        folder.mkdir(parents=True, exist_ok=True)
 
-    print("\nPrint fit on the H2C (dual nozzle area 300 x 320 x 320, left nozzle 325 x 320 x 320)")
+    print(f"\nPrint fit on the H2C (widest part allowed: {SIGN_W:.0f} mm)")
     manifest = []
     for name, (shape, kind, material, face) in parts.items():
         bb = shape.bounding_box()
@@ -1116,14 +1219,15 @@ def main():
         ok = shape.is_valid
         footprint = sorted(dims[:2])
         print(f"  {name:22s} {dims[0]:6.1f} x {dims[1]:6.1f} x {dims[2]:5.1f}  "
-              f"{'fits' if footprint[1] <= 325 and footprint[0] <= 320 else 'TOO BIG'}  valid={ok}")
+              f"{'fits' if footprint[1] <= SIGN_W + 0.01 else 'TOO BIG'}  valid={ok}")
         # Print files lie on the bed: the front face down for shells, the wall face down for covers.
         placed = Rot(0, 180, 0) * shape if face == "front" else shape
         low = placed.bounding_box().min
         placed = Pos(-low.X, -low.Y, -low.Z) * placed
         color = "white" if material == "diffuser" else "black"
-        folder = "print/test_pieces" if kind == "test" else f"print/{color}"
-        export_stl(placed, str(OUT / folder / f"{color.upper()}_{name}.stl"), tolerance=0.02, angular_tolerance=0.15)
+        folder = "test_pieces" if kind == "test" else color
+        if name not in ("speaker_feet", "speaker_caps"):      # these print together, as speaker_mounts
+            export_stl(placed, str(PRINT / folder / f"{color.upper()}_{name}_{OPTION}.stl"), tolerance=0.02, angular_tolerance=0.15)
         if kind == "print":
             export_step(shape, str(OUT / "step" / f"{name}.step"))
             export_stl(shape, str(OUT / "viewer" / f"{name}.stl"), tolerance=0.2, angular_tolerance=0.6)
