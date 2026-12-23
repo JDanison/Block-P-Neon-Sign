@@ -17,6 +17,8 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 | `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
 | `tests/` | Tests that run on any computer: `python -m pytest -q tests`. GitHub runs them on every push |
 | `idle.py` | Idle screens: the built-in ones, and turning uploaded photos and videos into screen-sized copies in `~/blockp/idle` |
+| `wifi_setup.py` | Wi-Fi setup by phone: the sign's temporary Wi-Fi, and the only page phones can reach on it (`ui/setup.html`, `ui/setup.js`) |
+| `dnsmasq-setup.conf` | Makes phones on that temporary Wi-Fi open the setup page by themselves. `deploy.py` puts it in `/etc/NetworkManager/dnsmasq-shared.d/` |
 | `picture.py` | Converts one uploaded photo, run by `idle.py` as a separate program so a harmful file can't reach the server |
 | `library.py` | Videos, photo albums and resized photo copies in `~/blockp/library` |
 | `downloader.py` | Saves a video from a link (yt-dlp) as H.264 720p at 30 fps, so it plays without the internet. Also reads a link's details for the Add page |
@@ -75,6 +77,17 @@ The kiosk session itself, including screen rotation, auto-login and the `blockp`
 ## Wi-Fi
 
 To change networks, go to **Settings**, then **Wi-Fi**, then **Change network**. It lists nearby networks, and you type the password on the on-screen keyboard. Saved networks rejoin with no typing, hidden networks are under **Other network**, and **Forget** removes old ones. The sign uses NetworkManager through `nmcli`, which needs `../Pi Setup/50-blockp-network.rules` installed.
+
+**Set up with a phone** (on the same page, only on the sign's screen) saves typing the password on the sign:
+
+1. The sign leaves its Wi-Fi, makes its own temporary one and shows a code. Scanning it with a phone's camera joins it.
+2. The setup page should open by itself. If not, a second code opens it. Pick the home Wi-Fi there and type its password.
+3. The sign joins it and shows a code for its normal page. After a wrong password, the first code comes back, and it's still the same Wi-Fi, so the phone can rejoin.
+
+- **It starts by itself** only on a sign with no saved Wi-Fi and no network cable, about 20 seconds after starting.
+- **It closes** after 10 minutes without an answer, or with **Cancel**, and the sign goes back to the Wi-Fi it was on. It's never saved, so a restart or power cut ends it too.
+- **Its password** is random, new each time and shown only on the sign's screen. Phones on it get the setup page and nothing else of the sign's page, and no internet through it.
+- **It can't join** Wi-Fi that needs a username or a sign-in page, such as most campus and hotel networks.
 
 Without Wi-Fi, everything on the sign keeps working, because the page loads only from the Pi. Phones can't reach the sign, new videos can't download, and the clock can't sync. The Pi 4 has no battery-backed clock.
 

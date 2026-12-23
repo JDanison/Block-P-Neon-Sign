@@ -208,7 +208,7 @@ async def wifi_saved() -> list[dict]:
     saved = []
     for line in out.splitlines():
         f = _fields(line)
-        if len(f) >= 2 and f[1] == "802-11-wireless":
+        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] != HOTSPOT:
             ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).strip()
             saved.append({"name": f[0], "ssid": ssid or f[0]})
     return saved
@@ -257,6 +257,67 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False) -> t
     if "no network with ssid" in low:
         return False, f"Couldn’t find {ssid}. Move closer or check the name."
     return False, "Couldn’t connect. Try again."
+
+
+async def wifi_active():
+    """The UUID of the Wi-Fi connection in use, or None."""
+    for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME", "con", "show", "--active")).splitlines():
+        f = _fields(line)
+        if len(f) >= 3 and f[1] == "802-11-wireless" and f[2] != HOTSPOT:
+            return f[0]
+    return None
+
+
+async def wifi_up(uuid: str):
+    await run("nmcli", "--wait", "40", "con", "up", "uuid", uuid, timeout=50)
+
+
+async def wifi_needs_setup() -> bool:
+    """True for a sign with working Wi-Fi hardware, no saved network and no network cable."""
+    devs = [_fields(line) for line in (await run("nmcli", "-t", "-f", "TYPE,STATE", "dev")).splitlines()]
+    wifi = any(d[0] == "wifi" and d[1:] == ["disconnected"] for d in devs)
+    cable = any(d[0] == "ethernet" and d[1].startswith("connected") for d in devs if len(d) > 1)
+    return wifi and not cable and not await wifi_saved()
+
+
+# The temporary Wi-Fi for setup by phone (wifi_setup.py). "save no" keeps it in memory only, so it can't
+# outlive a restart. Tested on the Pi 4: up in 4 s, and back on the home network 12 s after.
+HOTSPOT, HOTSPOT_IP = "blockp-setup", "10.42.0.1"
+
+
+async def hotspot_start(ssid: str, password: str) -> bool:
+    await hotspot_stop()
+    await run("nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", "wlan0", "con-name", HOTSPOT, "autoconnect", "no",
+              "ssid", ssid, "mode", "ap", "802-11-wireless.band", "bg", "802-11-wireless.channel", "6",
+              "ipv4.method", "shared", "ipv4.addresses", HOTSPOT_IP + "/24", "ipv6.method", "disabled",
+              "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp",
+              "wifi-sec.psk", password)
+    up = ("nmcli", "--wait", "25", "con", "up", "id", HOTSPOT)
+    ok = "successfully activated" in await run(*up, timeout=30)
+    if not ok:                                       # some Pi models need this turned off (raspberrypi/trixie-feedback 29)
+        await run("nmcli", "con", "modify", "--temporary", HOTSPOT, "wifi-sec.pmf", "1")
+        ok = "successfully activated" in await run(*up, timeout=30)
+    await _no_forwarding()
+    return ok
+
+
+async def hotspot_stop() -> bool:
+    """True if there was one."""
+    if HOTSPOT not in (await run("nmcli", "-t", "-f", "NAME", "con", "show")).splitlines():
+        return False
+    await run("nmcli", "--wait", "10", "con", "delete", "id", HOTSPOT, timeout=15)
+    await _no_forwarding()
+    return True
+
+
+async def wifi_any():
+    """Join whichever saved network is in range."""
+    await run("nmcli", "--wait", "40", "dev", "connect", "wlan0", timeout=50)
+
+
+async def _no_forwarding():
+    """NetworkManager lets a hotspot pass traffic on to other networks, and leaves that on afterwards."""
+    await run("sudo", "-n", "sysctl", "-q", "-w", "net.ipv4.ip_forward=0")
 
 
 async def wifi_forget(name: str):

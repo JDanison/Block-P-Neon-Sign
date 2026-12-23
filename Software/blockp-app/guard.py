@@ -94,7 +94,7 @@ async def middleware(request, handler):
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"      # other sites can't show the sign's photos
         resp.headers["X-Frame-Options"] = "DENY"                          # or load its page inside theirs
-        if request.path == "/":
+        if request.path in ("/", "/setup"):
             resp.headers["Content-Security-Policy"] = PAGE_POLICY
     return resp
 

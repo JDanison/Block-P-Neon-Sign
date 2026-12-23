@@ -1,0 +1,109 @@
+// Sets up the sign's Wi-Fi from a phone in a real browser, with a wrong password first and nasty network
+// names. Run by tests/test_ui_e2e.py; prints one JSON line per check.
+//   argv: port (see wifi_setup_server.py), and optionally a folder for pictures of each screen
+const { chromium } = require('playwright');
+const [, , PORT, PICTURES] = process.argv;
+const out = (name, ok, info = '') => console.log(JSON.stringify({ name, ok, info: String(info).slice(0, 400) }));
+const step = async (name, fn) => { try { const r = await fn(); out(name, r === true, r === true ? '' : JSON.stringify(r)); } catch (e) { out(name, false, e.message); } };
+
+(async () => {
+  const errs = [];
+  const watch = p => {
+    p.setDefaultTimeout(6000);
+    p.on('pageerror', e => errs.push(e.message));
+    p.on('dialog', d => { errs.push('a network name ran as code'); d.dismiss(); });
+    p.on('console', m => { if (/Content.Security.Policy/i.test(m.text())) errs.push(m.text()); });
+    return p;
+  };
+  const b = await chromium.launch({ args: ['--no-proxy-server'] });
+  // Every address leads to the sign, as on its temporary Wi-Fi
+  const pb = await chromium.launch({ args: ['--no-proxy-server', `--host-resolver-rules=MAP * 127.0.0.1:${PORT}`] });
+  const sign = watch(await b.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true }));
+  const phone = watch(await pb.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
+  const snap = async (p, name) => { if (PICTURES) await p.screenshot({ path: `${PICTURES}/${name}.png` }); };
+  const says = (p, sel, re) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent || ''), [sel, re.source]).then(() => true);
+  const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+  await sign.goto(`http://127.0.0.1:${+PORT + 1}/?screen=1`);
+  await sign.waitForFunction(() => typeof app !== 'undefined' && app.state);
+  const start = async () => {
+    await sign.tap('#tapzone');
+    await sign.waitForTimeout(700);
+    await sign.evaluate(() => go('wifi'));
+    await sign.waitForSelector('[data-act="wifiPhone"]');
+    await snap(sign, 'sign-wifi');
+    await sign.tap('[data-act="wifiPhone"]');
+    return says(sign, '#setup', /Scan this with your phone/);
+  };
+  await step('sign: Set up with a phone shows both codes', async () => {
+    await start();
+    await sign.waitForFunction(() => [...document.querySelectorAll('#setup img')].length === 2 && [...document.querySelectorAll('#setup img')].every(i => i.complete && i.naturalWidth));
+    await snap(sign, 'sign-codes');
+    return sign.evaluate(() => { const s = document.querySelector('#setup'); return s.scrollHeight <= innerHeight && s.scrollWidth <= innerWidth; });
+  });
+  await step('phone: any address opens the setup page', async () => {
+    await phone.goto('http://captive.apple.com/hotspot-detect.html');
+    await phone.waitForSelector('.list button');
+    await snap(phone, 'phone-list');
+    return phone.url() === 'http://10.42.0.1/setup' && await phone.$$eval('.list button', e => e.length) === 5 && await fits(phone);
+  });
+  await step('phone: a network name is only ever text', () => phone.evaluate(() =>
+    !document.querySelector('img') && document.querySelector('.list b').textContent.includes('<img src=x')));
+  await step('phone: the sign\'s own page and photos stay closed', async () =>
+    (await phone.evaluate(async () => (await Promise.all(['/api/state', '/api/library', '/api/setup', '/api/wifi'].map(u => fetch(u)))).map(r => r.status))).every(s => s === 403));
+  await step('phone: a short password is caught there', async () => {
+    await phone.tap('.list button >> nth=1');
+    await phone.fill('input[type=password]', 'short');
+    await phone.tap('.go');
+    await snap(phone, 'phone-password');
+    return await says(phone, '#err', /at least 8/) && await fits(phone);
+  });
+  await step('phone: Show password', async () => {
+    await phone.tap('.show input');
+    return await phone.$eval('label input', i => i.type) === 'text';
+  });
+  await step('phone: a wrong password is sent, and points to the sign', async () => {
+    await phone.fill('label input[type=text]', 'wrong pass');
+    await phone.tap('.go');
+    return says(phone, 'h1', /Look at the sign/);
+  });
+  await step('sign: says it is joining', () => says(sign, '#setup', /Joining O'Brien "5G" & Söhne 🏈/));
+  await step('sign: brings the codes back with what went wrong', async () => {
+    await says(sign, '#setup h2', /Wrong password/);
+    await snap(sign, 'sign-wrong');
+    return true;
+  });
+  await step('phone: a hidden network with the right password', async () => {
+    await phone.goto('http://10.42.0.1/setup');
+    await phone.tap('.list button >> nth=4');
+    await phone.fill('input[type=text]', 'Hidden <b>x</b>');
+    await phone.fill('input[type=password]', 'right pass;"\\');
+    await phone.tap('.go');
+    return says(phone, 'h1', /Look at the sign/);
+  });
+  await step('sign: connected, with a code for its page', async () => {
+    await says(sign, '#setup', /Connected to Hidden <b>x<\/b>/);
+    await sign.waitForFunction(() => document.querySelector('#setup img')?.naturalWidth);
+    await snap(sign, 'sign-done');
+    await sign.tap('#setup .btn');
+    await sign.waitForSelector('#setup', { state: 'detached' });
+    return true;
+  });
+  await step('sign: a second time, and Cancel', async () => {
+    await start();
+    await sign.tap('#setup .btn');
+    await sign.waitForSelector('#setup', { state: 'detached' });
+    return true;
+  });
+  await step('phone: an open network needs no password', async () => {
+    await start();
+    await phone.goto('http://10.42.0.1/');
+    await phone.tap('.list button >> nth=3');
+    if (await phone.$('input')) return 'asked for one';
+    await phone.tap('.go');
+    return says(sign, '#setup', /Connected to Cafe/);
+  });
+  await step('no errors on either page', async () => errs.length ? errs : true);
+  await b.close();
+  await pb.close();
+})();

@@ -1,0 +1,150 @@
+"""Wi-Fi setup by phone. The sign makes its own temporary Wi-Fi and shows a code for it; a phone that scans
+it gets one page, where someone picks their Wi-Fi and types its password. Then the sign switches over.
+
+  - The temporary Wi-Fi has a new random password every time, shown only on the sign's screen, and closes
+    after 10 minutes. It's never saved, so a restart always ends it.
+  - It only starts from a tap on the sign, or by itself on a sign that has no saved Wi-Fi at all.
+  - Phones on it get the setup page and nothing else of the sign's (gate, below).
+  - If anything goes wrong, or nobody finishes, the sign goes back to the Wi-Fi it was on.
+"""
+import asyncio, ipaddress, secrets
+
+from aiohttp import web
+
+import guard, hw
+
+NET = ipaddress.ip_network(hw.HOTSPOT_IP + "/24", strict=False)
+PAGE = f"http://{hw.HOTSPOT_IP}/setup"
+OPEN = {("GET", "/setup"), ("GET", "/ui/setup.js"), ("GET", "/api/setup/networks"), ("POST", "/api/setup/join")}
+LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"           # no l, 1, o or 0: someone may have to type it
+MINUTES, HIDE_SECONDS = 10, 300
+
+
+class Setup:
+    def __init__(self, sign):
+        self.sign, self.task, self.networks = sign, None, []
+        self.ssid = self.password = None              # the temporary Wi-Fi's; only the sign's own screen may read them
+        self.state = None                             # {"status", "message", "network"}, sent to every screen
+        self._joins = asyncio.Queue(1)
+        self._ending = False                          # already going back to normal: must not be interrupted
+        self._hide = None                             # takes the last message off the screen after a while
+
+    def active(self):
+        return bool(self.task) and not self.task.done()
+
+    async def _show(self, status, message=None, network=None):
+        if self._hide:
+            self._hide.cancel()
+            self._hide = None
+        self.state = {"status": status, "message": message, "network": network} if status else None
+        await self.sign.push_state()
+
+    async def start(self):
+        if not self.active():
+            self._joins, self._ending = asyncio.Queue(1), False
+            self.task = asyncio.create_task(self._run())
+
+    async def stop(self):
+        """Give up, go back to the Wi-Fi from before, and close the page."""
+        task = self.task
+        if self.active():
+            if not self._ending:
+                self._ending = True
+                task.cancel()
+                await self._show("stopping")
+            await asyncio.wait([task])
+        if task is self.task:                         # unless it was started again meanwhile
+            await self._show(None)
+
+    def join(self, ssid, password, hidden) -> bool:
+        """What the phone sent. False if another phone got there first."""
+        if not self.state or self.state["status"] != "ready" or self._joins.full():
+            return False
+        self._joins.put_nowait((ssid, password, hidden))
+        return True
+
+    async def _run(self):
+        joined, before, end = False, None, ("failed", "The sign couldn’t make its own Wi-Fi. Pick a network on the sign instead.")
+        try:
+            await self._show("starting")
+            before = await hw.wifi_active()
+            self.networks = (await hw.wifi_scan())["networks"][:60]     # now, because scanning can drop phones later
+            self.ssid = "BlockP-" + "".join(secrets.choice(LETTERS) for _ in range(4)).upper()
+            self.password = "".join(secrets.choice(LETTERS) for _ in range(12))
+            message = None
+            while await hw.hotspot_start(self.ssid, self.password):
+                await self._show("ready", message)
+                try:
+                    ssid, password, hidden = await asyncio.wait_for(self._joins.get(), MINUTES * 60)
+                except asyncio.TimeoutError:
+                    end = ("expired", None)
+                    break
+                await self._show("joining", network=ssid)
+                await asyncio.sleep(1.5)              # the phone gets its answer before its connection goes
+                await hw.hotspot_stop()
+                joined, message = await self._connect(ssid, password, hidden)
+                if joined:
+                    end = ("done", message)
+                    break
+                await self._show("starting", message)
+        except Exception as e:
+            print("wifi setup failed:", type(e).__name__, flush=True)
+        finally:                                      # also when it's cancelled
+            self._ending, self.password = True, None
+            await hw.hotspot_stop()
+            if before and not joined:
+                await hw.wifi_up(before)
+        await self._show(*end)
+        self._hide = asyncio.get_running_loop().call_later(HIDE_SECONDS, lambda: asyncio.ensure_future(self._show(None)))
+
+    @staticmethod
+    async def _connect(ssid, password, hidden):
+        for _ in range(3):                            # the radio needs a moment to see other networks again
+            ok, message = await hw.wifi_connect(ssid, password, hidden)
+            if ok or not message.startswith("Couldn’t find"):
+                break
+            await asyncio.sleep(3)
+        return ok, message
+
+    async def at_startup(self):
+        """A brand-new sign (or one that was reset) offers setup by itself."""
+        if await hw.hotspot_stop() and await hw.wifi_saved():
+            await hw.wifi_any()                       # the server crashed during setup: back to the usual Wi-Fi
+        await asyncio.sleep(20)
+        if await hw.wifi_needs_setup():
+            await self.start()
+
+
+def from_hotspot(remote) -> bool:
+    try:
+        ip = ipaddress.ip_address((remote or "").split("%")[0])
+        return (getattr(ip, "ipv4_mapped", None) or ip) in NET
+    except ValueError:
+        return False
+
+
+def gate(setup):
+    """While the temporary Wi-Fi is on, phones on it get the setup page and nothing else. Whatever other
+    address they ask for is sent there too, which is what makes phones open the page by themselves."""
+    @web.middleware
+    async def middleware(request, handler):
+        if not (setup().active() and from_hotspot(request.remote)):
+            if (request.path == "/setup" or request.path.startswith("/api/setup/")) and not guard.refuse(request):
+                raise web.HTTPNotFound()
+            return await handler(request)
+        if (request.method, request.path) in OPEN and request.headers.get("Host") == hw.HOTSPOT_IP:
+            return await handler(request)
+        if request.method in ("GET", "HEAD") and not request.path.startswith("/api/") and not request.headers.get("Upgrade"):
+            return web.Response(status=302, headers={"Location": PAGE, "Cache-Control": "no-store"})
+        return web.Response(status=403, text="Only the setup page is open here\n")
+    return middleware
+
+
+def check(body):
+    """(name, password, hidden) from the phone, or None if a Wi-Fi network can't be like that."""
+    ssid, password = body.get("ssid"), body.get("password") or ""
+    if not isinstance(ssid, str) or not isinstance(password, str) or not ssid.strip() or len(ssid.encode()) > 32:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in ssid + password) or (password and not 8 <= len(password.encode()) <= 64):
+        return None
+    return ssid, password, body.get("hidden") is True

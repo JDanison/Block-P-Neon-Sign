@@ -7,7 +7,7 @@ from pathlib import Path
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, guard, hw, idle, library, lights as L, meta as META, schedule as SCH, settings as S
+import downloader, guard, hw, idle, library, lights as L, meta as META, schedule as SCH, settings as S, wifi_setup
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -32,6 +32,7 @@ class Sign:
         self.idle = idle.screens()
         self.idle_job = None                     # an idle screen being added, or why the last one failed
         self._idle_task = None
+        self.setup = wifi_setup.Setup(self)
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
@@ -52,7 +53,8 @@ class Sign:
                 "downloads": list(self.downloads.values()), "version": VERSION,
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
                 "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval,
-                "idle_screens": self.idle, "idle_job": self.idle_job}
+                "idle_screens": self.idle, "idle_job": self.idle_job,
+                "wifi_setup": self.setup.state}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
@@ -704,6 +706,17 @@ class Sign:
                                                         c.get("kind") or None))
                 await self.toast("Download started")
             return
+        elif t == "wifi_setup":                          # phones can't start it: it takes the sign off their Wi-Fi
+            if not local:
+                return await self.toast("Start this on the sign itself")
+            if c.get("on"):
+                await self.set_sleep(False)
+                await self.setup.start()
+            else:
+                asyncio.create_task(self.setup.stop())
+            return
+        elif t in ("wifi_connect", "wifi_forget") and self.setup.active():
+            return await self.toast("Finish the Wi-Fi setup on the sign first")
         elif t == "wifi_connect":
             ssid, password, hidden = str(c.get("ssid") or "").strip(), str(c.get("password") or ""), bool(c.get("hidden"))
             if not ssid or len(ssid.encode()) > 32 or len(password) > 128:       # 32 bytes is Wi-Fi's own limit
@@ -902,16 +915,48 @@ async def api_video_info(request):
     return web.json_response({"ok": True, **info})
 
 
+async def setup_page(request):
+    return web.FileResponse(UI / "setup.html", headers={"Cache-Control": "no-store"})
+
+
+async def api_setup(request):
+    """For the sign's own screen: the temporary Wi-Fi's name and password, and both codes as pictures."""
+    if not guard.is_local(request.remote) or not sign.setup.password:
+        raise web.HTTPNotFound()
+    s, which = sign.setup, request.query.get("code")
+    if which:
+        return qr_svg(f"WIFI:T:WPA;S:{s.ssid};P:{s.password};;" if which == "wifi" else wifi_setup.PAGE)
+    return web.json_response({"ssid": s.ssid, "password": s.password, "page": wifi_setup.PAGE}, headers={"Cache-Control": "no-store"})
+
+
+async def api_setup_networks(request):
+    return web.json_response({"networks": [{k: n[k] for k in ("ssid", "signal", "secure")} for n in sign.setup.networks]})
+
+
+async def api_setup_join(request):
+    wanted = wifi_setup.check(await guard.read_json(request))
+    if not wanted:
+        return web.json_response({"ok": False, "error": "That name or password can’t be right."}, status=400)
+    if not sign.setup.join(*wanted):
+        return web.json_response({"ok": False, "error": "The sign is busy with another phone."}, status=409)
+    return web.json_response({"ok": True})
+
+
 async def api_wifi(request):
+    if sign.setup.active():                              # a scan now could drop the phone that's setting it up
+        return web.json_response({"networks": sign.setup.networks, "saved": [], "current": None})
     return web.json_response(await hw.wifi_scan())
 
 
 async def api_qr(request):
-    url = request.query.get("u") or f"http://{socket.gethostname()}.local/"
+    return qr_svg(request.query.get("u") or f"http://{socket.gethostname()}.local/")
+
+
+def qr_svg(url):
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
     buf = io.BytesIO()
     img.save(buf)
-    return web.Response(body=buf.getvalue(), content_type="image/svg+xml")
+    return web.Response(body=buf.getvalue(), content_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 MIN_FREE = 300 * 1024 * 1024          # uploads stop here, so the card never fills up completely
@@ -1009,6 +1054,7 @@ async def on_startup(app):
     await sign.rescan()
     asyncio.create_task(sign.lights.run(lambda: sign.sleeping))
     asyncio.create_task(sign.schedule_loop())
+    asyncio.create_task(sign.setup.at_startup())
     asyncio.create_task(sign.health_loop())
     asyncio.create_task(sign.backfill_dates())
 
@@ -1031,6 +1077,8 @@ async def on_shutdown(app):
     sign.save_now()
     if sign._idle_task:
         sign._idle_task.cancel()                     # stops ffmpeg too
+    if sign.setup.active():
+        await sign.setup.stop()                      # back to the normal Wi-Fi
     for ws in list(sign.clients):                    # close live connections so shutdown doesn't wait on them
         await ws.close(code=1001, message=b"server restarting")
 
@@ -1052,7 +1100,8 @@ async def revalidate_ui(request, handler):
 
 
 def make_app():
-    app = web.Application(client_max_size=300 * 1024 * 1024, middlewares=[guard.middleware, revalidate_ui])
+    app = web.Application(client_max_size=300 * 1024 * 1024, 
+                          middlewares=[wifi_setup.gate(lambda: sign.setup), guard.middleware, revalidate_ui])
     app.router.add_get("/", index)
     app.router.add_get("/api/ws", ws_handler)
     app.router.add_post("/api/cmd", api_cmd)
@@ -1061,6 +1110,10 @@ def make_app():
     app.router.add_get("/api/health", api_health)
     app.router.add_get("/api/qr.svg", api_qr)
     app.router.add_get("/api/wifi", api_wifi)
+    app.router.add_get("/setup", setup_page)
+    app.router.add_get("/api/setup", api_setup)
+    app.router.add_get("/api/setup/networks", api_setup_networks)
+    app.router.add_post("/api/setup/join", api_setup_join)
     app.router.add_get("/api/video_info", api_video_info)
     app.router.add_post("/api/upload", api_upload)
     app.router.add_post("/api/upload/check", api_upload_check)

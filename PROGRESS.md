@@ -92,6 +92,14 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 - Upload your own photo or a video of up to 30 seconds from a phone or computer
 - Broken, huge or fake files are turned away, and the band formation always stays as the fallback
 
+## Wi-Fi setup by phone (December 23, 2026)
+
+Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend radio. The Pi has made a hotspot in a separate test, but no phone has tried the setup yet:
+
+- Scan a code on the sign, pick the Wi-Fi on the phone and type its password there
+- The sign's temporary Wi-Fi has a new password each time, closes after 10 minutes and opens only the setup page
+- A sign with no saved Wi-Fi offers it by itself
+
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.

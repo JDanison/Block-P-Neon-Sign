@@ -191,6 +191,7 @@ function bind() {
       case 'wake': return cmd('sleep', { on: false });
       case 'wifiRefresh': return loadWifi();
       case 'wifiOther': return startJoin(null);
+      case 'wifiPhone': closeSheet(); return cmd('wifi_setup', { on: true });
       case 'wifiJoin': return joinWifi();
       case 'togglePw': app.join.show = !app.join.show; return render();
       case 'toggle': return cmd('toggle');

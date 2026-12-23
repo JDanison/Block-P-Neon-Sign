@@ -416,6 +416,16 @@ body.remote #sleepCover { display: none; }
 .upBar { height: 6px; border-radius: 3px; background: var(--tile); overflow: hidden; }
 .upBar > div { height: 100%; width: 0; background: var(--gold-hi); transition: width .2s linear; }
 
+/* Wi-Fi setup by phone, on the sign's screen. A solid background: it covers a moving picture */
+#setup { position: fixed; inset: 0; z-index: 40; background: #0b0b0c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; }
+#setup h2 { margin: 0; font-size: 34px; }
+#setup b { display: block; font-size: 22px; margin: 18px 0 6px; }
+#setup p { margin: 0; color: var(--text-2); font-size: 18px; line-height: 1.6; }
+#setup code { font-family: inherit; color: var(--gold-hi); font-weight: 700; }
+.setupCodes { display: flex; gap: 70px; }
+.setupCodes > div, .setupMsg { width: 440px; display: flex; flex-direction: column; align-items: center; }
+#setup .btn { margin-top: 22px; }
+
 /* Idle screens */
 .idleCard { cursor: pointer; }
 .idleCard .th { aspect-ratio: 16 / 10; }

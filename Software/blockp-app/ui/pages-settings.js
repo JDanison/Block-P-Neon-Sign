@@ -322,12 +322,48 @@ function wifiView() {
   const saved = (d?.saved || []).map(s => `<div class="item"><div class="k">${esc(s.ssid)}</div>
     <button class="btn danger" data-forget="${esc(s.name)}">${icon('trash-2')}Forget</button></div>`).join('');
   return `${status}
+    ${SCREEN ? `<div class="group" style="margin-top:18px"><button class="item net" data-act="wifiPhone">${icon('smartphone')}<div class="k">Set up with a phone<small>Scan a code and type the password there. The sign leaves its Wi-Fi meanwhile.</small></div>${icon('chevron-right')}</button></div>` : ''}
     ${SCREEN ? '' : '<p style="color:var(--text-2)">Your phone may lose its connection to the sign while it switches networks.</p>'}
     <div class="row" style="margin:26px 4px 12px"><h3 style="margin:0;flex:1">Networks nearby</h3>
       <button class="btn" data-act="wifiRefresh">${app.wifiLoading ? '<div class="spin" style="width:20px;height:20px"></div>' : icon('refresh-cw')}Refresh</button></div>
     <div class="group">${nets || `<div class="item"><div class="k" style="color:var(--text-2)">${app.wifiLoading ? 'Looking for networks…' : 'No networks found'}</div></div>`}
       <button class="item net" data-act="wifiOther">${icon('plus')}<div class="k">Other network…<small>For a network that hides its name</small></div>${icon('chevron-right')}</button></div>
     ${saved ? `<h3>Saved networks</h3><div class="group">${saved}</div>` : ''}<div style="height:20px"></div>`;
+}
+
+// Setup by phone (wifi_setup.py): the sign's screen shows a code for its own temporary Wi-Fi. Phones on
+// the normal Wi-Fi don't see this, since the sign has left it.
+let setupShown = null;
+async function syncSetup() {
+  const s = app.state.wifi_setup, key = SCREEN && s ? `${s.status}|${s.message}` : null;
+  if (key === setupShown) return;
+  setupShown = key;
+  let net = null;
+  if (key && s.status === 'ready') { try { net = await (await fetch('/api/setup')).json(); } catch { /* it just closed */ } }
+  if (key !== setupShown) return;                 // changed while that loaded
+  $('#setup')?.remove();
+  if (!key) { if (app.view === 'wifi') loadWifi(); return; }
+  if (s.status === 'ready' && !net) return;
+  const host = `${app.sys?.hostname || 'blockp'}.local`, btn = (label, on, cls = '') => `<button class="btn ${cls}" data-setup="${on ? 1 : 0}">${label}</button>`;
+  const wait = (title, text) => `<div class="setupMsg"><div class="spin"></div><b>${title}</b><p>${text}</p></div>`;
+  const d = document.createElement('div');
+  d.id = 'setup';
+  d.innerHTML = {
+    starting: () => wait(s.message ? esc(s.message) : 'Getting ready…', s.message ? 'The code comes back in a moment.' : 'The sign is making its own Wi-Fi for your phone.'),
+    ready: () => `<h2>${s.message ? esc(s.message) : 'Connect the sign to your Wi-Fi'}</h2>
+      <div class="setupCodes"><div><div class="qr"><img src="/api/setup?code=wifi&n=${encodeURIComponent(net.ssid)}" alt="Code for the sign’s Wi-Fi"></div><b>1. Scan this with your phone’s camera</b>
+          <p>Tap to join <code>${esc(net.ssid)}</code><br>Password: <code>${esc(net.password)}</code></p></div>
+        <div><div class="qr"><img src="/api/setup?code=page" alt="Code for the setup page"></div><b>2. Pick your Wi-Fi on your phone</b>
+          <p>The page should open by itself. If it doesn’t, scan this one, or open <code>${esc(net.page.replace('http://', ''))}</code></p></div></div>${btn('Cancel', false)}`,
+    stopping: () => wait('Going back…', 'The sign is closing its own Wi-Fi.'),
+    joining: () => wait(`Joining ${esc(s.network)}…`, 'This takes up to a minute.'),
+    done: () => `<div class="setupMsg"><div class="qr"><img src="/api/qr.svg?u=${encodeURIComponent(`http://${host}/`)}" alt="Code for the sign’s page"></div><b>${esc(s.message)}</b>
+      <p>Once your phone is on the same Wi-Fi, scan this to control the sign.</p>${btn('Done', false, 'primary')}</div>`,
+    expired: () => `<div class="setupMsg"><b>Wi-Fi setup has closed</b><p>It turns off after 10 minutes to keep the sign safe. Everything on the sign works without Wi-Fi.</p><div class="row">${btn('Not now', false)}${btn('Start again', true, 'primary')}</div></div>`,
+    failed: () => `<div class="setupMsg"><b>That didn’t work</b><p>${esc(s.message)}</p><div class="row">${btn('Close', false)}${btn('Try again', true, 'primary')}</div></div>`,
+  }[s.status]();
+  d.addEventListener('click', e => { const b = e.target.closest('[data-setup]'); if (b) cmd('wifi_setup', { on: b.dataset.setup === '1' }); });
+  document.body.append(d);
 }
 
 const KB = {
