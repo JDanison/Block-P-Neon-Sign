@@ -41,4 +41,8 @@ python -m venv .venv
 
 The last line rebuilds `Design Process/block-p-sign.html`, the three-tab page that holds the renders, CAD, parts list and wiring in one link. Republish it after rebuilding.
 
+### Option B, the backup shape
+
+`block_p.py --option-b` builds an exact scale of the original look into `option_b` (not kept in git). Its screen opening is 183.5 x 110.3 mm, which leaves about 1 mm around the picture at the top and bottom, and the sign is 373.8 mm tall. It has 198 LEDs, so `lights.py` and `ledd.py` need its count and outline if you choose it. Add `--option-b` to `assembly_check.py` too.
+
 `block_p.py` reports each part's fit on the printer, collisions, the front face check, wire bend radii, zip-tie clips, wire clashes and the smallest gaps between parts.

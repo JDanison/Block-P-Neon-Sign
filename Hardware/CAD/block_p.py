@@ -10,21 +10,26 @@
 
     Run:
         .venv/Scripts/python block_p.py
+        .venv/Scripts/python block_p.py --option-b     (the backup shape, written to option_b)
 
     Sizes marked ASSUMED are estimates until the real parts are measured.
 """
 
 import json
 import pathlib
+import sys
 
 from wiring import build_route
 from build123d import Axis, Box, Compound, Cylinder, Polygon, Pos, Plane, Rot, Solid, Sphere, Vector, extrude, export_step, export_stl, fillet
 
-OUT = pathlib.Path(__file__).parent
+# Option B is the backup shape: an exact scale of the original look, with a screen opening 2.7 mm shorter.
+# It leaves only about 1 mm between the picture and the shell at the top and bottom.
+OPTION_B = "--option-b" in sys.argv
+OUT = pathlib.Path(__file__).parent / ("option_b" if OPTION_B else "")
 
 # Locked shape, in marcher grid spots
 SIGN_W = 315.0            # the widest part. The H2C takes 320 mm at most, and the rest is room for supports
-WINDOW_W, WINDOW_H = 183.5, 113.0     # screen opening. It covers bezel at the sides only, never the picture
+WINDOW_W, WINDOW_H = 183.5, 110.3 if OPTION_B else 113.0     # screen opening. It covers bezel at the sides only, never the picture
 LED_STEP = 10.0           # how far the LED channel sits in from the outline
 PERSON = (SIGN_W - 2 * LED_STEP - WINDOW_W) / 8   # one marcher, 13.94 mm of visible black. The width is 8 marchers plus the opening
 BLACK_BAND = 3 * PERSON   # stem, base height, top-left block height, and all four sides of the screen
@@ -628,9 +633,11 @@ def screen_clip(x, y):
     """Corner clip. The screw end stands on a raised post, and the tongue steps down onto the panel."""
     toward_center = 1 if x < SCREEN_X else -1
     x0, x1 = sorted((x - 7 * toward_center, x + 26 * toward_center))
-    ear = box(x0, x1, y - 8, y + 8, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
+    # Option B's screen sits lower, so its bottom clips are trimmed to keep clear of the speakers
+    low = 6.5 if OPTION_B and y < SCREEN_Y else 8
+    ear = box(x0, x1, y - low, y + 8, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
     t0, t1 = sorted((x + 6.5 * toward_center, x + 26 * toward_center))
-    tongue = box(t0, t1, y - 8, y + 8, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
+    tongue = box(t0, t1, y - low, y + 8, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
     return (ear + tongue) - cyl(x, y, CLEAR_HOLE, PANEL_Z0 - CLIP_RISE - CLAMP_T - 1, PANEL_Z0 - CLIP_RISE + 1)
 
 
@@ -918,6 +925,7 @@ def wire_routes():
     usb_x = PI_X + 87 + 32
     leg = usb_x + 17.2
     climb_x, loop_x = usb_x + 18.5, xc - 33.5   # the dongle cable leans left as it climbs, so both turns keep the full 16 mm radius
+    loop_y = min(socket_y + 22, KEYHOLES[1][1] - 19)   # stays below the keyhole pocket
     turn_y = BAND_Y + LED_STEP - 6.5
     turn_x = STEM_X1 - LED_STEP + 5.2
     top = SPK_Y1 + 6
@@ -959,7 +967,7 @@ def wire_routes():
              via=[(PI_X + 17.8, PI_Y + 64, t + 8), (PERF_X + 15, PI_Y + 58, COVER + 18)]),
         dict(name="USB to dongle", colors=["#26262a"], od=4.0, bend=16, kind="USB cable", lead=1,
              start=((usb_x, PI_Y + 9, t + 4), X, Z), end=((xc, socket_y, COVER + 7.3), Y, Z),
-             via=[(climb_x, PI_Y + 9, t + 4), (loop_x, socket_y + 22, COVER + 7.3), (xc, socket_y + 22, COVER + 7.3)]),
+             via=[(climb_x, PI_Y + 9, t + 4), (loop_x, loop_y, COVER + 7.3), (xc, loop_y, COVER + 7.3)]),
         dict(name="Touch USB", colors=["#26262a"], od=4.0, bend=16, kind="USB cable", lead=1,
              start=((usb_x, PI_Y + 9, t + 12), X, Z), end=((tch[0] - 9.5, tch[1] + 18, sz), Y, Z),
              via=[(leg, PI_Y + 9, t + 12), (leg, 335, 33), (tch[0] - 9.5, 335, sz)]),
