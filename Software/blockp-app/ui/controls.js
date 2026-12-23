@@ -265,7 +265,8 @@ function bind() {
     msg.textContent = 'Restoring…';
     try {
       const r = await (await fetch('/api/restore', { method: 'POST', body: await f.text() })).json();
-      msg.textContent = r.ok ? `Restored${r.downloading ? `, downloading ${r.downloading} video${r.downloading === 1 ? '' : 's'}` : ''}.` : r.error;
+      if (r.waiting) waitBox();
+      msg.textContent = r.waiting ? 'Tap Allow on the sign to restore it.' : r.ok ? `Restored${r.downloading ? `, downloading ${r.downloading} video${r.downloading === 1 ? '' : 's'}` : ''}.` : r.error;
     } catch { msg.textContent = 'Restore failed. Try again.'; }
   });
 }

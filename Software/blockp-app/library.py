@@ -3,7 +3,7 @@
     library/photos/<album>/<photo>.jpg               (any album folder name)
     library/cache/                                   (resized photos, rebuilt if deleted)
 Phone photos are often 4000 px wide, so each one gets a screen-sized copy and a thumbnail."""
-import json, os
+import io, json, os
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -44,8 +44,16 @@ def sort_key(e):
     return (-(e.get("year") or 0), not dated, -int(d) if dated else 0, e.get("title", "").lower())
 
 
+def _entry(vid) -> Path:
+    """A video's details file. The id comes from a client, so it must be a plain name in the library,
+    never a path to some other file."""
+    if not isinstance(vid, str) or not vid or vid.startswith(".") or any(c in vid for c in "/\\\0"):
+        raise ValueError("not a video in the library")
+    return VIDEOS / f"{vid}.json"
+
+
 def _write_entry(vid: str, e: dict):
-    f = VIDEOS / f"{vid}.json"
+    f = _entry(vid)
     clean = {k: v for k, v in e.items() if k not in ("url", "thumb_url")}
     tmp = f.with_suffix(".json.tmp")
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -56,14 +64,14 @@ def _write_entry(vid: str, e: dict):
 
 
 def set_rotation(vid: str, on: bool):
-    e = json.loads((VIDEOS / f"{vid}.json").read_text(encoding="utf-8"))
+    e = json.loads(_entry(vid).read_text(encoding="utf-8"))
     e["rotation"] = bool(on)
     _write_entry(vid, e)
 
 
 def set_upload_date(vid: str, date: str):
     """Store a video's YouTube upload date (YYYYMMDD), which orders it within its season."""
-    e = json.loads((VIDEOS / f"{vid}.json").read_text(encoding="utf-8"))
+    e = json.loads(_entry(vid).read_text(encoding="utf-8"))
     e["upload_date"] = date
     _write_entry(vid, e)
 
@@ -199,21 +207,32 @@ def scan() -> dict:
     return {"videos": videos(), "albums": albums()}
 
 
+def clean_year(year):
+    """A season's start year as a number, None for none given, or ValueError."""
+    if year is None or not str(year).strip():
+        return None
+    y = int(year)
+    if not 1800 <= y <= 2200:
+        raise ValueError("not a year")
+    return y
+
+
 def edit_video(vid: str, title=None, year=None, order=None, kind=None):
-    f = VIDEOS / f"{vid}.json"
+    f = _entry(vid)
     e = json.loads(f.read_text(encoding="utf-8"))
     if title is not None:
         e["title"] = str(title)[:120]
     if year is not None:
-        e["year"] = int(year) if str(year).strip() else None
+        e["year"] = clean_year(year)
     if order is not None:
-        e["order"] = int(order)
+        e["order"] = max(-9999, min(9999, int(order)))
     if kind in meta.KINDS:
         e["kind"] = kind
     _write_entry(vid, e)
 
 
 def delete_video(vid: str):
+    _entry(vid)                                  # only a plain name, never a path
     for ext in (".mp4", ".jpg", ".json"):
         p = VIDEOS / f"{vid}{ext}"
         if p.exists() and p.parent == VIDEOS:
@@ -239,6 +258,15 @@ def check_uploads(album: str, files: list[dict]) -> dict:
         if p.is_file():
             (dup if p.stat().st_size == int(f.get("size") or -1) else clash).append(f.get("name"))
     return {"duplicates": dup, "conflicts": clash}
+
+
+def is_photo(data: bytes) -> bool:
+    """True if this really is a picture, whatever its name says. Reads only the header, so it's quick."""
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return im.width > 0 and im.format in ("JPEG", "MPO", "PNG", "WEBP")
+    except Exception:                            # Pillow raises many kinds of error for broken files
+        return False
 
 
 def save_upload(album: str, filename: str, data: bytes) -> str:

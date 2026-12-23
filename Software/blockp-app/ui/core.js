@@ -76,6 +76,7 @@ function onMessage(m) {
     applyPlayback();
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
     if (first) render(); else stateChanged();
+    syncApproval();
   } else if (m.type === 'library') {
     app.lib = m.library;
     if (app.view === 'settings') loadSystem();        // storage numbers follow new uploads
@@ -86,6 +87,8 @@ function onMessage(m) {
     if (SCREEN && vid.src) vid.currentTime = m.t;
   } else if (m.type === 'lights') {
     onFrame(m.f);
+  } else if (m.type === 'asked') {
+    waitBox();
   } else if (m.type === 'toast') {
     toast(m.text);
   }
@@ -207,4 +210,37 @@ function promptBox(title, text, ok = 'OK', value = '') {
     document.body.append(d);
     input.focus(); input.select();
   });
+}
+
+// ---------- big actions need a tap on the sign ----------
+// Changing the Wi-Fi, restoring a backup or updating the downloader from a phone waits for a tap on
+// the sign itself. The server decides (server.py, Sign.ask); this only shows the question on the
+// sign and "go and tap Allow" on the phone that asked.
+let askShown = null;
+function syncApproval() {
+  const a = app.state.approval;
+  if (askShown === (a?.id ?? null)) return;
+  askShown = a?.id ?? null;
+  $$(a ? '.dialog.approve' : '.dialog.approve, .dialog.waiting').forEach(d => d.remove());
+  if (!a) { if (app.view === 'wifi') setTimeout(loadWifi, 1000); return; }
+  if (!SCREEN) return;
+  const d = document.createElement('div'), born = performance.now();
+  d.className = 'dialog approve';
+  d.innerHTML = `<div class="box glass"><b>${esc(a.title)}</b><p>${esc(a.text)} Only allow this if you know who asked.</p><div class="row">
+    <button class="btn" data-a="0">Don’t allow</button><button class="btn primary" data-a="1">Allow</button></div></div>`;
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]');
+    // It can pop up under a finger that was about to tap something else, so the first second doesn't count
+    if (b && performance.now() - born > 1000) cmd('approve', { id: a.id, ok: b.dataset.a === '1' });
+  });
+  document.body.append(d);
+}
+function waitBox() {
+  if (SCREEN || $('.dialog.waiting')) return;
+  const d = document.createElement('div');
+  d.className = 'dialog waiting';
+  d.innerHTML = `<div class="box glass"><b>Now tap Allow on the sign</b><p>To keep the sign safe, this needs a tap on its own screen within 2 minutes.</p>
+    <div class="row"><button class="btn" data-a="0">OK</button></div></div>`;
+  d.addEventListener('click', e => { if (e.target.closest('[data-a]') || e.target === d) d.remove(); });
+  document.body.append(d);
 }
