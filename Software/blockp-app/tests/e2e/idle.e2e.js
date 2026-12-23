@@ -48,9 +48,10 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   }
   await step('sign: Settings names it, and the page picks by touch', async () => {
     await sign.tap('#tapzone'); await wait(700);
-    await sign.evaluate(() => go('settings')); await wait(200);
+    await sign.evaluate(() => { go('settings'); document.querySelector('#sheet .body').scrollTop = 60; }); await wait(200);
     if (!/All-American/.test(await sign.textContent('[data-part="idle"]'))) return 'wrong name';
     await sign.tap('[data-act="idleScreens"]'); await wait(200);
+    if (await sign.evaluate(() => document.querySelector('#sheet .body').scrollTop)) return 'opened scrolled';
     await sign.tap('[data-idle="formation"]');
     return until(/^\/idle\.mp4 moving/);
   });

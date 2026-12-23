@@ -184,7 +184,9 @@ const lightsKey = () => `${!!app.layout}|${app.state.lights_connected}|${app.sta
 const CACHED = SCREEN ? { home: () => '', settings: () => '', lights: lightsKey } : {};
 function render() {
   if (!app.state) return;
-  const scroll = $('.body', sheet)?.scrollTop || 0;
+  const scroll = app.shown === app.view ? $('.body', sheet)?.scrollTop || 0 : 0;   // a new page opens at its top
+  if (!SCREEN && app.shown && app.shown !== app.view) window.scrollTo(0, 0);
+  app.shown = app.view;
   const views = { home: homeView, library: libraryView, lights: lightsView, settings: settingsView, phone: phoneView, add: addView,
     wifi: wifiView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };
   sheet.classList.toggle('full', app.view !== 'home' && SCREEN);

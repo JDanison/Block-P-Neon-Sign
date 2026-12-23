@@ -94,7 +94,7 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 
 - **Add your own** from a phone or computer: a JPEG, PNG or WebP photo up to 60 MB, or an MP4, MOV, WebM or MKV video up to 500 MB. The sign keeps 12.
 - **Photos** fill the screen if that hides no more than a quarter of them. Otherwise the whole photo shows over a dim, blurred copy.
-- **Videos** show their first 30 seconds, without sound, converted to 30 fps H.264 at the screen's size. That can take a few minutes on the Pi, at the lowest priority, and the phone can leave meanwhile. HDR videos can look a little pale.
+- **Videos** show their first 30 seconds, without sound, converted to 30 fps H.264 at the screen's size. Upright ones get black bars at the sides. That can take a few minutes on the Pi, at the lowest priority, and the phone can leave meanwhile. HDR videos can look a little pale.
 - **Privacy and safety:** what you upload is decoded and saved again as a new file, so location, camera details and anything hidden in it are dropped. The file's first bytes decide what it is, not its name, and ffmpeg is told the format, can only open that one file, and has limits on time and memory.
 - **If one won't play** or is deleted, the band formation shows. A power cut during an upload leaves nothing behind.
 - **Backups** hold which screen is picked, not the uploaded files.

@@ -6,7 +6,7 @@ video, so nothing hidden in the file (where it was taken, or something nasty) re
     idle/<id>.mp4          the video, if it is one
     idle/<id>.thumb.jpg    the small picture in the list, written last: without it, the upload isn't there
 Uploads arrive in idle-incoming/, which is emptied at every start, so a power cut leaves nothing behind."""
-import asyncio, json, os, re, secrets, shutil, time
+import asyncio, ctypes, json, os, re, secrets, shutil, time
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
@@ -238,6 +238,15 @@ async def probe(path, container) -> dict:
         raise Refused("That video couldn’t be read") from e
 
 
+async def make_still(path: Path, seconds: float, dest: Path):
+    """The picture for the list, from a second in. Read from the start (-ss after -i), not by jumping
+    there: the Pi's hardware encoder can mark ordinary frames as ones to jump to, and those won't decode."""
+    await _tool("ffmpeg", "-y", "-v", "error", "-nostdin", *SAFE_INPUT, "-i", str(path), "-ss", str(min(1, seconds / 2)),
+                "-frames:v", "1", str(dest), timeout=60)
+    if not dest.exists():                             # ffmpeg can find no picture and still report success
+        raise Refused("That video couldn’t be converted")
+
+
 async def save_video(path: Path, container: str, progress=None) -> str:
     """Convert to what plays smoothly on the Pi (H.264, 30 fps, the size of the screen, no sound, 30 s
     at most). Uses the Pi's hardware encoder, falling back to software."""
@@ -277,14 +286,21 @@ async def save_video(path: Path, container: str, progress=None) -> str:
         raise Refused("That video couldn’t be converted")
     if best["seconds"] < 1:
         raise Refused("That video is too short. Use at least a second")
-    await _tool("ffmpeg", "-y", "-v", "error", "-nostdin", *SAFE_INPUT, "-ss", str(min(1, best["seconds"] / 2)), "-i", str(out),
-                "-frames:v", "1", str(still), timeout=60)
+    await make_still(out, best["seconds"], still)
 
     def finish():
         with Image.open(still) as im:
             _finish(i, im.convert("RGB"), out)
     await asyncio.get_running_loop().run_in_executor(None, finish)
     return i
+
+
+def _free_memory():
+    """Hand memory back to the system. Without this, Python kept up to 400 MB after a few big photos."""
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except (AttributeError, OSError, TypeError):      # not Linux
+        pass
 
 
 async def save(path: Path, what: str, progress=None) -> str:
@@ -299,3 +315,4 @@ async def save(path: Path, what: str, progress=None) -> str:
     finally:
         for p in INCOMING.iterdir():                  # one upload at a time, so everything here is from this one
             p.unlink(missing_ok=True)
+        await asyncio.get_running_loop().run_in_executor(None, _free_memory)

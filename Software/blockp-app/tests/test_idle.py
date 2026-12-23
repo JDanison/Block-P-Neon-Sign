@@ -83,6 +83,23 @@ def test_photos_become_screen_sized_jpegs(sign, data):
         assert (im.size, im.format, im.mode, th.size) == ((1280, 800), "JPEG", "RGB", (480, 300))
 
 
+@pytest.mark.skipif(not os.path.exists("/proc/self/statm"), reason="reads Linux's memory figures")
+def test_memory_is_given_back(sign):
+    def used():
+        return int(open("/proc/self/statm").read().split()[1]) * 4 // 1024      # MB
+    photos = [picture((8000, 6000), quality=20), picture((6000, 4500), fmt="PNG")] * 3
+
+    async def go():
+        async with running() as (http, base):
+            await put(http, base, picture())
+            before = used()
+            for p in photos:
+                assert (await put(http, base, p))[0] == 200
+            return used() - before
+    grown = asyncio.run(go())
+    assert grown < 60, grown
+
+
 def test_location_and_everything_else_hidden_is_dropped(sign):
     ex = Image.Exif()
     ex[0x010F], ex[0x9286] = "SecretPhone", "SecretComment"
@@ -353,3 +370,36 @@ def test_a_phone_that_leaves_doesnt_stop_its_video(sign, tmp_path):
                 await asyncio.sleep(0.1)
             assert any(s["own"] for s in sign.idle)
     asyncio.run(go())
+
+
+@video
+def test_a_still_from_a_video_with_wrong_jump_points(tmp_path):
+    """The Pi's hardware encoder can list ordinary frames as key frames. Here the list is altered to do that."""
+    data = bytearray(make(tmp_path / "a.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "250", "-sc_threshold", "0"))
+    at = data.index(b"stss")
+    assert struct.unpack_from(">II", data, at + 8) == (1, 1)       # only the first frame, and now the 26th as well
+    struct.pack_into(">I", data, at + 8, 2)
+    data[at + 16:at + 16] = struct.pack(">I", 26)
+    for box in (b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stss"):
+        i = data.index(box) - 4
+        struct.pack_into(">I", data, i, struct.unpack_from(">I", data, i)[0] + 4)
+    (tmp_path / "b.mp4").write_bytes(data)
+    asyncio.run(idle.make_still(tmp_path / "b.mp4", 2.0, tmp_path / "s.png"))
+    with Image.open(tmp_path / "s.png") as im:
+        assert im.size == (320, 200)
+
+
+@video
+@pytest.mark.parametrize("seconds", [1.1, 1.5, 2, 2.5])
+def test_short_videos(sign, tmp_path, seconds):
+    assert send(make(tmp_path / "a.mp4", "-c:v", "libx264", "-g", "5", "-pix_fmt", "yuv420p", seconds=seconds))[2], sign.idle_job
+
+
+@video
+def test_no_picture_isnt_blamed_on_space(sign, tmp_path, monkeypatch):
+    data, real = make(tmp_path / "a.mp4", "-c:v", "libx264"), idle._tool
+
+    async def tool(*cmd, **kw):
+        return "" if cmd[-1].endswith(".png") else await real(*cmd, **kw)
+    monkeypatch.setattr(idle, "_tool", tool)
+    assert "converted" in refused(sign, data, 415)
