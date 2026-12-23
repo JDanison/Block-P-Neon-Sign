@@ -11,6 +11,7 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 |---|---|
 | `server.py` | The sign's server (aiohttp, port 80). It holds all state and pushes every change to every screen over a WebSocket |
 | `hw.py` | Screen brightness over HDMI (DDC/CI, `ddcutil`), volume (`wpctl`), system info, restart and shutdown |
+| `guard.py` | Who may talk to the sign: turns away other websites, borrowed addresses, and garbled or oversized messages (see **Security**) |
 | `lights.py` | The 200-LED outline and its 8 effects. Speed, brightness and on/off ease smoothly, and effects and colors crossfade. Sends frames at 60 fps to the LED helper once it's running; until then it runs at 30 fps as a live preview. Also the strip tests |
 | `ledd.py` | The LED helper: the only part that runs as root (`blockp-leds.service`). It takes frames from the server over a local socket, dithers them and drives GPIO 18 |
 | `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
@@ -85,6 +86,16 @@ Without Wi-Fi, everything on the sign keeps working, because the page loads only
 - **Filters:** the Videos page has Halftime, Pregame and Other chips. Videos added before this get their kind guessed from the title, and **Edit** (the pencil on a video, on a phone or PC) changes it.
 
 Converting a 60 fps video takes about 2.5 times its length, once, after it downloads.
+
+## Security
+
+- **Only the sign's own page can control it.** Every request must be addressed to the sign (its IP, `blockp.local`, or that name with a router's ending such as `.lan`), and commands must come from the sign's own page. A website open on a phone at home can't send commands, read settings or show the sign inside its own page. The checks are in `guard.py`.
+- **Big actions need a tap on the sign.** Changing or forgetting Wi-Fi, restoring a backup and updating the downloader from a phone or computer put a question on the sign's screen, with **Allow** and **Don't allow**. It goes away after 2 minutes. Done on the sign itself, they happen at once.
+- **"The sign itself" means a connection from inside the Pi** (127.0.0.1): the touch screen, or the `blockp` command over SSH. Opening `/?screen=1` elsewhere shows the layout but can't allow anything.
+- **Everyday controls stay open** to anyone on the same Wi-Fi: playback, lights, volume, the library, restart and shutdown. So does downloading a backup or the photos.
+- **Settings only accept values that fit** (`RULES` in `settings.py`), so a garbled message or a hand-edited backup can't save something the app would crash on at every start. A new setting with a fixed set of choices needs a line there.
+- **A script on another computer** that posts to `/api/cmd` has to send an `Origin` header with the sign's address, such as `Origin: http://blockp.local`. Programs on the Pi don't.
+- **Tests:** `tests/test_guard.py` and `tests/e2e/lockdown.e2e.js` attack a running server, including from a real browser.
 
 ## Health and self-check
 

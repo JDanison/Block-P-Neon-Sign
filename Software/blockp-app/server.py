@@ -1,13 +1,13 @@
 """Block P sign server: one source of truth for playback, library, lights, brightness, volume and
 settings. The touch screen (Chromium kiosk, /?screen=1) and any phone or PC (/) connect over a
 WebSocket and stay in sync. Run: python server.py  (port 80 under systemd, BLOCKP_PORT to change)."""
-import asyncio, io, json, os, random, socket, sys, time, zipfile
+import asyncio, io, json, os, random, shutil, socket, sys, time, zipfile
 from pathlib import Path
 
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, hw, library, lights as L, meta as META, schedule as SCH, settings as S
+import downloader, guard, hw, library, lights as L, meta as META, schedule as SCH, settings as S
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +37,9 @@ class Sign:
         self.health = {"checks": {}, "alerts": []}  # startup self-check and live power/heat warnings
         self._sent = {}                          # last state sent to every screen, by part, as JSON
         self._save_handle = None
+        self.approval = None                     # a big action waiting for a tap on the sign (see ask)
+        self._approval_run = self._approval_timer = None
+        self._approval_quiet = 0.0               # after "Don't allow", no new questions until this time
         self._preview_due = {True: 0.0, False: 0.0}
         self._preview_task = None
 
@@ -45,7 +48,7 @@ class Sign:
         return {"player": self.player, "settings": self.settings, "sleeping": self.sleeping, "wifi": self.wifi,
                 "downloads": list(self.downloads.values()), "version": VERSION,
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
-                "alerts": self.health["alerts"], "updater": self.updater}
+                "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
@@ -324,7 +327,13 @@ class Sign:
 
     # ---------- downloads ----------
     async def start_download(self, url, title=None, year=None, kind=None):
-        key = f"dl{int(time.time() * 1000)}"
+        # These are saved with the video and read at every start, so they have to be the right type
+        title = str(title)[:120] if title else None
+        try:
+            year = library.clean_year(year)
+        except (ValueError, TypeError):
+            year = None
+        key = SCH.new_id("dl")                       # unique: a restore starts many in the same moment
         self.downloads[key] = {"key": key, "url": url, "title": title or url, "progress": 0.0,
                                "status": "waiting", "error": None}
         await self.push_state()
@@ -402,18 +411,31 @@ class Sign:
                            for v in self.lib["videos"]],
                 "albums": [a["name"] for a in self.lib["albums"]]}
 
-    async def restore(self, data):
-        if data.get("blockp_backup") != 1:
+    MAX_RESTORE_VIDEOS = 1000
+
+    @classmethod
+    def check_backup(cls, data):
+        """Raise ValueError unless this is a Block P backup the sign can use."""
+        vids = data.get("videos", [])
+        if (data.get("blockp_backup") != 1 or not isinstance(data.get("settings", {}), dict)
+                or not isinstance(vids, list) or len(vids) > cls.MAX_RESTORE_VIDEOS
+                or not all(isinstance(v, dict) for v in vids)):
             raise ValueError("not a Block P backup")
+
+    async def restore(self, data):
+        self.check_backup(data)
         self.settings = S.patch(self.settings, data.get("settings", {}))
         self.save_now()
         have = {v["id"] for v in self.lib["videos"]}
         missing = 0
         for v in data.get("videos", []):
-            if v.get("id") in have:
-                library.edit_video(v["id"], v.get("title"), v.get("year") if v.get("year") is not None else "",
-                                   order=v.get("order"), kind=v.get("kind"))
-                library.set_rotation(v["id"], v.get("rotation", True))
+            if isinstance(v.get("id"), str) and v["id"] in have:
+                try:
+                    library.edit_video(v["id"], v.get("title"), v.get("year") if v.get("year") is not None else "",
+                                       order=v.get("order"), kind=v.get("kind"))
+                    library.set_rotation(v["id"], v.get("rotation", True))
+                except (ValueError, TypeError, OSError) as e:      # one bad entry doesn't stop the rest
+                    print("restore skipped a video's details:", type(e).__name__, flush=True)
             elif str(v.get("source") or "").startswith("http"):
                 missing += 1
                 asyncio.create_task(self.start_download(v["source"], v.get("title"), v.get("year"), v.get("kind")))
@@ -441,8 +463,51 @@ class Sign:
                 self.wifi = {"status": "idle", "ssid": None, "message": None}
                 await self.push_state()
 
+    # ---------- big actions need a tap on the sign ----------
+    APPROVAL_SECONDS, APPROVAL_QUIET = 120, 20
+
+    async def ask(self, local, title, text, run, ws=None):
+        """Do run() now if the request came from the sign itself; otherwise ask on the sign's screen
+        first, so being on the Wi-Fi isn't enough. One question at a time: a second one can't replace
+        the first under someone's finger. Returns "done", "asked" or "busy"."""
+        if local:
+            await run()
+            return "done"
+        if self.approval or time.monotonic() < self._approval_quiet:
+            await self.toast("The sign is already asking about something. Try again in a moment")
+            return "busy"
+        self.approval = {"id": SCH.new_id("a"), "title": title, "text": text}   # goes to every screen: no secrets here
+        self._approval_run = run
+        self._approval_timer = asyncio.get_running_loop().call_later(
+            self.APPROVAL_SECONDS, lambda i=self.approval["id"]: asyncio.ensure_future(self.answer(i, None)))
+        await self.push_state()
+        if ws is not None:
+            await self.send({"type": "asked"}, to=[ws])
+        return "asked"
+
+    async def answer(self, aid, allow):
+        """The tap on the sign (True or False), or None when nobody answered in time."""
+        if not self.approval or aid != self.approval["id"]:
+            return                                   # an old question: it's gone, and never carries over
+        run, title = self._approval_run, self.approval["title"]
+        self._approval_timer.cancel()
+        self.approval = self._approval_run = self._approval_timer = None
+        if allow is False:
+            self._approval_quiet = time.monotonic() + self.APPROVAL_QUIET
+        await self.push_state()
+        if allow is True:
+            print("allowed on the sign:", title, flush=True)
+            try:
+                await run()
+            except Exception as e:
+                print("allowed action failed:", type(e).__name__, flush=True)
+                await self.toast("Something went wrong")
+        else:
+            await self.toast("Not allowed on the sign" if allow is False else "Nobody tapped Allow on the sign, so nothing changed")
+
     # ---------- commands (from the touch screen, phone or PC) ----------
-    async def command(self, c):
+    async def command(self, c, local=False, ws=None):
+        """`local` is True only for the sign's own screen and programs on the Pi (guard.is_local)."""
         t = c.get("type")
         st = self.settings
         if t == "play_video":
@@ -488,7 +553,7 @@ class Sign:
         elif t == "stop":
             await self.stop()
         elif t == "progress":
-            self.player["position"], self.player["duration"] = c.get("position", 0), c.get("duration", 0)
+            self.player["position"], self.player["duration"] = float(c.get("position") or 0), float(c.get("duration") or 0)
             await self.send({"type": "progress", "position": self.player["position"],
                              "duration": self.player["duration"]})
             return
@@ -504,9 +569,7 @@ class Sign:
             st["audio"]["muted"] = bool(c.get("on", not st["audio"]["muted"]))
             self.audio.set(st["audio"]["volume"], st["audio"]["muted"])
         elif t == "lights":
-            for k in ("on", "mode", "color", "brightness", "speed"):
-                if k in c:
-                    st["lights"][k] = c[k]
+            st["lights"].update(S.check("lights", {k: c[k] for k in SCH.LIGHT_KEYS if k in c}, st["lights"]))
         elif t == "settings":
             self.settings = st = S.patch(st, c.get("patch", {}))
             self.save_soon()
@@ -585,23 +648,44 @@ class Sign:
                 await self.toast("That couldn’t be changed")
             await self.rescan()
         elif t == "download":
-            url = (c.get("url") or "").strip()
-            if url.startswith("http"):
+            url = str(c.get("url") or "").strip()
+            if len(self.downloads) >= 200:
+                return await self.toast("There are too many downloads waiting. Try again later")
+            if url.startswith(("http://", "https://")) and len(url) < 2000:
                 asyncio.create_task(self.start_download(url, c.get("title") or None, c.get("year") or None,
                                                         c.get("kind") or None))
                 await self.toast("Download started")
             return
         elif t == "wifi_connect":
-            ssid = (c.get("ssid") or "").strip()
-            if ssid and self.wifi["status"] != "connecting":
-                asyncio.create_task(self.join_wifi(ssid, c.get("password") or "", bool(c.get("hidden"))))
+            ssid, password, hidden = str(c.get("ssid") or "").strip(), str(c.get("password") or ""), bool(c.get("hidden"))
+            if not ssid or len(ssid.encode()) > 32 or len(password) > 128:       # 32 bytes is Wi-Fi's own limit
+                return await self.toast("That network name or password can’t be right")
+
+            async def join():
+                if self.wifi["status"] != "connecting":
+                    asyncio.create_task(self.join_wifi(ssid, password, hidden))
+            await self.ask(local, "Change the Wi-Fi?", f"A phone or computer wants the sign to join “{ssid}”.", join, ws)
             return
         elif t == "wifi_forget":
-            await hw.wifi_forget(c.get("name", ""))
-            await self.toast("Network forgotten")
+            name = str(c.get("name") or "")
+
+            async def forget():
+                await hw.wifi_forget(name)
+                await self.toast("Network forgotten")
+            if name:
+                await self.ask(local, "Forget a Wi-Fi network?",
+                               f"A phone or computer wants the sign to forget “{name[:60]}”.", forget, ws)
             return
         elif t == "update_downloader":
-            asyncio.create_task(self.update_downloader())
+            async def update():
+                asyncio.create_task(self.update_downloader())
+            await self.ask(local, "Update the video downloader?",
+                           "A phone or computer wants to install the newest version. The sign restarts its app after.", update, ws)
+            return
+        elif t == "approve":
+            if not local:
+                return await self.toast("Only a tap on the sign itself can allow that")
+            await self.answer(c.get("id"), c.get("ok") is True)
             return
         elif t == "clear_download":
             self.downloads.pop(c.get("key"), None)
@@ -628,28 +712,41 @@ async def index(request):
 
 
 async def ws_handler(request):
-    ws = web.WebSocketResponse(heartbeat=20)
+    local = guard.is_local(request.remote)
+    if not local and len(sign.clients) >= guard.MAX_CLIENTS:
+        raise web.HTTPServiceUnavailable(text="Too many phones and computers are connected to the sign\n")
+    ws = web.WebSocketResponse(heartbeat=20, max_msg_size=guard.MAX_JSON)
     await ws.prepare(request)
     sign.clients.add(ws)
-    await ws.send_str(json.dumps({"type": "state", "state": sign.public_state()}))
-    await ws.send_str(json.dumps({"type": "library", "library": sign.lib}))
+    rate = guard.Rate(time.monotonic())
     try:
+        await ws.send_str(json.dumps({"type": "state", "state": sign.public_state()}))
+        await ws.send_str(json.dumps({"type": "library", "library": sign.lib}))
         async for msg in ws:
+            if not local and not rate.ok(time.monotonic()):
+                await ws.close(code=1008, message=b"too many messages")
+                break
             if msg.type != WSMsgType.TEXT:
                 continue
-            m = json.loads(msg.data)
+            try:
+                m = guard.parse(msg.data)
+            except ValueError:
+                continue                             # not from our page: nothing to answer
             if m.get("type") == "watch_lights":
                 if m.get("on"):
                     sign.light_watchers[ws] = bool(m.get("screen")) and not m.get("fast")
                 else:
                     sign.light_watchers.pop(ws, None)
-            elif m.get("type") == "cmd":
+            elif m.get("type") == "cmd" and isinstance(m.get("cmd"), dict):
                 try:
-                    await sign.command(m.get("cmd", {}))
+                    await sign.command(m["cmd"], local, ws)
                 except Exception as e:
-                    safe = {k: ("***" if k == "password" else v) for k, v in m.get("cmd", {}).items()}
-                    print("command failed:", safe, e, flush=True)
-                    await ws.send_str(json.dumps({"type": "toast", "text": "Something went wrong"}))
+                    # The type only: the message can hold a Wi-Fi password, or be very long
+                    print("command failed:", ascii(m["cmd"].get("type"))[:60], type(e).__name__, flush=True)
+                    if not ws.closed:
+                        await ws.send_str(json.dumps({"type": "toast", "text": "Something went wrong"}))
+    except ConnectionError:                          # the phone left mid-message
+        pass
     finally:
         sign.clients.discard(ws)
         sign.light_watchers.pop(ws, None)
@@ -657,7 +754,12 @@ async def ws_handler(request):
 
 
 async def api_cmd(request):
-    await sign.command(await request.json())
+    c = await guard.read_json(request)
+    try:
+        await sign.command(c, guard.is_local(request.remote))
+    except Exception as e:
+        print("command failed:", ascii(c.get("type"))[:60], type(e).__name__, flush=True)
+        return web.json_response({"ok": False}, status=400)
     return web.json_response({"ok": True})
 
 
@@ -706,11 +808,22 @@ async def api_backup(request):
 
 async def api_restore(request):
     try:
-        missing = await sign.restore(json.loads(await request.text()))
-    except (ValueError, json.JSONDecodeError):
+        data = await guard.read_json(request, guard.MAX_RESTORE)
+        sign.check_backup(data)
+    except (ValueError, web.HTTPBadRequest, web.HTTPRequestEntityTooLarge):
         return web.json_response({"ok": False, "error": "That file isn’t a Block P backup."}, status=400)
-    await sign.toast("Backup restored" + (f", downloading {missing} video{'s' if missing != 1 else ''}" if missing else ""))
-    return web.json_response({"ok": True, "downloading": missing})
+    missing = 0
+
+    async def run():
+        nonlocal missing
+        missing = await sign.restore(data)
+        await sign.toast("Backup restored" + (f", downloading {missing} video{'s' if missing != 1 else ''}" if missing else ""))
+    how = await sign.ask(guard.is_local(request.remote), "Restore a backup?",
+                         "A phone or computer wants to replace this sign’s settings with a backup. "
+                         "Missing videos download again.", run)
+    if how == "busy":
+        return web.json_response({"ok": False, "error": "The sign is already asking about something. Try again in a moment."}, status=409)
+    return web.json_response({"ok": True, "downloading": missing, "waiting": how == "asked"})
 
 
 async def api_photos_zip(request):
@@ -753,24 +866,49 @@ async def api_qr(request):
     return web.Response(body=buf.getvalue(), content_type="image/svg+xml")
 
 
+MIN_FREE = 300 * 1024 * 1024          # uploads stop here, so the card never fills up completely
+upload_slots = asyncio.Semaphore(2)   # each photo is held in memory while it arrives, so only a few at once
+
+
 async def api_upload(request):
-    reader = await request.multipart()
-    album, saved = "Photos", 0
-    while (part := await reader.next()) is not None:
-        if part.name == "album":
-            album = (await part.text()).strip() or album
-        elif part.filename:
-            library.save_upload(album, part.filename, await part.read())
-            saved += 1
-    await sign.rescan()
-    await sign.toast(f"Added {saved} photo{'s' if saved != 1 else ''}")
-    return web.json_response({"saved": saved})
+    if not request.content_type.startswith("multipart/"):
+        raise web.HTTPBadRequest(text="Not an upload\n")
+    album, saved, skipped = "Photos", 0, 0
+    try:
+        async with upload_slots:
+            reader = await request.multipart()
+            while (part := await reader.next()) is not None:
+                if not hasattr(part, "read_chunk"):      # a multipart inside a multipart: not from our page
+                    raise web.HTTPBadRequest(text="Not an upload\n")
+                if part.name == "album":
+                    album = (await guard.read_limited(part, 1000)).decode("utf-8", "replace").strip()[:80] or album
+                elif part.filename:
+                    data = await guard.read_limited(part, guard.MAX_PHOTO)
+                    if shutil.disk_usage(library.LIBRARY).free < MIN_FREE + len(data):
+                        raise web.HTTPInsufficientStorage(text="The sign is out of space\n")
+                    try:
+                        if not library.is_photo(data):
+                            raise ValueError("not a photo")
+                        library.save_upload(album, part.filename, data)
+                        saved += 1
+                    except (ValueError, OSError):        # not a photo, or a name the card can't store
+                        skipped += 1
+    finally:
+        if saved:
+            await sign.rescan()                          # keep what arrived, even if the rest didn't
+    await sign.toast(f"Added {saved} photo{'s' if saved != 1 else ''}" + (f", skipped {skipped}" if skipped else ""))
+    return web.json_response({"saved": saved, "skipped": skipped})
 
 
 async def api_upload_check(request):
     """Before uploading photos: which are already in the album, so the page can ask first."""
-    body = await request.json()
-    return web.json_response(library.check_uploads(str(body.get("album") or "Photos"), list(body.get("files") or [])))
+    body = await guard.read_json(request)
+    files = body.get("files")
+    files = [f for f in files if isinstance(f, dict)][:2000] if isinstance(files, list) else []
+    try:
+        return web.json_response(library.check_uploads(str(body.get("album") or "Photos"), files))
+    except (ValueError, TypeError, OSError):
+        raise web.HTTPBadRequest(text="Not a list of photos\n")
 
 
 async def lights_layout(request):
@@ -833,7 +971,7 @@ async def revalidate_ui(request, handler):
 
 
 def make_app():
-    app = web.Application(client_max_size=300 * 1024 * 1024, middlewares=[revalidate_ui])
+    app = web.Application(client_max_size=300 * 1024 * 1024, middlewares=[guard.middleware, revalidate_ui])
     app.router.add_get("/", index)
     app.router.add_get("/api/ws", ws_handler)
     app.router.add_post("/api/cmd", api_cmd)

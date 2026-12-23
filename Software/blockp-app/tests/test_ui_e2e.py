@@ -1,6 +1,7 @@
-"""Runs tests/e2e/library.e2e.js: the Library clicked through in a real browser (phone and sign
-layouts) against a throwaway server with made-up videos and photos. Skipped where Node or
-Playwright isn't installed."""
+"""Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
+library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
+sign from another website and checks that big actions wait for a tap on the sign. Skipped where Node
+or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
@@ -9,7 +10,6 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent
-SCRIPT = HERE / "e2e" / "library.e2e.js"
 
 
 def _have_playwright():
@@ -40,14 +40,15 @@ def _library(root: Path):
             Image.new("RGB", (64, 48), colour).save(d / f"p{i}.jpg")
 
 
-def test_library_end_to_end(tmp_path):
+def _run(tmp_path, script, args, at_least, server_py=APP / "server.py"):
+    """Start a server, run the script with args(port), and check every line it reports."""
     _library(tmp_path)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = dict(os.environ, BLOCKP_DATA=str(tmp_path), BLOCKP_LIBRARY=str(tmp_path / "library"),
                BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
-    server = subprocess.Popen([sys.executable, str(APP / "server.py")], cwd=APP, env=env,
+    server = subprocess.Popen([sys.executable, str(server_py)], cwd=APP, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -56,12 +57,20 @@ def test_library_end_to_end(tmp_path):
                 break
             except OSError:
                 time.sleep(0.1)
-        run = subprocess.run(["node", str(SCRIPT), f"http://127.0.0.1:{port}", str(tmp_path / "a.jpg")], capture_output=True, text=True,
+        run = subprocess.run(["node", str(HERE / "e2e" / script), *args(port)], capture_output=True, text=True,
                              timeout=300, cwd=HERE / "e2e")
     finally:
         server.terminate()
         server.wait(10)
     results = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
     failed = [f"{r['name']}: {r['info']}" for r in results if not r["ok"]]
-    assert len(results) >= 45, run.stdout + run.stderr
     assert not failed, "\n".join(failed)
+    assert len(results) >= at_least, run.stdout + run.stderr
+
+
+def test_library_end_to_end(tmp_path):
+    _run(tmp_path, "library.e2e.js", lambda port: [f"http://127.0.0.1:{port}", str(tmp_path / "a.jpg")], 45)
+
+
+def test_lockdown_end_to_end(tmp_path):
+    _run(tmp_path, "lockdown.e2e.js", lambda port: [str(port)], 16, HERE / "e2e" / "lockdown_server.py")
