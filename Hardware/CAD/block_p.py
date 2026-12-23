@@ -10,7 +10,7 @@
 
     Run:
         .venv/Scripts/python block_p.py
-        .venv/Scripts/python block_p.py --option-b     (the backup shape, written to option_b)
+        .venv/Scripts/python block_p.py --option-b     (the backup shape)
 
     Sizes marked ASSUMED are estimates until the real parts are measured.
 """
@@ -26,6 +26,9 @@ from build123d import Axis, Box, Compound, Cylinder, Polygon, Pos, Plane, Rot, S
 # It leaves only about 1 mm between the picture and the shell at the top and bottom.
 OPTION_B = "--option-b" in sys.argv
 OUT = pathlib.Path(__file__).parent / ("option_b" if OPTION_B else "")
+# Both options' print files sit side by side, and each filename ends in _A or _B so they can't be mixed up.
+OPTION = "B" if OPTION_B else "A"
+PRINT = pathlib.Path(__file__).parent / "print" / f"Option {OPTION}"
 
 # Locked shape, in marcher grid spots
 SIGN_W = 315.0            # the widest part. The H2C takes 320 mm at most, and the rest is room for supports
@@ -1205,8 +1208,8 @@ def main():
         "test_diffuser_corner": (ring & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "diffuser", "front"),
     }
 
-    for folder in ("print/black", "print/white", "print/test_pieces", "step", "viewer"):
-        (OUT / folder).mkdir(parents=True, exist_ok=True)
+    for folder in (PRINT / "black", PRINT / "white", PRINT / "test_pieces", OUT / "step", OUT / "viewer"):
+        folder.mkdir(parents=True, exist_ok=True)
 
     print(f"\nPrint fit on the H2C (widest part allowed: {SIGN_W:.0f} mm)")
     manifest = []
@@ -1222,9 +1225,9 @@ def main():
         low = placed.bounding_box().min
         placed = Pos(-low.X, -low.Y, -low.Z) * placed
         color = "white" if material == "diffuser" else "black"
-        folder = "print/test_pieces" if kind == "test" else f"print/{color}"
+        folder = "test_pieces" if kind == "test" else color
         if name not in ("speaker_feet", "speaker_caps"):      # these print together, as speaker_mounts
-            export_stl(placed, str(OUT / folder / f"{color.upper()}_{name}.stl"), tolerance=0.02, angular_tolerance=0.15)
+            export_stl(placed, str(PRINT / folder / f"{color.upper()}_{name}_{OPTION}.stl"), tolerance=0.02, angular_tolerance=0.15)
         if kind == "print":
             export_step(shape, str(OUT / "step" / f"{name}.step"))
             export_stl(shape, str(OUT / "viewer" / f"{name}.stl"), tolerance=0.2, angular_tolerance=0.6)

@@ -14,7 +14,7 @@ Last updated: December 23, 2026
 - **Saved copy of that page:** `Design Process/Renders/block-p-renders.html`. Double-click it to open it in a browser. The 3D view needs an internet connection.
 - **CAD viewer:** https://claude.ai/artifact/BhFKYkZ5V4AmjUNsZYKAa3
   - Saved copy: `Hardware/CAD/block_p_viewer.html`. Use **Build guide** there for the assembly order
-- **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print`
+- **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print/Option A` (the backup shape is in `Option B`)
 - **Parts list:** `Hardware/BOM.md`
 - **This file:** `PROGRESS.md`, in the project's top folder
 
@@ -78,8 +78,8 @@ Done in software and tested on a computer; not yet on the Pi, and not yet tried 
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
-2. Print the test pieces in `Hardware/CAD/print/test_pieces` to check the diffuser and screw hole size.
-3. Print `BLACK_speaker_mounts.stl` and try it on a speaker before printing the upper shell. Measure the USB dongle, then update the CAD model. The screen board and speaker tabs are done, from ruler photos.
+2. Print the test pieces in `Hardware/CAD/print/Option A/test_pieces` to check the diffuser and screw hole size.
+3. Print `BLACK_speaker_mounts_A.stl` and try it on a speaker before printing the upper shell. Measure the USB dongle, then update the CAD model. The screen board and speaker tabs are done, from ruler photos.
    Also run `python Software/deploy.py` so the Pi has the 200-LED layout before the strip is wired.
 4. Order the remaining parts in `Hardware/BOM.md`.
 5. Wire the LED strip and install its driver.

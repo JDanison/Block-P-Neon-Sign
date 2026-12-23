@@ -141,7 +141,7 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
         <tr><td><code>pi_bracket_left</code>, <code>pi_bracket_low</code>, <code>pi_bracket_high</code></td><td>Black</td><td>3 mm thick</td><td>Hold the Pi case by its top screw positions</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Every piece fits the H2C. The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the printer for supports. Print the upper shell, upper diffuser and upper cover on the left nozzle only. The print files are already laid flat, and the whole sign uses up to about 900 g of filament at full infill, so far less at normal settings. Print the three test pieces in <code>print/test_pieces</code> first to check the diffuser fit, glow and screw hole size. For the smoothest face, print the shells face down on a smooth PEI plate.</p>
+    <p class="note">Every piece fits the H2C. The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the printer for supports. Print the upper shell, upper diffuser and upper cover on the left nozzle only. The print files are already laid flat, and the whole sign uses up to about 900 g of filament at full infill, so far less at normal settings. Print the three test pieces in <code>print/Option A/test_pieces</code> first to check the diffuser fit, glow and screw hole size. For the smoothest face, print the shells face down on a smooth PEI plate.</p>
   </section>
 
   <section class="two">
@@ -204,7 +204,7 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
     <h2>Files</h2>
     <p>All files are in <code>Hardware/CAD</code> in your project folder.</p>
     <ul>
-      <li><code>print/black</code> and <code>print/white</code>: STL files for Bambu Studio, sorted by filament color and already flat on the bed. <code>print/PRINT_LIST.md</code> lists every file</li>
+      <li><code>print/Option A</code>: STL files for Bambu Studio, sorted by filament color and already flat on the bed. Their names end in <code>_A</code>. <code>print/Option B</code> holds the backup shape, ending in <code>_B</code>. <code>print/PRINT_LIST.md</code> lists every file</li>
       <li><code>step</code>: exact CAD files for each part and the full assembly</li>
       <li><code>block_p_assembly_preview.stl</code>: the whole assembled sign, for other model viewers</li>
       <li><code>block_p.py</code>: the model itself. Every size is a named number at the top</li>
