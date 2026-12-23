@@ -208,8 +208,9 @@ async def wifi_saved() -> list[dict]:
     saved = []
     for line in out.splitlines():
         f = _fields(line)
-        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] != HOTSPOT:
-            ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).strip()
+        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] not in (HOTSPOT, TRIAL):
+            ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).rstrip("\n")
+            ssid = _fields(ssid)[0] if ssid else ""
             saved.append({"name": f[0], "ssid": ssid or f[0]})
     return saved
 
@@ -238,7 +239,9 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False) -> t
     """Join a network. Uses the saved profile if there is one and no new password was typed.
     Returns (ok, message). Never logs the password."""
     saved = {s["ssid"]: s["name"] for s in await wifi_saved()}
-    if ssid in saved and not password:
+    if ssid in saved and password:
+        out = await _new_password(saved[ssid], ssid, password, hidden)
+    elif ssid in saved:
         out = await run("nmcli", "--wait", "40", "con", "up", "id", saved[ssid], timeout=50)
     else:
         cmd = ["nmcli", "--wait", "40", "dev", "wifi", "connect", ssid]
@@ -257,6 +260,26 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False) -> t
     if "no network with ssid" in low:
         return False, f"Couldn’t find {ssid}. Move closer or check the name."
     return False, "Couldn’t connect. Try again."
+
+
+async def _new_password(name, ssid, password, hidden):
+    """Try another password for a saved network on a copy, because "dev wifi connect" would save it over the
+    working one even when it's wrong. The copy is only in memory until it has worked."""
+    await run("nmcli", "con", "delete", "id", TRIAL)
+    await run("nmcli", "con", "clone", "--temporary", "id", name, TRIAL)
+    changes = ["wifi-sec.psk", password, "connection.autoconnect", "no"] + (["802-11-wireless.hidden", "yes"] if hidden else [])
+    out = await run("nmcli", "con", "modify", "--temporary", "id", TRIAL, *changes)
+    if "Error" not in out:
+        out = await run("nmcli", "--wait", "40", "con", "up", "id", TRIAL, timeout=50)
+    if "successfully activated" not in out:
+        await run("nmcli", "con", "delete", "id", TRIAL)
+        return out
+    await run("nmcli", "con", "modify", "id", TRIAL, "connection.id", ssid, "connection.autoconnect", "yes")     # saves it
+    for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME,ACTIVE", "con", "show")).splitlines():
+        f = _fields(line)
+        if len(f) >= 4 and f[1] == "802-11-wireless" and f[2] == name and f[3] == "no":
+            await run("nmcli", "con", "delete", "uuid", f[0])
+    return out
 
 
 async def wifi_active():
@@ -283,6 +306,7 @@ async def wifi_needs_setup() -> bool:
 # The temporary Wi-Fi for setup by phone (wifi_setup.py). "save no" keeps it in memory only, so it can't
 # outlive a restart. Tested on the Pi 4: up in 4 s, and back on the home network 12 s after.
 HOTSPOT, HOTSPOT_IP = "blockp-setup", "10.42.0.1"
+TRIAL = "blockp-trial"                               # see _new_password
 
 
 async def hotspot_start(ssid: str, password: str) -> bool:

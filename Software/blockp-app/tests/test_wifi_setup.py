@@ -287,3 +287,17 @@ def test_a_hotspot_left_by_a_crash_is_removed(sign, nmcli, monkeypatch):
 
 def test_guard_still_checks_the_setup_page_address():
     assert guard.host_ok(hw.HOTSPOT_IP) and guard.origin_ok(f"http://{hw.HOTSPOT_IP}", hw.HOTSPOT_IP)
+
+
+@pytest.mark.parametrize("up,ok", [("Error: Connection activation failed: Secrets were required, but not provided", False), ("Connection successfully activated", True)])
+def test_a_wrong_password_never_replaces_the_saved_one(nmcli, up, ok):
+    calls, answers = nmcli
+    answers.update({"NAME,TYPE": "My Home:802-11-wireless\n", "802-11-wireless.ssid": "Home\n", "con up": up,
+                    "UUID,TYPE,NAME,ACTIVE": "old:802-11-wireless:My Home:no\nnew:802-11-wireless:Home:yes\n"})
+    got, message = asyncio.run(hw.wifi_connect("Home", "some password"))
+    assert got is ok and (ok or message.startswith("Wrong password"))
+    changed = [c for c in calls if "modify" in c or "delete" in c]
+    assert all(hw.TRIAL in c for c in changed if "modify" in c) and not any("connect" in c for c in calls)
+    assert (("nmcli", "con", "delete", "uuid", "old") in changed) is ok                  # only once the new one works
+    assert not any("My Home" in c for c in changed)
+    assert ("nmcli", "con", "delete", "id", hw.TRIAL) in changed
