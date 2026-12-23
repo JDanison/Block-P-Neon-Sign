@@ -133,7 +133,8 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
         <tr><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 13</td><td>Same, for the lower section</td></tr>
         <tr><td><code>cover_upper</code></td><td>Black</td><td>309 × 261 × 24</td><td>Back panel, wall keyholes, Pi and board mounts</td></tr>
         <tr><td><code>cover_lower</code></td><td>Black</td><td>111 × 109 × 15</td><td>Back panel for the stem and foot</td></tr>
-        <tr><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 16 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
+        <tr><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 22 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
+        <tr><td><code>speaker_mounts</code></td><td>Black</td><td>50 × 24 × 18</td><td>4 feet and 4 caps that hold the speakers by their rear tabs</td></tr>
         <tr><td><code>stem_splice</code></td><td>Black</td><td>25 × 40 × 4</td><td>Joins the two shell sections inside the stem</td></tr>
         <tr><td><code>audio_strap</code></td><td>Black</td><td>45 × 12 × 3</td><td>Holds the USB dongle in its cradle</td></tr>
         <tr><td><code>jack_strap</code></td><td>Black</td><td>38 × 12 × 3</td><td>Holds the DC jack in its pocket on the lower cover</td></tr>
@@ -188,7 +189,7 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
     <div class="stack">
       <h2>Small hardware</h2>
       <ul>
-        <li>46 M3 × 10 mm self-tapping screws, the only screw size in the sign</li>
+        <li>50 M3 × 10 mm self-tapping screws, the only screw size in the sign</li>
         <li>10 small zip ties, 3.6 mm wide or narrower, for the 10 clips on the back cover</li>
         <li>2 wall screws with heads under 9 mm, shafts under 5 mm</li>
         <li>Wire for 33 corner jumpers, 3 at each of 11 corners. Use stranded 26 AWG, because the strip's power passes through these jumpers, and 28 AWG at the tight corner under the top-left notch</li>
@@ -227,7 +228,7 @@ const GROUPS = [
   {id:'shell', label:'Shell', match:p=>p.name.startsWith('shell')},
   {id:'diffuser', label:'Diffuser', match:p=>p.name.startsWith('diffuser')},
   {id:'cover', label:'Back covers', match:p=>p.name.startsWith('cover')},
-  {id:'hardware', label:'Clamps', match:p=>p.name.startsWith('screen_clip')||p.name==='stem_splice'||p.name==='audio_strap'||p.name==='jack_strap'||p.name.startsWith('pi_bracket')},
+  {id:'hardware', label:'Clamps', match:p=>p.name.startsWith('screen_clip')||p.name==='stem_splice'||p.name==='audio_strap'||p.name==='jack_strap'||p.name.startsWith('pi_bracket')||p.name.startsWith('speaker_')},
   {id:'screen', label:'Screen', match:p=>p.name.startsWith('Screen')},
   {id:'inside', label:'Electronics', match:p=>p.kind==='part'||p.kind==='led'},
   {id:'wires', label:'Wires', match:()=>false},
@@ -247,7 +248,7 @@ function explodeOffset(p){
   if(p.name.startsWith('pi_bracket')) return [0,0,-70];
   if(p.name.startsWith('Screen')) return [0,0,-14];
   if(STRIPS.includes(p.name)) return [0,0,55];
-  if(p.name.startsWith('Speaker')) return [0,-8,-60];
+  if(p.name.startsWith('Speaker ')||p.name==='speaker_feet'||p.name==='speaker_caps') return [0,-8,-60];
   if(p.name==='Power jack') return [0,0,-60];
   if(COVER_MOUNTED.includes(p.name)) return [0,0,-100];
   return [0,0,0];
@@ -358,9 +359,9 @@ try{
      tips:['Solder long leads to both strip ends and feed them through the two holes at the inside corner by the stem.','Test the strip now, before the diffuser goes on. The diffusers are glued, so this is the last easy chance to fix a joint.']},
     {title:'Glue on the diffusers',text:'Fit both diffuser sections over the LED channel and glue them along the overlap.',
      add:['diffuser_upper','diffuser_lower'],from:{diffuser_upper:[0,0,90],diffuser_lower:[0,0,90]},dir:FRONT,dist:1.0},
-    {title:'Fit the speakers',text:'Turn the shell face down again. Slide each speaker in from the back, with the drivers facing the grille and the front tabs under the pads. Then screw down the two rear tabs with M3 × 10 mm screws.',
-     add:['Speaker left','Speaker right'],from:{'Speaker left':[0,0,-90],'Speaker right':[0,0,-90]},dir:new THREE.Vector3(.1,.75,-1),dist:.72,focus:[196,186,0],
-     tips:['Do this before the screen. A short screwdriver can reach down inside while the space is empty.']},
+    {title:'Fit the speakers',text:'Turn the shell face down again. On the bench, screw a foot under both rear tabs of each speaker, with a cap over the wide hole. The slotted end of the foot points the way the drivers face. Slide each speaker in from the back, drivers facing the grille and front tabs under the pads. Then screw each foot to the end of the rib under the speaker. That takes 8 M3 × 10 mm screws in all.',
+     add:['Speaker left','Speaker right','speaker_feet','speaker_caps'],from:{'Speaker left':[0,0,-90],'Speaker right':[0,0,-90],speaker_feet:[0,0,-90],speaker_caps:[0,0,-90]},dir:new THREE.Vector3(.1,.75,-1),dist:.72,focus:[196,186,0],
+     tips:['All 4 of the last screws go in straight from the back.','Before tightening them, press each speaker down so it rests flat on its ribs. The slots allow for small size differences.','If a speaker buzzes, stick a thin strip of foam tape between its front tabs and the pads.']},
     {title:'Fit the screen',text:'Set the screen in from the back, rotated 180° so its ports face down. Screw on the 4 corner clips with M3 × 10 mm screws.',
      add:['Screen','Screen board','Screen ports','Screen ribbon','screen_clip_top_left','screen_clip_top_right','screen_clip_bottom_left','screen_clip_bottom_right'],
      from:{Screen:[0,0,-90],'Screen board':[0,0,-90],'Screen ports':[0,0,-90],'Screen ribbon':[0,0,-90],screen_clip_top_left:[0,0,-50],screen_clip_top_right:[0,0,-50],screen_clip_bottom_left:[0,0,-50],screen_clip_bottom_right:[0,0,-50]},dir:BACK,dist:1.0,

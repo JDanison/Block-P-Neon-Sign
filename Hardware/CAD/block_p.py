@@ -46,7 +46,6 @@ FRONT_SKIN = 2.0          # no blind hole may come closer than this to the front
 PILOT_HOLE = 2.7          # confirm with the test coupon. Too small is what cracks posts
 PILOT_DEPTH = 8.0         # 1 mm past the longest thread, so the tip never bottoms out
 BOSS_D = 10.0             # leaves 3.65 mm of wall around the pilot
-SPEAKER_BOSS_D = 11.6     # these posts print sideways, so they get extra wall
 SCREW_LEN = 10.0
 CLIP_RISE = 4.0           # clip posts stand this far behind the panel, for more thread
 CLEAR_HOLE = 3.4          # free fit for the screw through the part being clamped
@@ -85,7 +84,10 @@ SCREEN_BOARD_Z = 45.0     # rear face of the screen's circuit board
 # Other parts
 SPK_L, SPK_W, SPK_T = 100.0, 45.0, 21.0  # QCCAN 8 ohm 5 W. Three sellers of this part agree on 100 x 45 x 21
 SPK_HOLE_L, SPK_HOLE_W = 92.0, 36.0      # mounting hole spacing, from the listings
-SPK_EAR_Y0, SPK_EAR_Y1 = 2.0, 4.5        # WRONG until measured: photos show the tabs roughly 8 to 12 mm back
+SPK_EAR_Y0, SPK_EAR_Y1 = 10.3, 12.6      # tabs, back from the speaker face. Read from a side photo, good to 0.6 mm
+SPK_EAR_HOLE = 6.5                       # read from photos. Too wide for an M3 head, so printed caps cover it
+SPK_NOTCH = 8.8                          # corner notches, from photos. Their inner corners are rounded
+SPK_NOTCH_R = 4.5
 SPK_CHIMNEY = 9.0                        # gap from the grille wall up to the speaker face
 # Raspberry Pi 4B positions are from the official mechanical drawing, with the board
 # corner at PI_X, PI_Y. The GPIO header faces up the sign and the USB ports face right.
@@ -184,6 +186,13 @@ SPK_Z0 = COVER + 1.5
 SPK_Z1 = SPK_Z0 + SPK_W
 SPK_ZC = (SPK_Z0 + SPK_Z1) / 2
 SPK_REAR_Z = SPK_ZC - SPK_HOLE_W / 2
+# Each speaker end rests on a rib. A foot screwed to each rear tab then screws to the end of the rib
+# from the back, through a slot that takes up 0.8 mm of error in the tab position either way.
+FOOT_HALF = 3.9                          # half the foot's width, inside the speaker's corner notch
+FOOT_SEAT_Z = SPK_REAR_Z + 4.0           # rear end of the rib, where the foot seats
+FOOT_SCREW_Y = BAND_Y + WALL + 4.3
+FOOT_CAP_T = 1.8
+SPK_FEET = [(cx + out * SPK_HOLE_L / 2, out) for cx in SPK_CENTERS for out in (-1, 1)]
 
 AUDIO_STRAP_XS = (AUDIO_X - 6.0, AUDIO_X + AUDIO_W + 5.5)
 AUDIO_STRAP_Y = AUDIO_Y + 26.0
@@ -237,7 +246,7 @@ def vent_slots():
         if all(abs(y - c) > 8 for c in left_y):
             slots["left"].append(y)
         y += 10
-    slots["under"] = [94.0, 99.0, 189.2, 203.2]
+    slots["under"] = [302.8]      # the speaker ribs fill the rest of this wall
     slots["foot"] = [x for x in (18.0, 26.0, 34.0, 42.0, 72.0, 80.0, 88.0, 96.0)]
     lower = [q[1] for q in SCREWS_LOWER + SCREWS_UPPER]
     y = 84.0
@@ -297,13 +306,14 @@ def front_shell():
     keep = [cyl(x, y, BOSS_D, COVER, DEPTH) for x, y in SCREWS_UPPER + SCREWS_LOWER]
     keep += [cyl(x, y, BOSS_D, PANEL_Z0 - CLIP_RISE, DEPTH) for x in CLAMP_XS for y in (CLAMP_TOP_Y, CLAMP_BOTTOM_Y)]
     keep += [cyl(x, y, BOSS_D, SPLICE_Z1, DEPTH) for x in SPLICE_XS for y in SPLICE_YS]
-    for cx in SPK_CENTERS:
-        for x in (cx - SPK_HOLE_L / 2, cx + SPK_HOLE_L / 2):
-            # Rear tabs screw down onto posts. Front tabs hook under pads on the front wall.
-            keep.append(Pos(x, BAND_Y + WALL / 2 + SPK_CHIMNEY / 2, SPK_REAR_Z) * Rot(90, 0, 0) * Cylinder(SPEAKER_BOSS_D / 2, SPK_CHIMNEY + WALL))
-            # The pads stop 1.5 mm short of the speaker's body, so one that runs up to 3 mm long still slides in.
-            out = 1 if x > cx else -1
-            keep.append(box(min(x - 3.5 * out, x + 5 * out), max(x - 3.5 * out, x + 5 * out), SPK_Y0 + SPK_EAR_Y1 + 0.4, SPK_Y0 + SPK_EAR_Y1 + 3.4, DEPTH - FRONT - 9, DEPTH))
+    for x, out in SPK_FEET:
+        # The rib carries the speaker's face. The pad above the front tab stops the speaker from lifting.
+        a, b = sorted((x - 4.1 * out, x + 3.9 * out))
+        keep.append(box(a, b, BAND_Y, SPK_Y0, FOOT_SEAT_Z, DEPTH))
+        a, b = sorted((x - 3.5 * out, x + 5 * out))
+        z0, y0, y1 = SPK_Z1 - SPK_NOTCH + 0.5, SPK_Y0 + SPK_EAR_Y1 + 0.7, SPK_Y0 + SPK_EAR_Y1 + 3.7
+        corner = Polygon((x - 3.6 * out, z0 - 0.1), (x + 0.9 * out, z0 - 0.1), (x - 3.6 * out, z0 + 4.4), align=None)   # clears the rounded notch
+        keep.append(box(a, b, y0, y1, z0, DEPTH) - Pos(0, y0, 0) * Rot(90, 0, 0) * extrude(corner, amount=30, both=True))
     cavity -= union(keep)
     shell = solid - cavity
 
@@ -311,9 +321,7 @@ def front_shell():
     holes += [cyl(x, y, PILOT_HOLE, PANEL_Z0 - CLIP_RISE - 1, PANEL_Z0 - CLIP_RISE + PILOT_DEPTH) for x in CLAMP_XS for y in (CLAMP_TOP_Y, CLAMP_BOTTOM_Y)]
     holes += [cyl(x, y, PILOT_HOLE, SPLICE_Z1 - 1, SPLICE_Z1 + PILOT_DEPTH) for x in SPLICE_XS for y in SPLICE_YS]
 
-    for cx in SPK_CENTERS:
-        for x in (cx - SPK_HOLE_L / 2, cx + SPK_HOLE_L / 2):
-            holes.append(Pos(x, SPK_Y0 - PILOT_DEPTH / 2 + 0.5, SPK_REAR_Z) * Rot(90, 0, 0) * Cylinder(PILOT_HOLE / 2, PILOT_DEPTH + 1))
+    holes += [cyl(x, FOOT_SCREW_Y, PILOT_HOLE, FOOT_SEAT_Z - 1, FOOT_SEAT_Z + PILOT_DEPTH) for x, _ in SPK_FEET]
 
     holes.append(box(SCREEN_X - WINDOW_W / 2, SCREEN_X + WINDOW_W / 2, SCREEN_Y - WINDOW_H / 2,
                      SCREEN_Y + WINDOW_H / 2, DEPTH - FRONT - 1, DEPTH + 1))
@@ -571,22 +579,79 @@ def jack_strap():
 
 
 def speaker(cx, cable_side):
-    """Speaker from product photos: notched body, corner tabs and two 40 mm drivers."""
-    n, hl, hw = 9.0, SPK_L / 2, SPK_W / 2
+    """Speaker from photos: notched body, corner tabs and two 40 mm drivers. The body is modeled full size
+    all the way back, though the real one steps in slightly at the rear."""
+    n, hl, hw = SPK_NOTCH, SPK_L / 2, SPK_W / 2
     outline = [(-hl + n, -hw), (hl - n, -hw), (hl - n, -hw + n), (hl, -hw + n), (hl, hw - n), (hl - n, hw - n),
                (hl - n, hw), (-hl + n, hw), (-hl + n, hw - n), (-hl, hw - n), (-hl, -hw + n), (-hl + n, -hw + n)]
-    body = prism(outline, 0, 15) + box(-hl, hl, -hw + 5, hw - 5, 15, SPK_T)
+    body = prism(outline, 0, SPK_T)
+    inner = [e for e in body.edges().filter_by(Axis.Z)
+             if abs(abs(e.center().X) - (hl - n)) < 0.01 and abs(abs(e.center().Y) - (hw - n)) < 0.01]
+    body = fillet(inner, SPK_NOTCH_R)
     for sx in (-1, 1):
         body -= cyl(sx * 24, 0, 40, -1, 2.2)
         body += cyl(sx * 24, 0, 37, 2, 3)
         for sy in (-1, 1):
             x, y = sx * SPK_HOLE_L / 2, sy * SPK_HOLE_W / 2
-            ear = cyl(x, y, 8, SPK_EAR_Y0, SPK_EAR_Y1) + box(min(x, sx * (hl - n)), max(x, sx * (hl - n)), y - 3, y + 3, SPK_EAR_Y0, SPK_EAR_Y1)
-            body += ear - cyl(x, y, 3.4, SPK_EAR_Y0 - 1, SPK_EAR_Y1 + 1)
+            x0, x1 = sorted((sx * (hl - n - 0.1), sx * (hl - 0.4)))
+            y0, y1 = sorted((sy * (hw - n - 0.1), sy * (hw - 0.4)))
+            body += box(x0, x1, y0, y1, SPK_EAR_Y0, SPK_EAR_Y1) - cyl(x, y, SPK_EAR_HOLE, SPK_EAR_Y0 - 1, SPK_EAR_Y1 + 1)
     body += cyl(-24, 0, 25, 1.4, 2.2)
     body += Pos(24, 0, 10.8) * Sphere(10.2)
     body += Pos(cable_side * (hl + 0.5), 9 * cable_side, 11) * Rot(0, 90, 0) * Cylinder(1.6, 1)
     return Pos(cx, SPK_Y0, SPK_ZC) * Rot(-90, 0, 0) * body
+
+
+def cyl_y(x, z, d, y0, y1):
+    return Pos(x, (y0 + y1) / 2, z) * Rot(90, 0, 0) * Cylinder(d / 2, y1 - y0)
+
+
+def rounded_y(x, y0, y1, z0, z1):
+    """A foot-width block with its long edges rounded."""
+    block = box(x - FOOT_HALF, x + FOOT_HALF, y0, y1, z0, z1)
+    return fillet(block.edges().filter_by(Axis.Y), 3.2)
+
+
+def speaker_foot(x):
+    """Stands under a rear tab. The tab screws down into its top, and a U-slot takes the screw into the rib."""
+    top, z0, z1 = SPK_Y0 + SPK_EAR_Y0, SPK_REAR_Z - 4, FOOT_SEAT_Z
+    y0, y1 = BAND_Y + WALL + 1, SPK_Y0 - 0.9
+    part = box(x - 3.6, x + 3.6, y0, y1 + 0.01, z1 - CLAMP_T, z1)
+    slope = Polygon((z1 - CLAMP_T, y1), (z1, y1), (z1, y1 + 4), (z0, y1 + 4), align=None)       # prints without supports
+    part += Pos(x + FOOT_HALF, 0, 0) * Rot(0, -90, 0) * extrude(slope, amount=2 * FOOT_HALF)
+    part += box(x - FOOT_HALF, x + FOOT_HALF, y1 + 3.99, top, z0, z1)
+    # Round the sides that sit in the speaker's rounded notch
+    part &= box(x - 5, x + 5, y0 - 1, y1, z0 - 1, z1 + 1) + rounded_y(x, y1 - 0.01, top, z0, z1)
+    part -= cyl(x, FOOT_SCREW_Y + 0.8, CLEAR_HOLE, z1 - CLAMP_T - 1, z1 + 1)
+    part -= box(x - CLEAR_HOLE / 2, x + CLEAR_HOLE / 2, y0 - 1, FOOT_SCREW_Y + 0.8, z1 - CLAMP_T - 1, z1 + 1)
+    return part - cyl_y(x, SPK_REAR_Z, PILOT_HOLE, top - PILOT_DEPTH, top + 1)
+
+
+def speaker_cap(x):
+    """Flat cap over a tab's wide hole. Its loose spigot leaves 0.5 mm of float for the notch size."""
+    y0 = SPK_Y0 + SPK_EAR_Y1
+    part = rounded_y(x, y0, y0 + FOOT_CAP_T, SPK_REAR_Z - 4, SPK_REAR_Z + 4)
+    part += cyl_y(x, SPK_REAR_Z, SPK_EAR_HOLE - 1.1, y0 - 1.5, y0 + 0.01)
+    return part - cyl_y(x, SPK_REAR_Z, CLEAR_HOLE, y0 - 2, y0 + FOOT_CAP_T + 1)
+
+
+def speaker_feet():
+    return Compound(children=[speaker_foot(x) for x, _ in SPK_FEET])
+
+
+def speaker_caps():
+    return Compound(children=[speaker_cap(x) for x, _ in SPK_FEET])
+
+
+def speaker_mount_plate():
+    """The 4 feet and 4 caps stood up on the bed, ready to print as one file."""
+    items = []
+    for i in range(4):
+        foot, cap = Rot(90, 0, 0) * speaker_foot(0), Rot(-90, 0, 0) * speaker_cap(0)
+        for shape, y in ((foot, 0), (cap, 16)):
+            low = shape.bounding_box().min
+            items.append(Pos(i * 14 - low.X, y - low.Y, -low.Z) * shape)
+    return Compound(children=items)
 
 
 def audio_dongle():
@@ -618,7 +683,8 @@ def screw_report():
         ("Back covers to shell", 22, COVER, BOSS_D),
         ("Screen clips", 4, CLAMP_T, BOSS_D),
         ("Stem splice", 4, 4.0, BOSS_D),
-        ("Speaker rear tabs", 4, SPK_EAR_Y1 - SPK_EAR_Y0, SPEAKER_BOSS_D),
+        ("Speaker tabs to feet", 4, FOOT_CAP_T + SPK_EAR_Y1 - SPK_EAR_Y0, 2 * FOOT_HALF),
+        ("Speaker feet to ribs", 4, CLAMP_T, 8.0),
         ("USB dongle strap", 2, 3.0, BOSS_D),
         ("DC jack strap", 2, 3.0, BOSS_D),
         ("Pi brackets", 4, PI_BRACKET_T, BOSS_D),
@@ -1059,6 +1125,7 @@ SCREEN_GROUP = {"Screen", "Screen board", "Screen ports", "Screen ribbon", "Scre
 MOUNTED = {("Screen", "shell_upper"), ("Screen", "screen_clip_top_left"), ("Screen", "screen_clip_top_right"),
            ("Screen", "screen_clip_bottom_left"), ("Screen", "screen_clip_bottom_right"),
            ("Speaker left", "shell_upper"), ("Speaker right", "shell_upper"),
+           ("Speaker left", "speaker_feet"), ("Speaker right", "speaker_feet"), ("Speaker left", "speaker_caps"), ("Speaker right", "speaker_caps"),
            ("USB audio dongle", "cover_upper"), ("USB audio dongle", "audio_strap"), ("USB audio dongle", "USB cable socket"),
            ("USB audio dongle", "Speaker plug"), ("Level shifter board", "Level shifter parts"), ("Converter", "cover_upper"), ("Level shifter board", "cover_upper"),
            ("Power jack", "cover_lower"), ("Power jack", "jack_strap"),("Pi case bottom", "cover_upper"), ("Pi brass spacers", "pi_bracket_left"),
@@ -1130,6 +1197,9 @@ def main():
         "pi_bracket_left": (brackets[0], "print", "body", "back"),
         "pi_bracket_low": (brackets[1], "print", "body", "back"),
         "pi_bracket_high": (brackets[2], "print", "body", "back"),
+        "speaker_feet": (speaker_feet(), "print", "body", "back"),
+        "speaker_caps": (speaker_caps(), "print", "body", "back"),
+        "speaker_mounts": (speaker_mount_plate(), "plate", "body", "back"),
         "test_body_corner": (shell & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "body", "front"),
         "test_screw_holes": (screw_coupon(), "test", "body", "back"),
         "test_diffuser_corner": (ring & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "diffuser", "front"),
@@ -1153,7 +1223,8 @@ def main():
         placed = Pos(-low.X, -low.Y, -low.Z) * placed
         color = "white" if material == "diffuser" else "black"
         folder = "print/test_pieces" if kind == "test" else f"print/{color}"
-        export_stl(placed, str(OUT / folder / f"{color.upper()}_{name}.stl"), tolerance=0.02, angular_tolerance=0.15)
+        if name not in ("speaker_feet", "speaker_caps"):      # these print together, as speaker_mounts
+            export_stl(placed, str(OUT / folder / f"{color.upper()}_{name}.stl"), tolerance=0.02, angular_tolerance=0.15)
         if kind == "print":
             export_step(shape, str(OUT / "step" / f"{name}.step"))
             export_stl(shape, str(OUT / "viewer" / f"{name}.stl"), tolerance=0.2, angular_tolerance=0.6)

@@ -79,7 +79,7 @@ Done in software and tested on a computer; not yet on the Pi, and not yet tried 
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
 2. Print the test pieces in `Hardware/CAD/print/test_pieces` to check the diffuser and screw hole size.
-3. Measure how far the speakers' screw tabs sit from the front face, then redo the speaker mounts in the CAD. The upper shell waits on this. Measure the USB dongle too. The screen board is done, from ruler photos.
+3. Print `BLACK_speaker_mounts.stl` and try it on a speaker before printing the upper shell. Measure the USB dongle, then update the CAD model. The screen board and speaker tabs are done, from ruler photos.
    Also run `python Software/deploy.py` so the Pi has the 200-LED layout before the strip is wired.
 4. Order the remaining parts in `Hardware/BOM.md`.
 5. Wire the LED strip and install its driver.

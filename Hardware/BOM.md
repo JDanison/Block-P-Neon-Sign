@@ -17,7 +17,7 @@ Only the screen's details come from the maker. Other details are seller listings
 | [chenyang flat HDMI to micro-HDMI cable](https://www.amazon.com/dp/B01367WEI4) | 0.2 m, straight plugs at both ends | The CAD uses straight plugs at both ends. If the listing offers angled versions, pick the straight one |
 | USB-A to side-angle USB-C cable | About 1 ft, straight USB-A, side-angle USB-C, must carry data | For touch. A side-angle plug turns the cable flat along the screen board. The CAD route is 259 mm between the plugs, so 6 in is too short |
 | [Geekworm N300 heatsink case](https://www.amazon.com/dp/B07X5Y81C6) | 16 mm thick, for Pi 4 | Cools the Pi with no fan |
-| [Glvaner M3 x 10 mm self-tapping screws, 100 pack](https://www.amazon.com/dp/B09NPL4P9W) | 304 stainless steel, pan washer head | Uses 46 |
+| [Glvaner M3 x 10 mm self-tapping screws, 100 pack](https://www.amazon.com/dp/B09NPL4P9W) | 304 stainless steel, pan washer head | Uses 50 |
 | [PATIKIL perfboard, 24 pack](https://www.amazon.com/dp/B0CBPRBRTT) | 1.2 x 1.2 in | Holds the level shifter |
 | [eSUN Lithophane White PLA+, 1 kg](https://www.amazon.com/dp/B0D7PZS1VV) | LED diffuser | Translucent white. Test with your strip first |
 | [FCOB WS2812B strip, 6.56 ft](https://www.amazon.com/dp/B0FL7GKGVM) | 5V, 160 LEDs/m, 5 mm wide | The sign's LED outline: 200 LEDs, about 1.3 m. Check where its cut marks are; the CAD assumes every LED (6.25 mm) |
