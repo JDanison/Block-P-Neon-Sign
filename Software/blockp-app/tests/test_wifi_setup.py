@@ -16,6 +16,7 @@ class Radio:
     def __init__(self, monkeypatch, saved=True, kind="beside"):
         self.on, self.log, self.kind, self.right, self.delay, self.broken = "Home" if saved else None, [], kind, "rightpass", 0, False
         self.before, self.channel, self.answers = "uuid-home" if saved else None, None, []
+        self.hold = None                              # an Event: joining takes until it's set
         for name in ("wifi_active", "wifi_scan", "hotspot_start", "hotspot_stop", "wifi_connect", "wifi_up"):
             monkeypatch.setattr(hw, name, getattr(self, name))
         monkeypatch.setattr(wifi_setup, "READ_SECONDS", 0.05)
@@ -47,7 +48,7 @@ class Radio:
     async def wifi_connect(self, ssid, password="", hidden=False, spot=None):
         assert (spot[0] if spot else None) == self.channel, "tried on another channel than the temporary Wi-Fi's"
         self.log.append(("join", ssid, password, hidden, spot))
-        await asyncio.sleep(self.delay or 0.02)
+        await (self.hold.wait() if self.hold else asyncio.sleep(self.delay or 0.02))
         if self.answers:
             return False, self.answers.pop(0)
         if password == self.right:
@@ -99,6 +100,7 @@ async def ask_file(http, url):
 
 def test_the_whole_trip(sign, monkeypatch, remote):
     radio = Radio(monkeypatch)
+    monkeypatch.setattr(wifi_setup, "SEE_SECONDS", 1.5)
 
     async def go():
         async with running() as (http, base):
@@ -125,8 +127,10 @@ def test_the_whole_trip(sign, monkeypatch, remote):
                 return (await ask(http, "GET", base + "/api/setup/networks", headers=H))[1]
 
             # On the same channel: a wrong password is told to the phone, which never lost the sign
+            radio.hold = asyncio.Event()
             assert await send("Near", "wrongpass") == (200, {"ok": True, "stays": True})
             assert (await poll())["status"] == "joining"
+            radio.hold.set()
             await until(lambda: status(sign) == "ready")
             assert "Wrong password" in (await poll())["message"] and sign.setup.state["phone"] == "page"
             assert len([x for x in radio.log if x[0] == "hotspot"]) == 1 and radio.channel == 11

@@ -109,7 +109,7 @@ class Setup:
                     joined, message = await hw.wifi_connect(ssid, password, spot=(channel, address))
                     if joined:
                         end = ("done", message)
-                        await self._show(*end, network=ssid)
+                        await self._show(*end, network=ssid, stays=True)
                         await asyncio.sleep(SEE_SECONDS)
                         break
                     if message.startswith("Wrong password"):
