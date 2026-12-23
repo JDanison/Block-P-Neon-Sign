@@ -70,16 +70,22 @@ STRIP_SEAM = 21.0                 # extra room at the two strip ends, so power w
 
 # Waveshare 8DP-CAPLCD
 PANEL_W, PANEL_H = 194.0, 119.0
-PANEL_T = 5.0             # from Waveshare's drawing, 11 mm including the rear board
+PANEL_T = 5.0             # from Waveshare's drawing, 11 mm including the rear board. Ruler photos agree (5.1)
+GLASS_T = 2.0             # the outer border is glass only. The display behind it is smaller, so there is a step
+MODULE_W, MODULE_H = 184.16, 114.66   # Waveshare's display outline, centered on the glass to about 0.5 mm
+CLIP_GRIP = 8.0           # clips reach this far in from the glass edge, past the step and onto the display
 PICTURE_W, PICTURE_H = 172.82, 108.24
-# The panel is rotated 180 degrees so its ports face down. Rear board positions are scaled
-# from Waveshare's interface photo: u and v are mm from the panel's corner in that photo.
+# The panel is rotated 180 degrees so its ports face down. Rear board positions are read from
+# ruler photos of the real screen (three photos, corrected for perspective, good to about 1 mm):
+# u and v are mm from the panel's lower-left corner as it hangs, seen from the front.
+SCREEN_STANDOFFS = [(45.5, 30.5), (148, 30.5), (45.5, 97), (148, 97), (79.5, 39), (138.5, 39), (79.5, 89), (138.5, 89)]
+STANDOFF_D, STANDOFF_H = 6.0, 3.2   # metal standoffs on the back of the board
 SCREEN_BOARD_Z = 45.0     # rear face of the screen's circuit board
 
 # Other parts
 SPK_L, SPK_W, SPK_T = 100.0, 45.0, 21.0  # QCCAN 8 ohm 5 W. Three sellers of this part agree on 100 x 45 x 21
 SPK_HOLE_L, SPK_HOLE_W = 92.0, 36.0      # mounting hole spacing, from the listings
-SPK_EAR_Y0, SPK_EAR_Y1 = 2.0, 4.5        # ASSUMED, tab position back from the speaker face
+SPK_EAR_Y0, SPK_EAR_Y1 = 2.0, 4.5        # WRONG until measured: photos show the tabs roughly 8 to 12 mm back
 SPK_CHIMNEY = 9.0                        # gap from the grille wall up to the speaker face
 # Raspberry Pi 4B positions are from the official mechanical drawing, with the board
 # corner at PI_X, PI_Y. The GPIO header faces up the sign and the USB ports face right.
@@ -633,12 +639,24 @@ def screen_clip(x, y):
     """Corner clip. The screw end stands on a raised post, and the tongue steps down onto the panel."""
     toward_center = 1 if x < SCREEN_X else -1
     x0, x1 = sorted((x - 7 * toward_center, x + 26 * toward_center))
+    # The inner edge must pass the glass border (about 2.2 mm) and land on the display behind it.
     # Option B's screen sits lower, so its bottom clips are trimmed to keep clear of the speakers
-    low = 6.5 if OPTION_B and y < SCREEN_Y else 8
-    ear = box(x0, x1, y - low, y + 8, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
+    if y < SCREEN_Y:
+        y0, y1 = y - (6.5 if OPTION_B else 8), PANEL_Y0 + CLIP_GRIP
+    else:
+        y0, y1 = PANEL_Y1 - CLIP_GRIP, y + 8
+    ear = box(x0, x1, y0, y1, PANEL_Z0 - CLIP_RISE - CLAMP_T, PANEL_Z0 - CLIP_RISE)
     t0, t1 = sorted((x + 6.5 * toward_center, x + 26 * toward_center))
-    tongue = box(t0, t1, y - low, y + 8, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
+    tongue = box(t0, t1, y0, y1, PANEL_Z0 - CLIP_RISE - 0.01, PANEL_Z0)
     return (ear + tongue) - cyl(x, y, CLEAR_HOLE, PANEL_Z0 - CLIP_RISE - CLAMP_T - 1, PANEL_Z0 - CLIP_RISE + 1)
+
+
+def screen_panel():
+    """Cover glass, with the smaller display bonded behind it."""
+    front = PANEL_Z0 + PANEL_T
+    glass = box(PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1, front - GLASS_T, front)
+    return glass + box(SCREEN_X - MODULE_W / 2, SCREEN_X + MODULE_W / 2, SCREEN_Y - MODULE_H / 2, SCREEN_Y + MODULE_H / 2,
+                       PANEL_Z0, front - GLASS_T + 0.01)
 
 
 def screen_uv(u, v):
@@ -646,19 +664,17 @@ def screen_uv(u, v):
 
 
 def screen_board():
-    x0, y0 = screen_uv(40.9, 28.3)
-    x1, y1 = screen_uv(150.4, 101.3)
+    x0, y0 = screen_uv(41.9, 27.0)
+    x1, y1 = screen_uv(151.4, 100.0)
     z0, z1 = SCREEN_BOARD_Z, SCREEN_BOARD_Z + 1.6
     board = box(x0, x1, y0, y1, z0, z1)
-    a0, a1 = screen_uv(40, 74.6), screen_uv(53.3, 91.7)
-    board -= box(a0[0], a1[0], a0[1], a1[1], z0 - 1, z1 + 1)
-    n0, n1 = screen_uv(73, 27), screen_uv(134, 34)
-    board -= box(n0[0], n1[0], n0[1], n1[1], z0 - 1, z1 + 1)
-    b0, b1 = screen_uv(135.5, 43), screen_uv(151, 78)
-    board -= box(b0[0], b1[0], b0[1], b1[1], z0 - 1, z1 + 1)
-    for u, v in ((45, 32), (146.5, 32), (45, 98), (146.5, 98), (77.5, 39.5), (136, 39.5), (77.5, 89), (136, 89)):
+    for u0, u1, v0, v1 in ((40, 55, 74.4, 90.4), (74.2, 143.3, 26, 35), (144.5, 152, 35, 78)):   # touch port, bottom ports, ribbon
+        a, b = screen_uv(u0, v0), screen_uv(u1, v1)
+        board -= box(a[0], b[0], a[1], b[1], z0 - 1, z1 + 1)
+    for u, v in SCREEN_STANDOFFS:
         x, y = screen_uv(u, v)
-        board -= cyl(x, y, 2.8, z0 - 1, z1 + 1)
+        board += cyl(x, y, STANDOFF_D, z0 - STANDOFF_H, z0)
+        board -= cyl(x, y, 2.8, z0 - STANDOFF_H - 1, z1 + 1)
     return board
 
 
@@ -666,30 +682,30 @@ def screen_ports():
     z1 = SCREEN_BOARD_Z
     parts = []
     # HDMI, power USB-C, touch USB-C, audio jack, chip, speaker and button headers, switch
-    x, y = screen_uv(108.5, 34.4)
+    x, y = screen_uv(109.6, 33.0)
     hdmi = box(x - 7.6, x + 7.6, y, y + 11, z1 - 3.6, z1)
     parts.append(hdmi - box(x - 6.9, x + 6.9, y - 1, y + 10, z1 - 3, z1 - 0.6))
-    x, y = screen_uv(129.7, 35)
+    x, y = screen_uv(130.7, 33.7)
     usb = box(x - 4.5, x + 4.5, y, y + 7.5, z1 - 3.2, z1)
     parts.append(usb - box(x - 3.7, x + 3.7, y - 1, y + 6.5, z1 - 2.7, z1 - 0.5))
-    x, y = screen_uv(53.3, 84.4)
+    x, y = screen_uv(53.3, 83.0)
     usb = box(x, x + 7.5, y - 4.5, y + 4.5, z1 - 3.2, z1)
     parts.append(usb - box(x - 1, x + 6.5, y - 3.7, y + 3.7, z1 - 2.7, z1 - 0.5))
-    x, y = screen_uv(86.5, 34.5)
+    x, y = screen_uv(87.5, 33.0)
     parts.append(box(x - 3.5, x + 3.5, y, y + 12, z1 - 5.5, z1))
-    x, y = screen_uv(68, 67)
+    x, y = screen_uv(69, 66)
     parts.append(box(x - 7.5, x + 7.5, y - 7.5, y + 7.5, z1 - 1.4, z1))
-    for u in (90, 102):
-        x, y = screen_uv(u, 98)
+    for u in (91, 103):
+        x, y = screen_uv(u, 98.5)
         parts.append(box(x - 4, x + 4, y - 3, y + 3, z1 - 3, z1))
     return union(parts)
 
 
 def screen_ribbon():
-    x0, y0 = screen_uv(135, 43)
-    x1, y1 = screen_uv(150, 88)
+    x0, y0 = screen_uv(143.5, 35)
+    x1, y1 = screen_uv(151, 88)
     flat = box(x0, x1, y0, y1, PANEL_Z0 - 0.3, PANEL_Z0)
-    c0, c1 = screen_uv(136.5, 78), screen_uv(148.5, 86)
+    c0, c1 = screen_uv(138.5, 78), screen_uv(150.5, 86)
     return flat + box(c0[0], c1[0], c0[1], c1[1], SCREEN_BOARD_Z - 2.4, SCREEN_BOARD_Z)
 
 
@@ -699,19 +715,19 @@ def screen_plugs():
     leaves along the board instead of standing off it."""
     zc = SCREEN_BOARD_Z - 1.8
     parts = []
-    x, y = screen_uv(108.5, 34.4)
+    x, y = screen_uv(109.6, 33.0)
     head = box(x - 6.7, x + 6.7, y - 4, y + 8, zc - 1.1, zc + 1.1)
     head += box(x - 8, x + 8, y - 22, y - 4, zc - 3.5, zc + 1.7)
     parts.append(head)
-    x, y = screen_uv(129.7, 35)
+    x, y = screen_uv(130.7, 33.7)
     collar = box(x - 3.6, x + 3.6, y - 4, y + 6, zc - 0.7, zc + 1.1)
     body = box(x - 5.5, x + 5.5, y - 22, y - 4, zc - 3.6, zc + 1.7)
     parts.append(collar + fillet(body.edges().filter_by(Axis.Y), 2) + Pos(x, y - 26, zc) * Rot(90, 0, 0) * Cylinder(2.4, 8))
-    x, y = screen_uv(53.3, 84.4)
+    x, y = screen_uv(53.3, 83.0)
     collar = box(x - 4, x + 6, y - 3.6, y + 3.6, zc - 0.7, zc + 1.1)                # USB-C tongue shell, in the port
     body = box(x - 15, x - 4, y - 6.5, y + 11, zc - 3.6, zc + 1.7)                  # side-angle housing, ASSUMED size
     body = fillet(body.edges().filter_by(Axis.Z), 2)
-    parts.append(collar + body + Pos(x - 9.5, y + 14.5, zc) * Rot(90, 0, 0) * Cylinder(1.9, 7))   # strain relief
+    parts.append(collar + body + Pos(x - 13, y + 14.5, zc) * Rot(90, 0, 0) * Cylinder(1.9, 7))   # strain relief, held 3 mm outward to pass the corner standoff
     return union(parts)
 
 
@@ -788,7 +804,7 @@ def converter():
 def stand_in_parts():
     shifter = level_shifter()
     items = {
-        "Screen": box(PANEL_X0, PANEL_X1, PANEL_Y0, PANEL_Y1, PANEL_Z0, PANEL_Z0 + PANEL_T),
+        "Screen": screen_panel(),
         "Screen board": screen_board(),
         "Screen ports": screen_ports(),
         "Screen ribbon": screen_ribbon(),
@@ -933,7 +949,7 @@ def wire_routes():
     # cross without touching: the right pair passes in front (higher z), the left pair behind.
     right_x, left_x = SPK_CENTERS[1] - SPK_L / 2 - 6.0, SPK_CENTERS[0] + SPK_L / 2 + 6.0
     sz = SCREEN_BOARD_Z - 1.8
-    pwr, tch, hdm = screen_uv(129.7, 35), screen_uv(53.3, 84.4), screen_uv(108.5, 34.4)
+    pwr, tch, hdm = screen_uv(130.7, 33.7), screen_uv(53.3, 83.0), screen_uv(109.6, 33.0)
     spk_y = SPK_Y0 + 11
     routes = [
         dict(name="12V in", colors=[ORG, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
@@ -969,8 +985,8 @@ def wire_routes():
              start=((usb_x, PI_Y + 9, t + 4), X, Z), end=((xc, socket_y, COVER + 7.3), Y, Z),
              via=[(climb_x, PI_Y + 9, t + 4), (loop_x, loop_y, COVER + 7.3), (xc, loop_y, COVER + 7.3)]),
         dict(name="Touch USB", colors=["#26262a"], od=4.0, bend=16, kind="USB cable", lead=1,
-             start=((usb_x, PI_Y + 9, t + 12), X, Z), end=((tch[0] - 9.5, tch[1] + 18, sz), Y, Z),
-             via=[(leg, PI_Y + 9, t + 12), (leg, 335, 33), (tch[0] - 9.5, 335, sz)]),
+             start=((usb_x, PI_Y + 9, t + 12), X, Z), end=((tch[0] - 13, tch[1] + 18, sz), Y, Z),
+             via=[(leg, PI_Y + 9, t + 12), (leg, 335, 33), (tch[0] - 13, 335, sz)]),
         dict(name="Speaker pair, right", colors=[RED, BLK], od=1.2, bend=4, kind="Speaker lead", offsets=[-0.7, 0.7], start_offsets=[-3, -1], lead=2,
              start=((xc, plug_y, COVER + 7.3), NY, X), end=((SPK_CENTERS[1] - SPK_L / 2 - 1, spk_y, SPK_ZC + 9), NX, Z),
              via=[(xc - 2, top + 3, 14), (right_x, top + 3, 14), (right_x, spk_y, SPK_ZC + 9)], end_lead=1),

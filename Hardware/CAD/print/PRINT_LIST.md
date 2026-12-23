@@ -6,6 +6,10 @@ Drag these STL files into Bambu Studio. They're already laid flat, and each file
 
 The model still uses estimated sizes for several parts, so print the test pieces first and wait to print the full sign until your parts are measured.
 
+**Don't print the upper shell yet.** It holds the speaker mounts, and photos show the speakers' screw tabs sit about 8 to 12 mm back from the front, not the 2 mm in the model. The mounts will change once that is measured.
+
+The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 mm. Older 33 x 16 mm clips are too short to hold the screen.
+
 ## Print first: `test_pieces`
 
 | File | Filament |
@@ -18,7 +22,7 @@ The model still uses estimated sizes for several parts, so print the test pieces
 
 | File | Qty | What it is | Notes |
 |---|---:|---|---|
-| `BLACK_shell_upper.stl` | 1 | Top of the sign | Left nozzle only. Use a smooth plate for a smooth face |
+| `BLACK_shell_upper.stl` | 1 | Top of the sign | On hold, see above. Left nozzle only. Use a smooth plate for a smooth face |
 | `BLACK_shell_lower.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
 | `BLACK_cover_upper.stl` | 1 | Back cover, upper | Left nozzle only |
 | `BLACK_cover_lower.stl` | 1 | Back cover, lower | |
