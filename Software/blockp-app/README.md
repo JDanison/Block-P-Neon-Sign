@@ -85,6 +85,7 @@ To change networks, go to **Settings**, then **Wi-Fi**, then **Change network**.
 3. The sign tries the password. Both screens say when it's connected, or that the password was wrong, and then the phone asks for it again.
 
 - **The phone stays connected meanwhile** if the sign's temporary Wi-Fi is on the same 2.4 GHz channel as the home Wi-Fi, because the Pi's radio can only be on one. The sign picks the channel of the Wi-Fi it was on, or else the strongest one nearby. For any other network, or a hidden one, it has to leave the phone to try the password, and says so. If the password was wrong, it comes back on that network's channel, so the next try keeps the phone.
+- **Back to 5 GHz:** once the phone has seen that it worked, the sign joins again without that limit, which takes a few seconds, so downloads aren't slowed.
 - **It starts by itself** only on a sign with no saved Wi-Fi and no network cable, about 20 seconds after starting.
 - **It closes** after 10 minutes without an answer, or with **Cancel**, and the sign goes back to the Wi-Fi it was on. It's never saved, so a restart or power cut ends it too.
 - **Its password** is random, new each time and shown only on the sign's screen. Phones on it get the setup page and nothing else of the sign's page, and no internet through it.
