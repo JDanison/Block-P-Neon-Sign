@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Block P setup</title>
+<!-- The only page on the sign's temporary Wi-Fi. It looks like the rest of the sign because it uses the same
+     app.css; phones there can load just that, the font, the icons and setup.js (LOOKS in wifi_setup.py) -->
+<link rel="preload" href="/ui/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ui/app.css">
+<style>
+  main { max-width: 520px; margin: 0 auto; padding: 0 20px calc(40px + env(safe-area-inset-bottom)); }
+  .sub { color: var(--text-2); font-size: 17px; line-height: 1.45; margin: -6px 0 18px; }
+  .rtitle { overflow-wrap: anywhere; }
+  .item { width: 100%; flex-wrap: nowrap; text-align: left; }
+  .item .k { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .item > .ic { font-size: 22px; color: var(--text-2); }
+  .item > .ic:first-child { color: var(--gold-hi); }
+  .item:active { background: var(--tile-hi); }
+  form { background: var(--tile); border-radius: var(--r-tile); padding: 20px; display: grid; gap: 16px; }
+  label { display: grid; gap: 8px; color: var(--text-2); font-size: 14px; font-weight: 600; }
+  .pw { position: relative; }
+  /* Same box for both, so showing the password doesn't move anything. 17 px also stops iPhones zooming in */
+  form input { width: 100%; padding: 15px 16px; font: inherit; font-size: 17px; font-weight: 400; color: #fff; background: rgba(255, 255, 255, .1);
+    border: 2px solid transparent; border-radius: 14px; outline: none; user-select: text; -webkit-user-select: text; }
+  form input:focus { border-color: var(--gold-hi); }
+  .pw input { padding-right: 58px; }
+  .eye { position: absolute; right: 4px; top: 4px; width: 50px; height: calc(100% - 8px); display: grid; place-items: center; font-size: 22px; color: var(--text-2); }
+  .btn.wide { width: 100%; justify-content: center; font-size: 17px; font-weight: 700; padding: 15px; }
+  .btn .spin { width: 20px; height: 20px; border-color: rgba(0, 0, 0, .25); border-top-color: #1a1408; }
+  .bad { color: #ff8a80; font-size: 15px; }
+  .note { background: rgba(255, 138, 128, .12); border-radius: 16px; padding: 14px 18px; margin-bottom: 16px; }
+  .bad:empty { display: none; }
+  .back { margin-top: 14px; }
+  .joining { text-align: center; padding-top: 34px; }
+  .joining .sub { margin-top: 0; }
+  .steps { text-align: left; margin-top: 10px; }
+  .steps .spin { width: 20px; height: 20px; }
+</style>
+</head>
+<body class="remote">
+<main>
+  <header class="rbar"><div class="brand"><img src="/ui/icons/icon-192.png" alt=""><b>Block P</b></div></header>
+  <div id="main"><p class="sub">Loading…</p></div>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script src="/ui/icons.js"></script>
+<script src="/ui/setup.js"></script>
+</body>
+</html>

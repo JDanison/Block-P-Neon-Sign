@@ -2,6 +2,7 @@
 (PipeWire), and system status. Slow commands run in the background and only the latest
 request is applied, so dragging a slider never queues up a backlog."""
 import asyncio, os, re, shutil, socket, subprocess, time
+from pathlib import Path
 
 ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{getattr(os, 'getuid', lambda: 1000)()}"),
            WAYLAND_DISPLAY=os.environ.get("WAYLAND_DISPLAY", "wayland-0"))
@@ -208,15 +209,22 @@ async def wifi_saved() -> list[dict]:
     saved = []
     for line in out.splitlines():
         f = _fields(line)
-        if len(f) >= 2 and f[1] == "802-11-wireless":
-            ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).strip()
+        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] not in (HOTSPOT, TRIAL):
+            ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).rstrip("\n")
+            ssid = _fields(ssid)[0] if ssid else ""
             saved.append({"name": f[0], "ssid": ssid or f[0]})
     return saved
 
 
-async def wifi_scan() -> dict:
-    out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list",
-                    "--rescan", "yes", timeout=30)
+async def wifi_scan(spots=None) -> dict:
+    """spots, if given, is filled with each network's 2.4 GHz channels for wifi_setup.py, strongest first."""
+    out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN", "dev", "wifi", "list",
+                    "ifname", "wlan0", "--rescan", "yes", timeout=30)
+    if spots is not None:
+        for f in sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 5 and f[1]), key=lambda f: -int(f[2] or 0)):
+            if f[4].isdigit() and 1 <= int(f[4]) <= 11:
+                found = spots.setdefault(f[1], [])
+                found += [int(f[4])] if int(f[4]) not in found else []
     saved = await wifi_saved()
     saved_ssids = {s["ssid"] for s in saved}
     nets = {}
@@ -234,14 +242,17 @@ async def wifi_scan() -> dict:
     return {"networks": networks, "saved": saved, "current": next((n["ssid"] for n in networks if n["connected"]), None)}
 
 
-async def wifi_connect(ssid: str, password: str = "", hidden: bool = False) -> tuple[bool, str]:
+async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot=None) -> tuple[bool, str]:
     """Join a network. Uses the saved profile if there is one and no new password was typed.
+    spot: the 2.4 GHz channel to stay on, while the hotspot is there too.
     Returns (ok, message). Never logs the password."""
     saved = {s["ssid"]: s["name"] for s in await wifi_saved()}
-    if ssid in saved and not password:
+    if spot or (ssid in saved and password):
+        out = await _try_password(saved.get(ssid), ssid, password, hidden, spot)
+    elif ssid in saved:
         out = await run("nmcli", "--wait", "40", "con", "up", "id", saved[ssid], timeout=50)
     else:
-        cmd = ["nmcli", "--wait", "40", "dev", "wifi", "connect", ssid]
+        cmd = ["nmcli", "--wait", "40", "dev", "wifi", "connect", ssid, "ifname", "wlan0"]
         if password:
             cmd += ["password", password]
         if hidden:
@@ -257,6 +268,134 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False) -> t
     if "no network with ssid" in low:
         return False, f"Couldn’t find {ssid}. Move closer or check the name."
     return False, "Couldn’t connect. Try again."
+
+
+async def _try_password(name, ssid, password, hidden, spot=None):
+    """Try a password on a profile that's only in memory until it has worked. "dev wifi connect" can't do two
+    things this can: leave the working password of a saved network (name) alone when the new one is wrong, and
+    stay on one channel (its "bssid" option didn't, on the Pi)."""
+    await run("nmcli", "con", "delete", "id", TRIAL)
+    if name:
+        await run("nmcli", "con", "clone", "--temporary", "id", name, TRIAL)
+    else:
+        await run("nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", "wlan0", "con-name", TRIAL, "autoconnect", "no",
+                  "ssid", ssid, *(["wifi-sec.key-mgmt", "wpa-psk"] if password else []))        # WPA2 and WPA3
+    changes = (["wifi-sec.psk", password] if password else []) + ["connection.autoconnect", "no"] + (["802-11-wireless.hidden", "yes"] if hidden else [])
+    if spot:
+        changes += ["802-11-wireless.band", "bg", "802-11-wireless.channel", str(spot)]
+    out = await run("nmcli", "con", "modify", "--temporary", "id", TRIAL, *changes)
+    if "Error" not in out:
+        out = await run("nmcli", "--wait", "40", "con", "up", "id", TRIAL, "ifname", "wlan0", timeout=50)
+    if "successfully activated" not in out:
+        await run("nmcli", "con", "delete", "id", TRIAL)
+        return out
+    await run("nmcli", "con", "modify", "id", TRIAL, "connection.id", ssid, "connection.autoconnect", "yes",     # saves it
+              *(["802-11-wireless.channel", "", "802-11-wireless.band", ""] if spot else []))
+    for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME,ACTIVE", "con", "show")).splitlines():
+        f = _fields(line)
+        if name and len(f) >= 4 and f[1] == "802-11-wireless" and f[2] == name and f[3] == "no":
+            await run("nmcli", "con", "delete", "uuid", f[0])
+    return out
+
+
+async def wifi_active():
+    """The UUID of the Wi-Fi connection in use, or None."""
+    for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME", "con", "show", "--active")).splitlines():
+        f = _fields(line)
+        if len(f) >= 3 and f[1] == "802-11-wireless" and f[2] != HOTSPOT:
+            return f[0]
+    return None
+
+
+async def wifi_up(uuid: str):
+    await run("nmcli", "--wait", "40", "con", "up", "uuid", uuid, timeout=50)
+
+
+async def wifi_needs_setup() -> bool:
+    """True for a sign with working Wi-Fi hardware, no saved network and no network cable."""
+    devs = [_fields(line) for line in (await run("nmcli", "-t", "-f", "TYPE,STATE", "dev")).splitlines()]
+    wifi = any(d[0] == "wifi" and d[1:] == ["disconnected"] for d in devs)
+    cable = any(d[0] == "ethernet" and d[1].startswith("connected") for d in devs if len(d) > 1)
+    return wifi and not cable and not await wifi_saved()
+
+
+# The temporary Wi-Fi for setup by phone (wifi_setup.py). "save no" keeps it in memory only, so it can't
+# outlive a restart. It runs on a second, virtual interface, so that phones can stay on it while wlan0 tries
+# their password. The Pi 4's radio only does both properly on one channel: tested there, a right password on
+# another channel failed, or was even reported as wrong.
+HOTSPOT, HOTSPOT_IP, HOTSPOT_IF = "blockp-setup", "10.42.0.1", "uap0"
+TRIAL = "blockp-trial"                               # see _try_password
+
+
+async def hotspot_start(ssid: str, password: str, channel: int = 6):
+    """None if it won't start, else "beside" (wlan0 can join a network on the same channel meanwhile) or
+    "alone" (it needs wlan0 itself, so it has to stop first)."""
+    await hotspot_stop()
+    beside = await _second_interface()
+    await run("nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", HOTSPOT_IF if beside else "wlan0",
+              "con-name", HOTSPOT, "autoconnect", "no",
+              "ssid", ssid, "mode", "ap", "802-11-wireless.band", "bg", "802-11-wireless.channel", str(channel),
+              "ipv4.method", "shared", "ipv4.addresses", HOTSPOT_IP + "/24", "ipv6.method", "disabled",
+              "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp",
+              "wifi-sec.psk", password)
+    up = ("nmcli", "--wait", "25", "con", "up", "id", HOTSPOT)
+    ok = "successfully activated" in await run(*up, timeout=30)
+    if not ok:                                       # some Pi models need this turned off (raspberrypi/trixie-feedback 29)
+        await run("nmcli", "con", "modify", "--temporary", HOTSPOT, "wifi-sec.pmf", "1")
+        ok = "successfully activated" in await run(*up, timeout=30)
+    await _no_forwarding()
+    return ("beside" if beside else "alone") if ok else None
+
+
+def _has_interface(name):
+    return Path("/sys/class/net", name).exists()
+
+
+async def _second_interface() -> bool:
+    await run("sudo", "-n", "iw", "dev", "wlan0", "interface", "add", HOTSPOT_IF, "type", "__ap")
+    if not _has_interface(HOTSPOT_IF):
+        return False
+    try:                                             # it needs an address of its own; +2 alone is taken by Wi-Fi Direct
+        first, rest = Path("/sys/class/net/wlan0/address").read_text().strip().split(":", 1)
+        await run("sudo", "-n", "ip", "link", "set", "dev", HOTSPOT_IF, "address", f"{int(first, 16) | 6:02x}:{rest}")
+    except (OSError, ValueError):
+        pass
+    # wlan0 stays idle until there's a password to try, or it would pull the radio to another channel
+    await run("nmcli", "dev", "set", "wlan0", "autoconnect", "no")
+    await run("nmcli", "--wait", "10", "dev", "disconnect", "wlan0", timeout=15)
+    for _ in range(20):
+        if f"{HOTSPOT_IF}:disconnected" in await run("nmcli", "-t", "-f", "DEVICE,STATE", "dev"):
+            return True
+        await asyncio.sleep(0.25)
+    await _remove_interface()
+    return False
+
+
+async def _remove_interface():
+    await run("sudo", "-n", "iw", "dev", HOTSPOT_IF, "del")
+    await run("nmcli", "dev", "set", "wlan0", "autoconnect", "yes")
+
+
+async def hotspot_stop() -> bool:
+    """True if there was one."""
+    was = HOTSPOT in (await run("nmcli", "-t", "-f", "NAME", "con", "show")).splitlines()
+    if was:
+        await run("nmcli", "--wait", "10", "con", "delete", "id", HOTSPOT, timeout=15)
+        await _no_forwarding()
+    if _has_interface(HOTSPOT_IF):
+        await _remove_interface()
+        was = True
+    return was
+
+
+async def wifi_any():
+    """Join whichever saved network is in range."""
+    await run("nmcli", "--wait", "40", "dev", "connect", "wlan0", timeout=50)
+
+
+async def _no_forwarding():
+    """NetworkManager lets a hotspot pass traffic on to other networks, and leaves that on afterwards."""
+    await run("sudo", "-n", "sysctl", "-q", "-w", "net.ipv4.ip_forward=0")
 
 
 async def wifi_forget(name: str):

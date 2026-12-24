@@ -65,6 +65,10 @@ for svc in blockp blockp-leds; do
   fi
 done
 [ $reload = 1 ] && sudo systemctl daemon-reload
+captive=/etc/NetworkManager/dnsmasq-shared.d/blockp.conf       # makes phones open the Wi-Fi setup page by themselves
+if ! cmp -s app/dnsmasq-setup.conf $captive; then
+  sudo install -D -m 644 app/dnsmasq-setup.conf $captive && echo "Installed the Wi-Fi setup page's address file"
+fi
 if [ -f app/pi-setup/blockp ] && ! cmp -s app/pi-setup/blockp /usr/local/bin/blockp; then
   sudo install -m 755 app/pi-setup/blockp /usr/local/bin/blockp && echo "Updated the blockp command"
 fi
@@ -115,7 +119,7 @@ def _add(tar, path, name):
     """Add a file with Linux permissions and line endings set here, not taken from this computer:
     Windows has no executable bit, and kiosk.sh must be executable or the screen stays blank."""
     data = path.read_bytes()
-    if name.endswith((".sh", ".service")) or name == "pi-setup/blockp":
+    if name.endswith((".sh", ".service", ".conf")) or name == "pi-setup/blockp":
         data = data.replace(b"\r\n", b"\n")
     info = tarfile.TarInfo(name)
     info.size, info.mode, info.mtime = len(data), 0o755 if name in EXECUTABLE else 0o644, int(path.stat().st_mtime)

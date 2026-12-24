@@ -90,7 +90,7 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   });
   await step('phone: a broken photo says why and changes nothing', async () => {
     await phone.setInputFiles('#idleFile', BROKEN);
-    await phone.waitForFunction(() => /read/.test(document.querySelector('#idleJob .hint').textContent));
+    await phone.waitForFunction(() => /couldn’t be read/.test(document.querySelector('#idleJob .hint').textContent));
     return await own() === 1 && await picked(phone) === photoId && await until(/^\/media\/idle\/u\w+\.jpg loaded/);
   });
   if (VIDEO !== '-') {

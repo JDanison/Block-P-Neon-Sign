@@ -1,7 +1,7 @@
 """Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
 library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
-sign from another website and checks that big actions wait for a tap on the sign, and idle.e2e.js picks,
-uploads and deletes idle screens. Skipped where Node or Playwright isn't installed."""
+sign from another website and checks that big actions wait for a tap on the sign, idle.e2e.js picks,
+uploads and deletes idle screens, and wifi_setup.e2e.js sets up the Wi-Fi from a phone. Skipped where Node or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
@@ -40,12 +40,22 @@ def _library(root: Path):
             Image.new("RGB", (64, 48), colour).save(d / f"p{i}.jpg")
 
 
+def _free_ports():
+    """A port that's free, with the next one up free too (see e2e/lockdown_server.py)."""
+    while True:
+        with socket.socket() as a, socket.socket() as b:
+            a.bind(("127.0.0.1", 0))
+            try:
+                b.bind(("127.0.0.1", a.getsockname()[1] + 1))
+            except (OSError, OverflowError):
+                continue
+            return a.getsockname()[1]
+
+
 def _run(tmp_path, script, args, at_least, server_py=APP / "server.py"):
     """Start a server, run the script with args(port), and check every line it reports."""
     _library(tmp_path)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    port = _free_ports()
     env = dict(os.environ, BLOCKP_DATA=str(tmp_path), BLOCKP_LIBRARY=str(tmp_path / "library"),
                BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
     server = subprocess.Popen([sys.executable, str(server_py)], cwd=APP, env=env,
@@ -83,3 +93,7 @@ def test_idle_screens_end_to_end(tmp_path):
     video = str(HERE / "e2e" / "clip.mp4") if shutil.which("ffmpeg") or os.environ.get("BLOCKP_E2E_REQUIRED") else "-"
     _run(tmp_path, "idle.e2e.js", lambda port: [str(port), str(tmp_path / "a.jpg"), video, str(tmp_path / "broken.jpg")],
          14, HERE / "e2e" / "lockdown_server.py")
+
+
+def test_wifi_setup_end_to_end(tmp_path):
+    _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 18, HERE / "e2e" / "wifi_setup_server.py")

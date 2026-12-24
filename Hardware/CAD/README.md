@@ -8,13 +8,13 @@ Double-click `block_p_viewer.html` to open it in a browser (needs internet for t
 
 ## Print it
 
-Drag the STL files into Bambu Studio. They're already laid flat, and every filename starts with its filament color and ends in `_A` or `_B`. `print/Option A` is the main version and `print/Option B` is the backup shape. Print from one folder only. The full list is in `print/PRINT_LIST.md`.
+Drag the STL files into Bambu Studio. They're already laid flat, and every filename starts with its filament color and ends in `_A` or `_B`. Print from `print/Option A`, the version John chose. `print/Option B` is an unused backup shape. The full list is in `print/PRINT_LIST.md`.
 
 Each option has three folders:
 
 - `black`: 15 files, for black filament
 - `white`: 2 files, for translucent white filament
-- `test_pieces`: print these 3 first to check the diffuser fit, glow and screw hole size
+- `test_pieces`: print the two corners first to check the diffuser's snap fit and glow. The screw hole piece is done: 2.8 mm fits best
 
 ## Files
 
@@ -43,8 +43,8 @@ python -m venv .venv
 
 The last line rebuilds `Design Process/block-p-sign.html`, the three-tab page that holds the renders, CAD, parts list and wiring in one link. Republish it after rebuilding.
 
-### Option B, the backup shape
+### Option B, an unused backup shape
 
-`block_p.py --option-b` builds an exact scale of the original look. Its print files go to `print/Option B`, and its STEP files and viewer meshes go to `option_b` (not kept in git). Its screen opening is 183.5 x 110.3 mm, which leaves about 1 mm around the picture at the top and bottom, and the sign is 373.8 mm tall. It has 198 LEDs, so `lights.py` and `ledd.py` need its count and outline if you choose it. Add `--option-b` to `assembly_check.py` too.
+John chose option A. `block_p.py --option-b` builds an exact scale of the original look. Its print files go to `print/Option B`, and its STEP files and viewer meshes go to `option_b` (not kept in git). Its screen opening is 183.5 x 110.3 mm, which leaves about 1 mm around the picture at the top and bottom, and the sign is 373.8 mm tall. It has 198 LEDs, so `lights.py` and `ledd.py` need its count and outline if you choose it. Add `--option-b` to `assembly_check.py` too.
 
 `block_p.py` reports each part's fit on the printer, collisions, the front face check, wire bend radii, zip-tie clips, wire clashes and the smallest gaps between parts.

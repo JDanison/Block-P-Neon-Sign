@@ -322,12 +322,67 @@ function wifiView() {
   const saved = (d?.saved || []).map(s => `<div class="item"><div class="k">${esc(s.ssid)}</div>
     <button class="btn danger" data-forget="${esc(s.name)}">${icon('trash-2')}Forget</button></div>`).join('');
   return `${status}
+    ${SCREEN ? `<div class="group" style="margin-top:18px"><button class="item net" data-act="wifiPhone">${icon('smartphone')}<div class="k">Set up with a phone<small>Scan a code and type the password there. The sign leaves its Wi-Fi meanwhile.</small></div>${icon('chevron-right')}</button></div>` : ''}
     ${SCREEN ? '' : '<p style="color:var(--text-2)">Your phone may lose its connection to the sign while it switches networks.</p>'}
     <div class="row" style="margin:26px 4px 12px"><h3 style="margin:0;flex:1">Networks nearby</h3>
       <button class="btn" data-act="wifiRefresh">${app.wifiLoading ? '<div class="spin" style="width:20px;height:20px"></div>' : icon('refresh-cw')}Refresh</button></div>
     <div class="group">${nets || `<div class="item"><div class="k" style="color:var(--text-2)">${app.wifiLoading ? 'Looking for networks…' : 'No networks found'}</div></div>`}
       <button class="item net" data-act="wifiOther">${icon('plus')}<div class="k">Other network…<small>For a network that hides its name</small></div>${icon('chevron-right')}</button></div>
     ${saved ? `<h3>Saved networks</h3><div class="group">${saved}</div>` : ''}<div style="height:20px"></div>`;
+}
+
+// Setup by phone (wifi_setup.py): the sign's screen shows a code for its own temporary Wi-Fi. Phones on
+// the normal Wi-Fi don't see this, since the sign has left it.
+let setupShown = null, setupPhone = null;
+let setupPick = null;                             // 'code' or 'help' after a tap on one of those buttons, until the phone gets further
+async function syncSetup() {
+  const s = app.state.wifi_setup;
+  if (s?.phone !== setupPhone) { setupPhone = s?.phone; setupPick = null; }
+  // Which picture the "ready" screen shows: the code, that the phone is on its way, or help with the page
+  const view = s?.status === 'ready' ? setupPick || (s.phone ? 'phone' : 'code') : '';
+  const key = SCREEN && s ? [s.status, s.message, s.network, view, view === 'phone' && s.phone].join('|') : null;
+  if (key === setupShown) return;
+  setupShown = key;
+  if (s?.status !== 'ready') setupPick = null;
+  let net = null;
+  if (key && s.status === 'ready') { try { net = await (await fetch('/api/setup')).json(); } catch { /* it just closed */ } }
+  if (key !== setupShown) return;                 // changed while that loaded
+  if (!key) { $('#setup')?.remove(); if (app.view === 'wifi') loadWifi(); return; }
+  if (s.status === 'ready' && !net) return;
+  const host = `${app.sys?.hostname || 'blockp'}.local`, btn = (label, to, cls = '') => `<button class="btn ${cls}" data-setup="${to}">${label}</button>`;
+  const say = (title, text, top = '', buttons = '') => `<div class="setupMsg">${top}<b>${title}</b><p>${text}</p>${buttons && `<div class="row">${buttons}</div>`}</div>`;
+  const qr = (src, alt) => `<div class="qr"><img src="${src}" alt="${alt}"></div>`;
+  const problem = s.message ? `<div class="setupBad">${esc(s.message)}</div>` : '';
+  const ready = {
+    code: () => say('Scan this with your phone’s camera', `Tap to join <code>${esc(net.ssid)}</code> · Password: <code>${esc(net.password)}</code>`,
+      (problem || '<h2>Connect the sign to your Wi-Fi</h2>') + qr(`/api/setup?code=wifi&n=${encodeURIComponent(net.ssid)}`, 'Code for the sign’s Wi-Fi'),
+      btn('Cancel', 'stop') + btn('Page not loading?', 'help')),
+    phone: () => (s.phone === 'page' ? say(s.message ? 'Type it again on your phone' : 'Now pick your Wi-Fi on your phone', 'The page is open there.', problem + neonP('still'), btn('Cancel', 'stop') + btn('Show the code again', 'code'))
+      : say('Phone connected', 'Opening the page on your phone. This can take a few seconds.', problem + neonP(), btn('Cancel', 'stop') + btn('Page not loading?', 'help'))),
+    help: () => say('Page not loading? Scan this', `Your phone has to be on <code>${esc(net.ssid)}</code> first. You can also open <code>${esc(net.page.replace('http://', ''))}</code> there.`,
+      qr('/api/setup?code=page', 'Code for the setup page'), btn('Cancel', 'stop') + btn('Back to the first code', 'code')),
+  };
+  const html = {
+    starting: () => say(s.message ? esc(s.message) : 'Getting ready…', s.message ? 'The code comes back in a moment.' : 'The sign is looking for Wi-Fi nearby and making its own for your phone.', neonP()),
+    ready: () => ready[view](),
+    stopping: () => say('Going back…', 'The sign is closing its own Wi-Fi.', neonP()),
+    joining: () => say(`Joining ${esc(s.network)}…`, `This ${s.stays ? 'can take up to 30' : 'usually takes about 10'} seconds.<span class="slow">Still trying. It can take up to a minute.</span>`, neonP()),
+    done: () => say(esc(s.message), 'Once your phone is on the same Wi-Fi, scan this to control the sign.', qr(`/api/qr.svg?u=${encodeURIComponent(`http://${host}/`)}`, 'Code for the sign’s page'), btn('Done', 'stop', 'primary')),
+    expired: () => say('Wi-Fi setup has closed', 'It turns off after 10 minutes to keep the sign safe. Everything on the sign works without Wi-Fi.', '', btn('Not now', 'stop') + btn('Start again', 'start', 'primary')),
+    failed: () => say('That didn’t work', esc(s.message), '', btn('Close', 'stop') + btn('Try again', 'start', 'primary')),
+  }[s.status]();
+  let d = $('#setup');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'setup';
+    d.addEventListener('click', e => {
+      const to = e.target.closest('[data-setup]')?.dataset.setup;
+      if (to === 'code' || to === 'help') { setupPick = to; syncSetup(); } else if (to) cmd('wifi_setup', { on: to === 'start' });
+    });
+    document.body.append(d);
+  }
+  d.dataset.view = view || s.status;
+  d.innerHTML = html;
 }
 
 const KB = {

@@ -77,6 +77,7 @@ function onMessage(m) {
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
     if (first) render(); else stateChanged();
     syncApproval();
+    syncSetup();
   } else if (m.type === 'library') {
     app.lib = m.library;
     if (app.view === 'settings') loadSystem();        // storage numbers follow new uploads

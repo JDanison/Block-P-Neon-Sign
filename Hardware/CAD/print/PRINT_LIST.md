@@ -4,14 +4,20 @@ These are the 315 mm wide parts from December 23, 2026. Don't mix them with olde
 
 ## Which folder
 
-- `Option A`: the main version. Every filename ends in `_A`.
-- `Option B`: the backup shape. The same 20 files, ending in `_B`.
+- `Option A`: **the chosen version. Print these.** Every filename ends in `_A`.
+- `Option B`: an unused backup shape. The same 20 files, ending in `_B`.
 
-Print from one folder only. The upper shell, upper cover, upper diffuser, two bottom screen clips and body corner test piece are different shapes in A and B. The other parts are identical. The tables below use the Option A names.
+Don't mix the two. The upper shell, upper cover, upper diffuser, two bottom screen clips and body corner test piece are different shapes in A and B. The other parts are identical. The tables below use the Option A names.
 
 Drag the STL files into Bambu Studio. They're already laid flat, and each filename starts with its filament color.
 
 The model still uses estimated sizes for several parts, so print the test pieces first and wait to print the full sign until your parts are measured.
+
+The diffuser snaps on without glue since December 23, 2026. That changed both shells, both diffusers and both corner test pieces, so print the two corners again. Older diffusers and shells don't fit the new ones.
+
+Every screw hole is 2.8 mm since December 24, 2026. That changed 6 files: `BLACK_shell_upper`, `BLACK_shell_lower`, `BLACK_cover_upper`, `BLACK_cover_lower`, `BLACK_speaker_mounts` and `BLACK_test_body_corner`. A body corner printed on December 23 with the snap-on rim is still good for testing the diffuser. All other parts are the same as before.
+
+The three white files changed again on December 24, 2026, to close the gap at the front face: `WHITE_diffuser_upper`, `WHITE_diffuser_lower` and `WHITE_test_diffuser_corner`. The black parts did not change for this.
 
 Before printing the upper shell, print `BLACK_speaker_mounts_A.stl` and try a foot and cap on a speaker's corner tab. They should drop into the corner without force.
 
@@ -21,9 +27,9 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 
 | File | Filament |
 |---|---|
-| `BLACK_test_body_corner_A.stl` | Black |
-| `WHITE_test_diffuser_corner_A.stl` | Translucent white |
-| `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Try a screw in each to find the best fit |
+| `BLACK_test_body_corner_A.stl` | Black. Needs supports under the ledge and the channel floor, like the shells |
+| `WHITE_test_diffuser_corner_A.stl` | Translucent white. No supports. Slide the two T-shaped keys into their slots, then press until the beads click |
+| `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Done: 2.8 mm fits best, and the parts now use it. No need to print it again |
 
 ## Black filament: `black`
 
@@ -49,5 +55,5 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 
 | File | Qty | What it is | Notes |
 |---|---:|---|---|
-| `WHITE_diffuser_upper_A.stl` | 1 | Glowing outline, upper | Left nozzle only |
-| `WHITE_diffuser_lower_A.stl` | 1 | Glowing outline, lower | |
+| `WHITE_diffuser_upper_A.stl` | 1 | Glowing outline, upper | Left nozzle only. No supports |
+| `WHITE_diffuser_lower_A.stl` | 1 | Glowing outline, lower | No supports |
