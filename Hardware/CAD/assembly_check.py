@@ -33,7 +33,7 @@ def with_feet(i, speaker):
 
 def main():
     shell = b.front_shell()
-    ring = b.diffuser()
+    ring = b.diffuser(beads=False)
     upper, lower = b.back_covers()
     brackets = b.pi_brackets()
     parts = b.stand_in_parts()
@@ -51,7 +51,15 @@ def main():
         result = hits(part, installed, axis, travel)
         print(f"  {name}: {'clear' if not result else result}")
         installed[name] = part
-    print(f"  Diffuser, from the front: {'clear' if not hits(ring, {'shell': shell}, (0, 0, 1), 30) else 'blocked'}")
+    print(f"  Diffuser without its snap beads, from the front: {'clear' if not hits(ring, {'shell': shell}, (0, 0, 1), 30) else 'blocked'}")
+    # The beads must miss the shell once seated, and catch it as soon as the diffuser lifts or shifts
+    full = b.diffuser()
+    seated = b.overlap(full, shell)
+    lifted = [b.overlap(Pos(0, 0, d) * full, shell) for d in (0.2, 1, 3)]
+    free = b.overlap(Pos(0, 0, b.LIP) * full, shell)
+    shifted = [b.overlap(Pos(x, y, 0) * ring, shell) for x, y in ((0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3))]
+    print(f"  Diffuser snapped on: {'clear' if seated < 0.5 else 'HITS'}, {'held' if min(lifted) > 5 else 'NOT HELD'} against pulling, "
+          f"{'held' if min(shifted) > 5 else 'NOT HELD'} sideways, {'free' if free < 0.5 else 'STUCK'} once lifted {b.LIP:.0f} mm")
 
     tray = b.union([upper, *brackets, parts["Pi case bottom"], parts["Pi case top"], parts["Pi connectors"], parts["Cable plugs"],
                     parts["Converter"], parts["USB audio dongle"], parts["Level shifter board"], parts["Level shifter parts"]])

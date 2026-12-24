@@ -20,7 +20,7 @@ Only the screen's details come from the maker. Other details are seller listings
 | [Glvaner M3 x 10 mm self-tapping screws, 100 pack](https://www.amazon.com/dp/B09NPL4P9W) | 304 stainless steel, pan washer head | Uses 50 |
 | [PATIKIL perfboard, 24 pack](https://www.amazon.com/dp/B0CBPRBRTT) | 1.2 x 1.2 in | Holds the level shifter |
 | [eSUN Lithophane White PLA+, 1 kg](https://www.amazon.com/dp/B0D7PZS1VV) | LED diffuser | Translucent white. Test with your strip first |
-| [FCOB WS2812B strip, 6.56 ft](https://www.amazon.com/dp/B0FL7GKGVM) | 5V, 160 LEDs/m, 5 mm wide | The sign's LED outline: 200 LEDs, about 1.3 m. Check where its cut marks are; the CAD assumes every LED (6.25 mm) |
+| [FCOB WS2812B strip, 6.56 ft](https://www.amazon.com/dp/B0FL7GKGVM) | 5V, 160 LEDs/m, 5 mm wide | The sign's LED outline: 200 LEDs, about 1.3 m. Check where its cut marks are: the CAD assumes every LED (6.25 mm), but BTF-Lighting's version of this strip is cut every 2 LEDs (12.5 mm), which would make it 192 LEDs |
 
 ## Optional
 
@@ -36,7 +36,7 @@ Needed for the current CAD model, if you don't already have them.
 - 10 small zip ties, 3.6 mm wide or narrower
 - 2 wall screws with heads under 9 mm and shafts under 5 mm
 - 4 stick-on rubber bumpers, about 8 mm tall
-- CA glue and thin foam tape
+- Thin foam tape. The diffuser snaps on, so it needs no glue
 - Stranded 26 AWG wire for 33 corner jumpers (28 AWG for the one tight corner), and 22 AWG red and black for the level shifter's 5V
 
 ## Already owned

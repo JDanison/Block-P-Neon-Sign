@@ -46,7 +46,8 @@ FRONT = 3.0
 FRONT_SKIN = 2.0          # no blind hole may come closer than this to the front face
 
 # Every screw is an M3 x 10 mm self-tapping screw, threaded directly into the plastic.
-PILOT_HOLE = 2.7          # confirm with the test coupon. Too small is what cracks posts
+PILOT_HOLE = 2.8          # the best fit on John's printed test piece, December 24, 2026. Too small is what cracks posts
+TRIAL_HOLES = (2.6, 2.7, 2.8)   # the test piece's three holes
 PILOT_DEPTH = 8.0         # 1 mm past the longest thread, so the tip never bottoms out
 BOSS_D = 10.0             # leaves 3.65 mm of wall around the pilot
 SCREW_LEN = 10.0
@@ -57,16 +58,34 @@ SPLIT_SHELL = 138.6   # where the front shell splits into two sections
 SPLIT_COVER = 112.0       # covers split lower so they bridge the shell joint
 
 # LED edge
-LED_DEPTH = 9.0           # how far the channel runs back from the front face: 2.5 mm gap + 5 mm strip + 1.5 mm
+LED_DEPTH = 9.0           # how far the channel runs back from the front face: 5 mm strip, 2 mm gap, 2 mm diffuser
 LED_FLOOR = 2.0           # material between the channel and the rear cavity
 DIFFUSER_WALL = 2.0
-TONGUE = 4.0              # diffuser overlap onto the shell, glued
-TONGUE_T = 1.2
-FIT = 0.15
+FIT = 0.15                # confirmed by the first corner test print
+FACE_FIT = 0.05           # visible gap between the diffuser and the black face
+KEY_FIT = 0.10            # how far the diffuser can move outward before its keys stop it. This play adds to the visible gap
+# The diffuser snaps on. Its side wall runs LIP past the channel floor and overlaps the shell. Small beads
+# inside it click into pockets in the shell. T-shaped keys between the beads slide into slots, because the
+# long walls are flexible and could otherwise bow outward and let go. All of it sits behind the channel
+# floor, out of the light.
+LIP = 6.0
+SEAT_GAP = 0.2            # lip end to the shell's ledge, so a rough ledge can't hold the diffuser up
+SNAP_H, SNAP_L = 0.6, 10.0        # bead height and length. The wall flexes SNAP_H - FIT = 0.45 mm to click on
+SNAP_CORNER = 26.0        # first bead's distance from a corner. Closer is much stiffer
+SNAP_SPLIT = 12.0         # first bead's distance from the joint between the two halves
+SNAP_PITCH = 29.0         # target distance from a bead to the next key
+KEY_NECK, KEY_HEAD = 4.0, 8.0     # widths along the wall
+KEY_SIDE = 0.6            # play along the wall each side, for shrinkage over long parts
+RIM = 7.0                 # solid ring in the shell behind the lip
+RIM_Z = 36.0              # back edge of that ring
+PRY_W, PRY_H = 9.0, 1.6   # screwdriver slots for taking the diffuser off
 STRIP_W, STRIP_T = 5.0, 0.3       # FCOB WS2812B, 5 mm wide (BOM)
-LED_SIZE, LED_H = 2.0, 1.0        # 2020-size emitters under the COB phosphor
+STRIP_H = 2.5                     # total height with the phosphor coating, from sellers of this type. Used for the room check
+LED_SIZE, LED_H = 2.0, 1.0        # 2020-size emitters under the phosphor, each one drawn so the model shows every LED
 LED_PITCH = 1000 / 160            # 160 LEDs per meter, 6.25 mm
-CUT_EVERY = 1                     # ASSUMED LEDs between cut marks. Measure your strip: sections end on cut marks
+STRIP_Z = DEPTH - LED_DEPTH + STRIP_W / 2   # the strip's edge rests on the channel floor, which sets its height
+LED_HOLE_Z = STRIP_Z + 0.5        # wire holes, kept clear of the channel floor
+CUT_EVERY = 1                     # ASSUMED LEDs between cut marks. Similar strips are cut every 2 (12.5 mm): measure yours
 STRIP_END = 4.0                   # bare wall left at each corner for the jumper pads and wire bend
 STRIP_SEAM = 21.0                 # extra room at the two strip ends, so power wires can S-bend from the holes to the pads
 
@@ -188,6 +207,7 @@ SPK_Y1 = SPK_Y0 + SPK_T
 SPK_Z0 = COVER + 1.5
 SPK_Z1 = SPK_Z0 + SPK_W
 SPK_ZC = (SPK_Z0 + SPK_Z1) / 2
+GRILLE_Z0 = 7.0           # speaker slots, 30 mm long. They end below the ledge that the diffuser overlaps
 SPK_REAR_Z = SPK_ZC - SPK_HOLE_W / 2
 # Each speaker end rests on a rib. A foot screwed to each rear tab then screws to the end of the rib
 # from the back, through a slot that takes up 0.8 mm of error in the tab position either way.
@@ -299,11 +319,12 @@ def vent_report():
 def front_shell():
     solid = prism(O, 0, DEPTH)
     solid -= prism(O, DEPTH - LED_DEPTH, DEPTH + 1) - prism(inset(O, LED_STEP), DEPTH - LED_DEPTH - 1, DEPTH + 2)
-    recess = prism(O, DEPTH - LED_DEPTH - TONGUE, DEPTH - LED_DEPTH + 0.01)
-    recess -= prism(inset(O, TONGUE_T + FIT), DEPTH - LED_DEPTH - TONGUE - 1, DEPTH)
+    recess = prism(O, DEPTH - LED_DEPTH - LIP, DEPTH - LED_DEPTH + 0.01)
+    recess -= prism(inset(O, DIFFUSER_WALL + FIT), DEPTH - LED_DEPTH - LIP - 1, DEPTH)
     solid -= recess
 
     cavity = prism(inset(O, WALL), -1, DEPTH - LED_DEPTH - LED_FLOOR)
+    cavity -= prism(O, RIM_Z, DEPTH) - prism(inset(O, RIM), RIM_Z - 1, DEPTH + 1)
     cavity += prism(inset(O, LED_STEP + 2), DEPTH - LED_DEPTH - LED_FLOOR - 0.1, DEPTH - FRONT)
 
     keep = [cyl(x, y, BOSS_D, COVER, DEPTH) for x, y in SCREWS_UPPER + SCREWS_LOWER]
@@ -333,7 +354,7 @@ def front_shell():
     for cx in SPK_CENTERS:
         for i in range(11):
             x = cx - 40 + i * 8
-            holes.append(box(x - 1.7, x + 1.7, BAND_Y - 1, BAND_Y + WALL + 1, SPK_ZC - 15, SPK_ZC + 15))
+            holes.append(box(x - 1.7, x + 1.7, BAND_Y - 1, BAND_Y + RIM + 1, GRILLE_Z0, GRILLE_Z0 + 30))
 
     holes += vent_cuts()
 
@@ -341,16 +362,117 @@ def front_shell():
     holes.append(Pos(JACK_X, 0, JACK_ZC) * Rot(90, 0, 0) * Cylinder(JACK_PLUG_D / 2, 14))
 
     # LED wire holes at the strip's start and end
-    holes.append(Pos(STEM_X1 - LED_STEP + 5, BAND_Y + LED_STEP, DEPTH - 2.5 - STRIP_W / 2) * Rot(90, 0, 0) * Cylinder(3, 8))
-    holes.append(Pos(STEM_X1 - LED_STEP, BAND_Y + LED_STEP - 5, DEPTH - 2.5 - STRIP_W / 2) * Rot(0, 90, 0) * Cylinder(3, 8))
+    holes.append(Pos(STEM_X1 - LED_STEP + 5, BAND_Y + LED_STEP, LED_HOLE_Z) * Rot(90, 0, 0) * Cylinder(3, 8))
+    holes.append(Pos(STEM_X1 - LED_STEP, BAND_Y + LED_STEP - 5, LED_HOLE_Z) * Rot(0, 90, 0) * Cylinder(3, 8))
+    holes += snap_pockets()
     return shell - union(holes)
 
 
-def diffuser():
-    ring = prism(O, DEPTH - DIFFUSER_WALL, DEPTH) - prism(inset(O, LED_STEP - FIT), DEPTH - 3, DEPTH + 1)
-    ring += prism(O, DEPTH - LED_DEPTH, DEPTH - DIFFUSER_WALL + 0.01) - prism(inset(O, DIFFUSER_WALL), DEPTH - LED_DEPTH - 1, DEPTH)
-    ring += prism(O, DEPTH - LED_DEPTH - TONGUE, DEPTH - LED_DEPTH + 0.01) - prism(inset(O, TONGUE_T), DEPTH - LED_DEPTH - TONGUE - 1, DEPTH)
-    return ring
+def wall_frame(edge, s):
+    """Working plane on one outline wall: x runs into the sign, y is the sign's z, and it faces along the wall."""
+    (x0, y0), (x1, y1) = O[edge], O[(edge + 1) % len(O)]
+    length = abs(x1 - x0) + abs(y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    return Plane(origin=(x0 + ux * s, y0 + uy * s, 0), x_dir=(-uy, ux, 0), z_dir=(ux, uy, 0))
+
+
+def on_wall(edge, s, profile, length):
+    """Extrudes a (depth into the sign, z) profile along a wall, centered s mm from the wall's start."""
+    return wall_frame(edge, s) * extrude(Polygon(*profile, align=None), amount=length / 2, both=True)
+
+
+def snap_layout():
+    """Beads and keys on every wall long enough to flex: (kind, wall index, distance along the wall)."""
+    items = []
+    for i, (x0, y0) in enumerate(O):
+        x1, y1 = O[(i + 1) % len(O)]
+        length = abs(x1 - x0) + abs(y1 - y0)
+        pieces = [(0, length, SNAP_CORNER, SNAP_CORNER)]
+        if x0 == x1 and min(y0, y1) < SPLIT_SHELL < max(y0, y1):
+            split = abs(SPLIT_SHELL - y0)
+            pieces = [(0, split, SNAP_CORNER, SNAP_SPLIT), (split, length, SNAP_SPLIT, SNAP_CORNER)]
+        for a, b, before, after in pieces:
+            room = b - a - before - after
+            if room < 0:
+                if b - a > 20 and len(pieces) == 2:
+                    items.append(("key", i, (a + b) / 2))     # too short to flex: only keep it lined up
+                continue
+            gaps = 2 * round(room / SNAP_PITCH / 2)           # even, so every piece starts and ends on a bead
+            if gaps == 0:
+                items.append(("snap", i, a + before + room / 2))
+            for k in range(gaps + 1 if gaps else 0):
+                items.append(("key" if k % 2 else "snap", i, a + before + room * k / gaps))
+    return items
+
+
+def pry_spots():
+    """One bead on each half, on faces that point at the floor."""
+    under = [(i, s) for kind, i, s in snap_layout() if kind == "snap" and O[i][1] == O[(i + 1) % len(O)][1]]
+    foot = [q for q in under if O[q[0]][1] == 0]
+    band = [q for q in under if O[q[0]][1] == BAND_Y]
+    return [foot[-1], band[-1]]
+
+
+def snap_pockets():
+    """Everything cut into the shell for the snap-on diffuser."""
+    top = DEPTH - LED_DEPTH                    # channel floor
+    ledge = top - LIP
+    face = DIFFUSER_WALL
+    cuts = []
+    for kind, i, s in snap_layout():
+        if kind == "snap":
+            # The front side of the pocket lies exactly on the bead's back slope, so it holds without rattling
+            d = face + SNAP_H + 0.25
+            peak = ledge + 1.9
+            cuts.append(on_wall(i, s, [(face, ledge), (d, ledge + 1.1), (d, peak + SNAP_H - (d - face)), (face, peak + SNAP_H)], SNAP_L + 1.2))
+            rim = face + FIT
+            cuts.append(on_wall(i, s, [(rim - 0.1, top - 0.8), (rim, top - 0.8), (rim + 0.8, top), (rim + 0.8, top + 0.1), (rim - 0.1, top + 0.1)], SNAP_L + 3))
+        else:
+            back = face + 2.95
+            neck, head = KEY_NECK + 2 * KEY_SIDE, KEY_HEAD + 2 * KEY_SIDE
+            slope = lambda d: ledge - (back - d)          # 45 degree end, prints without supports
+            cuts.append(on_wall(i, s, [(face, slope(face)), (back, ledge), (back, top + 0.1), (face, top + 0.1)], neck))
+            front = face + 1.4
+            cuts.append(on_wall(i, s, [(front, slope(front)), (back, ledge), (back, top + 0.1), (front - 0.6, top + 0.1), (front, top - 0.5)], head))
+    for i, s in pry_spots():
+        cuts.append(on_wall(i, s, [(-1, ledge - PRY_H), (1.6, ledge - PRY_H), (1.6, ledge + 0.1), (-1, ledge + 0.1)], PRY_W))
+    return cuts
+
+
+def snap_features(beads=True):
+    """Everything added inside the diffuser's lip."""
+    top = DEPTH - LED_DEPTH
+    ledge = top - LIP
+    tip = ledge + SEAT_GAP
+    face = DIFFUSER_WALL
+    add = []
+    for kind, i, s in snap_layout():
+        if kind == "snap" and beads:
+            peak = ledge + 1.9
+            add.append(on_wall(i, s, [(face - 0.2, tip + 0.3), (face, tip + 0.3), (face + SNAP_H, peak - 0.3), (face + SNAP_H, peak),
+                                      (face, peak + SNAP_H), (face - 0.2, peak + SNAP_H)], SNAP_L))
+        elif kind == "key":
+            back, front = face + 2.75, face + 1.4 + KEY_FIT
+            side = [(face - 0.2, tip), (back - 0.4, tip), (back, tip + 0.4), (back, top - 0.1 - (back - face)), (face, top - 0.1), (face - 0.2, top - 0.1)]
+            key = on_wall(i, s, side, KEY_NECK)
+            wings = on_wall(i, s, [(front, tip), (back - 0.4, tip), (back, tip + 0.4), (back, top - 0.1 - (back - face)), (front, top - 0.1 - (front - face))], KEY_HEAD)
+            # The wings also start at 45 degrees, so the whole key prints without supports
+            z1 = top - 0.1 - (front - face)
+            grow = (KEY_HEAD - KEY_NECK) / 2
+            outline = [(-KEY_HEAD / 2, tip - 1), (KEY_HEAD / 2, tip - 1), (KEY_HEAD / 2, z1 - grow), (KEY_NECK / 2, z1), (-KEY_NECK / 2, z1), (-KEY_HEAD / 2, z1 - grow)]
+            f = wall_frame(i, s)
+            taper = Plane(origin=f.origin, x_dir=f.z_dir, z_dir=f.x_dir) * extrude(Polygon(*[(a, -z) for a, z in outline], align=None), amount=20, both=True)
+            add.append(key + (wings & taper))
+    return add
+
+
+def diffuser(beads=True):
+    ring = prism(O, DEPTH - DIFFUSER_WALL, DEPTH) - prism(inset(O, LED_STEP - FACE_FIT), DEPTH - 3, DEPTH + 1)
+    # The hidden back edge steps away from the face, so the tight front edge finds its way on
+    for extra, z in ((0.3, DEPTH - DIFFUSER_WALL + 0.4), (0.15, DEPTH - DIFFUSER_WALL + 0.8)):
+        ring -= prism(inset(O, LED_STEP - FACE_FIT - extra), DEPTH - 3, z)
+    ring += prism(O, DEPTH - LED_DEPTH - LIP + SEAT_GAP, DEPTH - DIFFUSER_WALL + 0.01) - prism(inset(O, DIFFUSER_WALL), DEPTH - LED_DEPTH - LIP - 1, DEPTH)
+    return ring + union(snap_features(beads))
 
 
 # Every zip-tie clip: what it holds, position, and whether the tie passes along x.
@@ -675,7 +797,7 @@ def audio_dongle():
 def screw_coupon():
     """Three posts with trial pilot holes, to choose the size for your printer and filament."""
     part = box(0, 44, 0, 14, 0, 12)
-    for x, d in ((8, PILOT_HOLE - 0.1), (22, PILOT_HOLE), (36, PILOT_HOLE + 0.1)):
+    for x, d in zip((8, 22, 36), TRIAL_HOLES):
         part -= cyl(x, 7, d, 12 - PILOT_DEPTH, 13)
     return part
 
@@ -697,7 +819,7 @@ def screw_report():
     for name, count, clamped, boss in rows:
         wall = (boss - PILOT_HOLE) / 2
         thread = SCREW_LEN - clamped
-        fits = wall >= 2.5 and 5.9 <= thread <= PILOT_DEPTH + 0.5
+        fits = wall >= 2.5 - 1e-6 and 5.9 <= thread <= PILOT_DEPTH + 0.5
         bad += 0 if fits else 1
         print(f"  {name:22s} x{count:<2d} wall {wall:.2f} mm, thread {thread:.1f} mm in an {PILOT_DEPTH:.0f} mm hole  {'ok' if fits else 'CHECK'}")
     skin = DEPTH - max(PANEL_Z0 - CLIP_RISE + PILOT_DEPTH, SPLICE_Z1 + PILOT_DEPTH)
@@ -931,7 +1053,7 @@ def led_ends():
     runs = led_runs()
     for index, (x0, y0, ux, uy, nx, ny, length) in enumerate(runs):
         a, leds, span = run_layout(index, len(runs), length)
-        z = DEPTH - 2.5 - STRIP_W / 2
+        z = STRIP_Z
         lift = STRIP_T + 0.6
         result.append(((x0 + ux * a + nx * lift, y0 + uy * a + ny * lift, z),
                        (x0 + ux * (a + span) + nx * lift, y0 + uy * (a + span) + ny * lift, z), (ux, uy, 0), (nx, ny, 0)))
@@ -960,7 +1082,7 @@ def led_jumpers():
 
 def led_strip():
     """Returns the strip boards, the LED chips and the jumper paths between sections."""
-    z = DEPTH - 2.5 - STRIP_W / 2
+    z = STRIP_Z
     boards, chips = [], []
     ends = []
     count = 0
@@ -997,7 +1119,7 @@ def wire_routes():
     """Every cable, with its terminals, waypoints and minimum bend radius in mm."""
     RED, BLK, GRN, ORG = "#d9342b", "#1b1b1b", "#2fae5e", "#f2a33a"
     jz = COVER + 7.75
-    led_z = DEPTH - 2.5 - STRIP_W / 2
+    led_z = STRIP_Z
     pad_a, pad_b = led_pads()
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
     NX, NY = (-1, 0, 0), (0, -1, 0)
@@ -1164,6 +1286,22 @@ def clearance_report(stand_ins, printed):
         print(f"  {gap:5.1f} mm  {a} to {b}")
 
 
+def channel_report():
+    """Room around the LED strip, and what holds the diffuser."""
+    front = DEPTH - DIFFUSER_WALL
+    height = STRIP_H
+    print(f"  Channel: {LED_STEP:.0f} mm wide, {LED_STEP - DIFFUSER_WALL:.0f} mm inside the diffuser, {front - (DEPTH - LED_DEPTH):.0f} mm front to back")
+    print(f"  Strip on edge: {STRIP_W:.0f} mm of the {front - (DEPTH - LED_DEPTH):.0f} mm, {front - STRIP_Z - STRIP_W / 2:.1f} mm to the diffuser front")
+    print(f"  Strip height {height:.1f} mm of the {LED_STEP - DIFFUSER_WALL:.0f} mm, {LED_STEP - DIFFUSER_WALL - height:.1f} mm to the diffuser side")
+    items = snap_layout()
+    for label, inside in (("upper", lambda y: y > SPLIT_SHELL), ("lower", lambda y: y < SPLIT_SHELL)):
+        mine = [k for k, i, s in items if inside(wall_frame(i, s).origin.Y)]
+        print(f"  Diffuser {label}: {mine.count('snap')} beads, {mine.count('key')} keys")
+    gaps = [abs(a[2] - b[2]) for a, b in zip(items, items[1:]) if a[1] == b[1]]
+    print(f"  Visible gap: {FACE_FIT:.2f} mm centered, {FACE_FIT + KEY_FIT:.2f} mm with the diffuser pushed out as far as it goes")
+    print(f"  Beads overlap the shell by {SNAP_H - FIT:.2f} mm. Bead to key: {min(gaps):.0f} to {max(gaps):.0f} mm")
+
+
 def overlap(a, b):
     try:
         common = a & b
@@ -1296,6 +1434,9 @@ def main():
     for name, value, people in rows:
         print(f"  {name:26s} {value:6.1f} mm = {value / PERSON:4.2f} people  {'ok' if abs(value / PERSON - people) < 0.01 else 'DOES NOT MATCH'}")
 
+
+    print("\nLED channel and diffuser check")
+    channel_report()
 
     print("\nScrew joint check")
     screw_report()
