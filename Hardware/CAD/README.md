@@ -14,7 +14,7 @@ Each option has three folders:
 
 - `black`: 15 files, for black filament
 - `white`: 2 files, for translucent white filament
-- `test_pieces`: print these 3 first to check the diffuser's snap fit, its glow and the screw hole size
+- `test_pieces`: print the two corners first to check the diffuser's snap fit and glow. The screw hole piece is done: 2.8 mm fits best
 
 ## Files
 

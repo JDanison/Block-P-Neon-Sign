@@ -15,6 +15,8 @@ The model still uses estimated sizes for several parts, so print the test pieces
 
 The diffuser snaps on without glue since December 23, 2026. That changed both shells, both diffusers and both corner test pieces, so print the two corners again. Older diffusers and shells don't fit the new ones.
 
+Every screw hole is 2.8 mm since December 24, 2026. That changed 6 files: `BLACK_shell_upper`, `BLACK_shell_lower`, `BLACK_cover_upper`, `BLACK_cover_lower`, `BLACK_speaker_mounts` and `BLACK_test_body_corner`. A body corner printed on December 23 with the snap-on rim is still good for testing the diffuser. All other parts are the same as before.
+
 Before printing the upper shell, print `BLACK_speaker_mounts_A.stl` and try a foot and cap on a speaker's corner tab. They should drop into the corner without force.
 
 The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 mm. Older 33 x 16 mm clips are too short to hold the screen.
@@ -25,7 +27,7 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 |---|---|
 | `BLACK_test_body_corner_A.stl` | Black. Needs supports under the ledge and the channel floor, like the shells |
 | `WHITE_test_diffuser_corner_A.stl` | Translucent white. No supports. Slide the two T-shaped keys into their slots, then press until the beads click |
-| `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Try a screw in each to find the best fit |
+| `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Done: 2.8 mm fits best, and the parts now use it. No need to print it again |
 
 ## Black filament: `black`
 

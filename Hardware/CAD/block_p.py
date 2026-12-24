@@ -46,7 +46,8 @@ FRONT = 3.0
 FRONT_SKIN = 2.0          # no blind hole may come closer than this to the front face
 
 # Every screw is an M3 x 10 mm self-tapping screw, threaded directly into the plastic.
-PILOT_HOLE = 2.7          # confirm with the test coupon. Too small is what cracks posts
+PILOT_HOLE = 2.8          # the best fit on John's printed test piece, December 24, 2026. Too small is what cracks posts
+TRIAL_HOLES = (2.6, 2.7, 2.8)   # the test piece's three holes
 PILOT_DEPTH = 8.0         # 1 mm past the longest thread, so the tip never bottoms out
 BOSS_D = 10.0             # leaves 3.65 mm of wall around the pilot
 SCREW_LEN = 10.0
@@ -791,7 +792,7 @@ def audio_dongle():
 def screw_coupon():
     """Three posts with trial pilot holes, to choose the size for your printer and filament."""
     part = box(0, 44, 0, 14, 0, 12)
-    for x, d in ((8, PILOT_HOLE - 0.1), (22, PILOT_HOLE), (36, PILOT_HOLE + 0.1)):
+    for x, d in zip((8, 22, 36), TRIAL_HOLES):
         part -= cyl(x, 7, d, 12 - PILOT_DEPTH, 13)
     return part
 
@@ -813,7 +814,7 @@ def screw_report():
     for name, count, clamped, boss in rows:
         wall = (boss - PILOT_HOLE) / 2
         thread = SCREW_LEN - clamped
-        fits = wall >= 2.5 and 5.9 <= thread <= PILOT_DEPTH + 0.5
+        fits = wall >= 2.5 - 1e-6 and 5.9 <= thread <= PILOT_DEPTH + 0.5
         bad += 0 if fits else 1
         print(f"  {name:22s} x{count:<2d} wall {wall:.2f} mm, thread {thread:.1f} mm in an {PILOT_DEPTH:.0f} mm hole  {'ok' if fits else 'CHECK'}")
     skin = DEPTH - max(PANEL_Z0 - CLIP_RISE + PILOT_DEPTH, SPLICE_Z1 + PILOT_DEPTH)
