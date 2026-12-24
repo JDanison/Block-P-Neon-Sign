@@ -95,7 +95,7 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
-2. Print the new diffuser corner in `Hardware/CAD/print/Option A/test_pieces` and snap it on the body corner that's already printed. The snap worked on December 24, 2026; this version has a smaller gap at the face. Check the gap, and that it glows evenly over the strip. The screw hole piece is done: John found 2.8 mm fits best on December 24, 2026, and every pilot hole in the CAD now uses it.
+2. Print the new diffuser corner in `Hardware/CAD/print/Option A/test_pieces` and snap it on the body corner that's already printed. The snap worked on December 24, 2026; this version has a smaller gap at the face, which John likes and is keeping. Still to check: that it glows evenly over the strip. The screw hole piece is done: John found 2.8 mm fits best on December 24, 2026, and every pilot hole in the CAD now uses it.
 3. Print `BLACK_speaker_mounts_A.stl` and try it on a speaker before printing the upper shell. Measure the USB dongle, then update the CAD model. The screen board and speaker tabs are done, from ruler photos.
    Also run `python Software/deploy.py` so the Pi has the 200-LED layout before the strip is wired.
 4. Order the remaining parts in `Hardware/BOM.md`.
