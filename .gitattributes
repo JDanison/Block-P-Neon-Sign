@@ -3,6 +3,7 @@
 *.service text eol=lf
 *.desktop text eol=lf
 *.rules text eol=lf
+*.conf text eol=lf
 Software/Pi[[:space:]]Setup/blockp text eol=lf
 Software/Pi[[:space:]]Setup/blockp-session text eol=lf
 Software/Pi[[:space:]]Setup/autostart text eol=lf
