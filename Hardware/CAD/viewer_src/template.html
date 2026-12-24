@@ -129,8 +129,8 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
       <tbody>
         <tr><td><code>shell_upper</code></td><td>Black</td><td>315 × 238 × 55</td><td>Top of the sign, screen window, speaker pockets, vents</td></tr>
         <tr><td><code>shell_lower</code></td><td>Black</td><td>118 × 139 × 55</td><td>Lower stem and foot, with the hole for the power cord's plug</td></tr>
-        <tr><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 238 × 13</td><td>Glowing outline, glued over the LED channel</td></tr>
-        <tr><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 13</td><td>Same, for the lower section</td></tr>
+        <tr><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 238 × 15</td><td>Glowing outline, snaps on over the LED channel</td></tr>
+        <tr><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 15</td><td>Same, for the lower section</td></tr>
         <tr><td><code>cover_upper</code></td><td>Black</td><td>309 × 261 × 24</td><td>Back panel, wall keyholes, Pi and board mounts</td></tr>
         <tr><td><code>cover_lower</code></td><td>Black</td><td>111 × 109 × 15</td><td>Back panel for the stem and foot</td></tr>
         <tr><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 22 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
@@ -149,7 +149,7 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
       <h2>How it goes together</h2>
       <ol>
         <li>Cut the strip into 12 sections, one for each straight wall, cutting only at the strip's cut marks, and stick them to the channel wall. Solder short 3-wire jumpers across the 11 corners, following the arrows on the strip. The two ends finish at the wire holes beside the stem.</li>
-        <li>Join the shell sections with the stem splice and 4 M3 screws, and glue on the diffusers.</li>
+        <li>Join the shell sections with the stem splice and 4 M3 screws, and snap on the diffusers.</li>
         <li>Hook each speaker's two front tabs under the pads, drivers facing the grille, then lower it onto the two rear posts and fit 2 M3 × 10 mm screws. Run a screwdriver in along the inside with the cover off. Do this before fitting the screen.</li>
         <li>Set the screen in from behind, rotated 180° so its ports face down, and screw on the 4 corner clips. The picture is flipped back in software.</li>
         <li>Assemble the Pi in its case, using the kit's extra brass spacers on top. Set it in its corner stops on the upper cover and fit the three brackets. Add the converter and level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
@@ -166,9 +166,9 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
         <li><strong>Speakers:</strong> Two rear screws and two front hooks hold each one. The grille sits about 9 mm below the speaker face, and a 10 mm gap between the speakers gives their cables room.</li>
         <li><strong>Raspberry Pi:</strong> The N300 case has no mounting holes underneath, so three printed brackets hold it from its top spacers, with corner stops around the case. Its fins face the back cover vents.</li>
         <li><strong>USB dongle:</strong> It has no mounting holes, so a low cradle and screwed strap hold it, with its 4-pin header facing the speakers.</li>
-        <li><strong>LEDs:</strong> 200 LEDs on a 5 mm, 160 per meter FCOB strip sit on the wall of a 9 mm deep channel, facing out, about 7 mm behind the diffuser. Each corner keeps 4 mm of bare wall for the jumper pads, and the two power ends keep more so their wires can bend into the pads.</li>
+        <li><strong>LEDs:</strong> 200 LEDs on a 5 mm, 160 per meter FCOB strip stand on edge against the inner wall of a channel 10 mm wide and 9 mm deep, facing out. The strip rests on the channel floor, with 2 mm to spare in front of it and about 5.5 mm of air between it and the diffuser. Each corner keeps 4 mm of bare wall for the jumper pads, and the two power ends keep more so their wires can bend into the pads.</li>
         <li><strong>Cooling:</strong> Cool air enters low, through the bottom of the foot, the stem walls, the underside and the lower right wall. It rises past the electronics and leaves through the top wall and upper side walls, so the airflow doesn't depend on the gap behind the sign.</li>
-        <li><strong>Servicing:</strong> The covers come off with screws, so the wiring stays reachable. The diffusers are glued on.</li>
+        <li><strong>Servicing:</strong> The covers come off with screws, so the wiring stays reachable. The diffusers snap on, and a flat screwdriver in the slot under each one pops them off.</li>
       </ul>
     </div>
   </section>
@@ -195,7 +195,7 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
         <li>Wire for 33 corner jumpers, 3 at each of 11 corners. Use stranded 26 AWG, because the strip's power passes through these jumpers, and 28 AWG at the tight corner under the top-left notch</li>
         <li>22 AWG red and black for the level shifter's 5V and ground from the junction</li>
         <li>4 stick-on rubber bumpers, about 8 mm tall, to hold the back off the wall</li>
-        <li>CA glue for the diffusers, plus thin foam tape for the dongle strap</li>
+        <li>Thin foam tape for the dongle strap</li>
       </ul>
     </div>
   </section>
@@ -356,8 +356,9 @@ try{
      tips:['Glue the joint too if you want it stronger. It also helps hide the seam line on the face.']},
     {title:'Stick on the LED strip',text:'Turn the shell face up. Cut the strip into 12 sections, only at its cut marks, and stick them to the channel wall with the arrows all pointing the same way. Solder 3 jumpers across each of the 11 corners: 26 AWG, and 28 AWG at the tight corner under the top-left notch.',
      add:['LED strip','LED chips'],from:{'LED strip':[0,0,70],'LED chips':[0,0,70]},wires:['LED corners'],dir:FRONT,dist:1.0,
-     tips:['Solder long leads to both strip ends and feed them through the two holes at the inside corner by the stem.','Test the strip now, before the diffuser goes on. The diffusers are glued, so this is the last easy chance to fix a joint.']},
-    {title:'Glue on the diffusers',text:'Fit both diffuser sections over the LED channel and glue them along the overlap.',
+     tips:['Solder long leads to both strip ends and feed them through the two holes at the inside corner by the stem.','Push each piece down until its edge rests on the channel floor. That sets the height for you.','Test the strip now, before the diffuser goes on. A bad joint is easiest to fix while the channel is open.']},
+    {title:'Snap on the diffusers',text:'Set each diffuser section over the LED channel so its T-shaped keys drop into the slots in the shell. Then press down with your thumbs, starting at a corner and working around. Each bead clicks into its pocket. No glue is needed.',
+     tips:['To take one off, put a flat screwdriver in the slot under the foot or under the screen section and twist gently. Then work around, lifting as each bead lets go.'],
      add:['diffuser_upper','diffuser_lower'],from:{diffuser_upper:[0,0,90],diffuser_lower:[0,0,90]},dir:FRONT,dist:1.0},
     {title:'Fit the speakers',text:'Turn the shell face down again. On the bench, screw a foot under both rear tabs of each speaker, with a cap over the wide hole. The slotted end of the foot points the way the drivers face. Slide each speaker in from the back, drivers facing the grille and front tabs under the pads. Then screw each foot to the end of the rib under the speaker. That takes 8 M3 × 10 mm screws in all.',
      add:['Speaker left','Speaker right','speaker_feet','speaker_caps'],from:{'Speaker left':[0,0,-90],'Speaker right':[0,0,-90],speaker_feet:[0,0,-90],speaker_caps:[0,0,-90]},dir:new THREE.Vector3(.1,.75,-1),dist:.72,focus:[196,186,0],

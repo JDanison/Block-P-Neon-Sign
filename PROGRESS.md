@@ -14,7 +14,7 @@ Last updated: December 23, 2026
 - **Saved copy of that page:** `Design Process/Renders/block-p-renders.html`. Double-click it to open it in a browser. The 3D view needs an internet connection.
 - **CAD viewer:** https://claude.ai/artifact/BhFKYkZ5V4AmjUNsZYKAa3
   - Saved copy: `Hardware/CAD/block_p_viewer.html`. Use **Build guide** there for the assembly order
-- **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print/Option A` (the backup shape is in `Option B`)
+- **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print/Option A` (John chose option A; `Option B` is an unused backup)
 - **Parts list:** `Hardware/BOM.md`
 - **This file:** `PROGRESS.md`, in the project's top folder
 
@@ -62,7 +62,7 @@ Proportions come from the band's formation, counted in people. One person is 13.
 | Audio | Your speakers work with the USB audio board |
 | Control software | Done. The touch screen, plus phone, tablet and desktop layouts with Add to Home Screen. There's also library editing, a downloader update button, and backup and restore |
 | Video and photo player | Done. It plays videos and photo slideshows with slow pan and zoom, and shows an animated idle screen. The downloader saves YouTube links as 720p30, the format measured to play smoothly under the frosted menu |
-| Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes. Updated December 23, 2026: the whole sign is resized to 315 mm wide with the same marcher grid, the electronics moved to match, and the speaker and USB dongle wires have new routes. Every check still passes |
+| Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes. Updated December 23, 2026: the whole sign is resized to 315 mm wide with the same marcher grid, the electronics moved to match, and the speaker and USB dongle wires have new routes. Every check still passes December 23, 2026, snap-on diffuser: the diffuser's lip is now 2 mm thick and 6 mm long, and clicks onto a thicker shell rim with 26 beads and 17 keys, so no glue is needed. The LED strip now rests on the channel floor. Every check passes again. |
 | Boot and reliability | Done November 15, 2026. Logs are kept in RAM, the hardware watchdog is on, automatic updates are off, saved files survive power cuts, and the Pi is renamed to `blockp` |
 
 ## Software prep for the strip (December 12, 2026)
@@ -95,7 +95,7 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
-2. Print the test pieces in `Hardware/CAD/print/Option A/test_pieces` to check the diffuser and screw hole size.
+2. Print the new body corner and diffuser corner in `Hardware/CAD/print/Option A/test_pieces`. Check that the diffuser snaps on, holds, comes off again and glows evenly. The screw hole piece is printed: try an M3 x 10 mm screw in each hole. The CAD uses the middle one, 2.7 mm.
 3. Print `BLACK_speaker_mounts_A.stl` and try it on a speaker before printing the upper shell. Measure the USB dongle, then update the CAD model. The screen board and speaker tabs are done, from ruler photos.
    Also run `python Software/deploy.py` so the Pi has the 200-LED layout before the strip is wired.
 4. Order the remaining parts in `Hardware/BOM.md`.
