@@ -77,7 +77,8 @@ RIM = 7.0                 # solid ring in the shell behind the lip
 RIM_Z = 36.0              # back edge of that ring
 PRY_W, PRY_H = 9.0, 1.6   # screwdriver slots for taking the diffuser off
 STRIP_W, STRIP_T = 5.0, 0.3       # FCOB WS2812B, 5 mm wide (BOM)
-LED_SIZE, LED_H = 3.4, 2.2        # phosphor dome. Sellers of this strip list 2.5 mm total height
+STRIP_H = 2.5                     # total height with the phosphor coating, from sellers of this type. Used for the room check
+LED_SIZE, LED_H = 2.0, 1.0        # 2020-size emitters under the phosphor, each one drawn so the model shows every LED
 LED_PITCH = 1000 / 160            # 160 LEDs per meter, 6.25 mm
 STRIP_Z = DEPTH - LED_DEPTH + STRIP_W / 2   # the strip's edge rests on the channel floor, which sets its height
 LED_HOLE_Z = STRIP_Z + 0.5        # wire holes, kept clear of the channel floor
@@ -1089,13 +1090,13 @@ def led_strip():
             boards.append(box(cx - span / 2, cx + span / 2, cy - STRIP_T / 2, cy + STRIP_T / 2, z - STRIP_W / 2, z + STRIP_W / 2))
         else:
             boards.append(box(cx - STRIP_T / 2, cx + STRIP_T / 2, cy - span / 2, cy + span / 2, z - STRIP_W / 2, z + STRIP_W / 2))
-        # The LEDs sit under one continuous phosphor dome
-        d = a + span / 2
-        lx, ly = x0 + ux * d + nx * (STRIP_T + LED_H / 2), y0 + uy * d + ny * (STRIP_T + LED_H / 2)
-        half_x = span / 2 if abs(ux) > 0.5 else LED_H / 2
-        half_y = LED_H / 2 if abs(ux) > 0.5 else span / 2
-        chips.append(box(lx - half_x, lx + half_x, ly - half_y, ly + half_y, z - LED_SIZE / 2, z + LED_SIZE / 2))
-        count += leds
+        for i in range(leds):
+            d = a + LED_PITCH * (i + 0.5)
+            lx, ly = x0 + ux * d + nx * (STRIP_T + LED_H / 2), y0 + uy * d + ny * (STRIP_T + LED_H / 2)
+            half_x = LED_SIZE / 2 if abs(ux) > 0.5 else LED_H / 2
+            half_y = LED_H / 2 if abs(ux) > 0.5 else LED_SIZE / 2
+            chips.append(box(lx - half_x, lx + half_x, ly - half_y, ly + half_y, z - LED_SIZE / 2, z + LED_SIZE / 2))
+            count += 1
         ends.append((p0, p1, (nx, ny)))
     return Compound(children=boards), Compound(children=chips), count
 
@@ -1282,7 +1283,7 @@ def clearance_report(stand_ins, printed):
 def channel_report():
     """Room around the LED strip, and what holds the diffuser."""
     front = DEPTH - DIFFUSER_WALL
-    height = STRIP_T + LED_H
+    height = STRIP_H
     print(f"  Channel: {LED_STEP:.0f} mm wide, {LED_STEP - DIFFUSER_WALL:.0f} mm inside the diffuser, {front - (DEPTH - LED_DEPTH):.0f} mm front to back")
     print(f"  Strip on edge: {STRIP_W:.0f} mm of the {front - (DEPTH - LED_DEPTH):.0f} mm, {front - STRIP_Z - STRIP_W / 2:.1f} mm to the diffuser front")
     print(f"  Strip height {height:.1f} mm of the {LED_STEP - DIFFUSER_WALL:.0f} mm, {LED_STEP - DIFFUSER_WALL - height:.1f} mm to the diffuser side")
