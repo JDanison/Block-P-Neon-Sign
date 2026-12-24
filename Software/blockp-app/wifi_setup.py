@@ -32,6 +32,7 @@ class Setup:
         self.state = None                             # {"status", "message", "network", "phone", "stays"}, sent to every screen
         self._joins = asyncio.Queue(1)
         self._ending = False                          # already going back to normal: must not be interrupted
+        self._faster = None                           # the task that goes back to 5 GHz afterwards
         self._hide = None                             # takes the last message off the screen after a while
 
     def active(self):
@@ -82,16 +83,18 @@ class Setup:
         return True
 
     async def _run(self):
-        joined, before, end = False, None, ("failed", "The sign couldn’t make its own Wi-Fi. Pick a network on the sign instead.")
+        joined, before, faster, end = False, None, False, ("failed", "The sign couldn’t make its own Wi-Fi. Pick a network on the sign instead.")
         try:
             await self._show("starting")
+            if self._faster:
+                await asyncio.wait([self._faster])
             before = await hw.wifi_active()
             spots = {}
             self.networks = (await hw.wifi_scan(spots))["networks"][:60]     # now, because scanning can drop phones later
             self.ssid = "BlockP-" + "".join(secrets.choice(LETTERS) for _ in range(4)).upper()
             self.password = "".join(secrets.choice(LETTERS) for _ in range(12))
             # The network it was on, or else the strongest, is most likely the one they'll pick
-            channel = next((spots[n["ssid"]][0] for n in self.networks if n["ssid"] in spots), 6)
+            channel = next((c for n in self.networks for c in _shared(spots, n["ssid"])), 6)
             kind = message = phone = None
             while True:
                 kind = kind or await hw.hotspot_start(self.ssid, self.password, channel)
@@ -103,12 +106,12 @@ class Setup:
                 except asyncio.TimeoutError:
                     end = ("expired", None)
                     break
-                together = kind == "beside" and not hidden and channel in spots.get(ssid, [])
+                together = kind == "beside" and not hidden and channel in _shared(spots, ssid)
                 await self._show("joining", network=ssid, stays=together)
                 if together:
                     joined, message = await hw.wifi_connect(ssid, password, spot=channel)
                     if joined:
-                        end = ("done", message)
+                        end, faster = ("done", message), max(spots[ssid]) > 14
                         await self._show(*end, network=ssid, stays=True)
                         await asyncio.sleep(SEE_SECONDS)
                         break
@@ -123,7 +126,7 @@ class Setup:
                 if joined:
                     end = ("done", message)
                     break
-                channel = next(iter(spots.get(ssid, [])), channel)
+                channel = next(iter(_shared(spots, ssid)), channel)
                 await self._show("starting", message)
         except Exception as e:
             print("wifi setup failed:", type(e).__name__, flush=True)
@@ -132,8 +135,18 @@ class Setup:
             await hw.hotspot_stop()
             if before and not joined and await hw.wifi_active() != before:
                 await hw.wifi_up(before)
+            if faster:
+                self._faster = asyncio.create_task(self._go_faster())
         await self._show(*end)
         self._hide = asyncio.get_running_loop().call_later(HIDE_SECONDS, lambda: asyncio.ensure_future(self._show(None)))
+
+    @staticmethod
+    async def _go_faster():
+        """The sign had to join on 2.4 GHz to keep the phone. Joining again lets it choose 5 GHz, which it
+        wouldn't do by itself until a restart. If that fails, NetworkManager keeps trying."""
+        now = await hw.wifi_active()
+        if now:
+            await hw.wifi_up(now)
 
     @staticmethod
     async def _connect(ssid, password, hidden):
@@ -151,6 +164,11 @@ class Setup:
         await asyncio.sleep(20)
         if await hw.wifi_needs_setup():
             await self.start()
+
+
+def _shared(spots, ssid):
+    """The network's channels that the temporary Wi-Fi can use too, strongest first."""
+    return [c for c in spots.get(ssid, []) if 1 <= c <= 11]
 
 
 def from_hotspot(remote) -> bool:
