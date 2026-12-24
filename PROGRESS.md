@@ -99,7 +99,7 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 - Scan a code on the sign, pick the Wi-Fi on the phone and type its password there
 - The sign's temporary Wi-Fi has a new password each time, closes after 10 minutes and opens only the setup page
 - A sign with no saved Wi-Fi offers it by itself
-- Added December 24, 2026, not yet tried on the Pi: going back to 5 GHz after setup, since the sign has to join on 2.4 GHz to keep the phone connected
+- Goes back to 5 GHz after setup, since the sign has to join on 2.4 GHz to keep the phone connected. Tested on the Pi December 24, 2026: back on 5 GHz in about 5 seconds, also when setup is started again right away
 
 ## Next steps
 
