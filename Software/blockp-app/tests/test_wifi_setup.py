@@ -16,6 +16,7 @@ class Radio:
     def __init__(self, monkeypatch, saved=True, kind="beside"):
         self.on, self.log, self.kind, self.right, self.delay, self.broken = "Home" if saved else None, [], kind, "rightpass", 0, False
         self.before, self.channel, self.answers = "uuid-home" if saved else None, None, []
+        self.rejoining = False
         self.hold = None                              # an Event: joining takes until it's set
         for name in ("wifi_active", "wifi_scan", "hotspot_start", "hotspot_stop", "wifi_connect", "wifi_up"):
             monkeypatch.setattr(hw, name, getattr(self, name))
@@ -23,14 +24,16 @@ class Radio:
         monkeypatch.setattr(wifi_setup, "SEE_SECONDS", 0.3)
 
     async def wifi_active(self):
-        return self.before if self.on == "Home" else None
+        return self.before if self.on == "Home" else self.on
 
     async def wifi_scan(self, spots=None):
+        busy = self.rejoining
         await asyncio.sleep(self.delay)
         if self.broken:
             raise OSError("no radio")
         assert not self.channel, "scanned while phones were connected"
-        spots.update({"Near": [11, 1], "Far": [1]})
+        assert not busy, "scanned while joining again"
+        spots.update({"Near": [112, 11, 1], "Far": [1], "Fast": [36], "Odd": [13]})
         return {"networks": [{"ssid": n, "signal": 80, "secure": n != "Cafe", "connected": False, "saved": False}
                              for n in ("Home <b>&\"' 🏈", "Near", "Far", "Cafe")]}
 
@@ -57,8 +60,12 @@ class Radio:
         return False, "Wrong password. Try again."
 
     async def wifi_up(self, uuid):
+        self.log.append(("up", uuid))
+        assert not self.channel
+        self.rejoining = True
         await asyncio.sleep(self.delay)
-        self.on = "Home" if uuid == "uuid-home" else None
+        self.rejoining = False
+        self.on = "Home" if uuid == "uuid-home" else uuid
 
 
 @pytest.fixture
@@ -157,7 +164,7 @@ async def _ready(sign):
     await until(lambda: status(sign) == "ready")
 
 
-@pytest.mark.parametrize("kind,ssid,hidden", [("alone", "Near", False), ("beside", "Hidden", True), ("beside", "Near", True), ("beside", "Cafe", False)])
+@pytest.mark.parametrize("kind,ssid,hidden", [("alone", "Near", False), ("beside", "Hidden", True), ("beside", "Near", True), ("beside", "Cafe", False), ("beside", "Fast", False), ("beside", "Odd", False)])
 def test_joining_after_closing_the_temporary_wifi(sign, monkeypatch, kind, ssid, hidden):
     radio = Radio(monkeypatch, kind=kind)
 
@@ -180,6 +187,29 @@ def test_a_trial_that_fails_oddly_is_tried_again_alone(sign, monkeypatch):
         await sign.setup.join("Near", "rightpass", False)
         await until(lambda: status(sign) == "done")
         assert [x[4] for x in radio.log if x[0] == "join"] == [11, None] and radio.on == "Near"
+        await sign.setup.stop()
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("ssid,again", [("Near", True), ("Far", False)])
+def test_goes_back_to_5_ghz_afterwards(sign, monkeypatch, ssid, again):
+    """Only if that network has it, and only once the temporary Wi-Fi is gone (see Radio.wifi_up)."""
+    radio = Radio(monkeypatch)
+
+    async def go():
+        await _ready(sign)
+        if ssid == "Far":                                                                # gets the temporary Wi-Fi onto its channel
+            await sign.setup.join(ssid, "wrongpass", False)
+            await until(lambda: status(sign) == "ready")
+        await sign.setup.join(ssid, "rightpass", False)
+        await until(lambda: status(sign) == "done")
+        assert ("up", ssid) not in radio.log
+        radio.delay = 0.2
+        await sign.setup.stop()
+        await sign.setup.start()                                                         # someone starts over right away: it waits its turn
+        await until(lambda: status(sign) == "ready")
+        ups = [i for i, x in enumerate(radio.log) if x == ("up", ssid)]
+        assert len(ups) == again and all(i < len(radio.log) - 1 for i in ups) and radio.log[-1][0] == "hotspot"
         await sign.setup.stop()
     asyncio.run(go())
 
@@ -404,7 +434,7 @@ def test_scan_finds_each_networks_channels(nmcli):
                                  ":Far:20:WPA2:13\n::90:WPA2:1\n:Odd:5::x\nbroken\n")
     spots = {}
     found = asyncio.run(hw.wifi_scan(spots))
-    assert spots == {"Home": [1, 6]}
+    assert spots == {"Home": [1, 112, 6], "Far": [13]}
     assert [n["ssid"] for n in found["networks"]] == ["Home", "Far", "Odd"]
 
 
