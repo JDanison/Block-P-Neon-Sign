@@ -62,6 +62,8 @@ LED_DEPTH = 9.0           # how far the channel runs back from the front face: 5
 LED_FLOOR = 2.0           # material between the channel and the rear cavity
 DIFFUSER_WALL = 2.0
 FIT = 0.15                # confirmed by the first corner test print
+FACE_FIT = 0.05           # visible gap between the diffuser and the black face
+KEY_FIT = 0.10            # how far the diffuser can move outward before its keys stop it. This play adds to the visible gap
 # The diffuser snaps on. Its side wall runs LIP past the channel floor and overlaps the shell. Small beads
 # inside it click into pockets in the shell. T-shaped keys between the beads slide into slots, because the
 # long walls are flexible and could otherwise bow outward and let go. All of it sits behind the channel
@@ -450,7 +452,7 @@ def snap_features(beads=True):
             add.append(on_wall(i, s, [(face - 0.2, tip + 0.3), (face, tip + 0.3), (face + SNAP_H, peak - 0.3), (face + SNAP_H, peak),
                                       (face, peak + SNAP_H), (face - 0.2, peak + SNAP_H)], SNAP_L))
         elif kind == "key":
-            back, front = face + 2.75, face + 1.4 + FIT
+            back, front = face + 2.75, face + 1.4 + KEY_FIT
             side = [(face - 0.2, tip), (back - 0.4, tip), (back, tip + 0.4), (back, top - 0.1 - (back - face)), (face, top - 0.1), (face - 0.2, top - 0.1)]
             key = on_wall(i, s, side, KEY_NECK)
             wings = on_wall(i, s, [(front, tip), (back - 0.4, tip), (back, tip + 0.4), (back, top - 0.1 - (back - face)), (front, top - 0.1 - (front - face))], KEY_HEAD)
@@ -465,7 +467,10 @@ def snap_features(beads=True):
 
 
 def diffuser(beads=True):
-    ring = prism(O, DEPTH - DIFFUSER_WALL, DEPTH) - prism(inset(O, LED_STEP - FIT), DEPTH - 3, DEPTH + 1)
+    ring = prism(O, DEPTH - DIFFUSER_WALL, DEPTH) - prism(inset(O, LED_STEP - FACE_FIT), DEPTH - 3, DEPTH + 1)
+    # The hidden back edge steps away from the face, so the tight front edge finds its way on
+    for extra, z in ((0.3, DEPTH - DIFFUSER_WALL + 0.4), (0.15, DEPTH - DIFFUSER_WALL + 0.8)):
+        ring -= prism(inset(O, LED_STEP - FACE_FIT - extra), DEPTH - 3, z)
     ring += prism(O, DEPTH - LED_DEPTH - LIP + SEAT_GAP, DEPTH - DIFFUSER_WALL + 0.01) - prism(inset(O, DIFFUSER_WALL), DEPTH - LED_DEPTH - LIP - 1, DEPTH)
     return ring + union(snap_features(beads))
 
@@ -1293,6 +1298,7 @@ def channel_report():
         mine = [k for k, i, s in items if inside(wall_frame(i, s).origin.Y)]
         print(f"  Diffuser {label}: {mine.count('snap')} beads, {mine.count('key')} keys")
     gaps = [abs(a[2] - b[2]) for a, b in zip(items, items[1:]) if a[1] == b[1]]
+    print(f"  Visible gap: {FACE_FIT:.2f} mm centered, {FACE_FIT + KEY_FIT:.2f} mm with the diffuser pushed out as far as it goes")
     print(f"  Beads overlap the shell by {SNAP_H - FIT:.2f} mm. Bead to key: {min(gaps):.0f} to {max(gaps):.0f} mm")
 
 
