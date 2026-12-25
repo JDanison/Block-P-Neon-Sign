@@ -217,12 +217,12 @@ async def wifi_saved() -> list[dict]:
 
 
 async def wifi_scan(spots=None) -> dict:
-    """spots, if given, is filled with each network's 2.4 GHz channels for wifi_setup.py, strongest first."""
+    """spots, if given, is filled with each network's channels for wifi_setup.py, strongest first (1 to 14 are 2.4 GHz)."""
     out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN", "dev", "wifi", "list",
                     "ifname", "wlan0", "--rescan", "yes", timeout=30)
     if spots is not None:
         for f in sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 5 and f[1]), key=lambda f: -int(f[2] or 0)):
-            if f[4].isdigit() and 1 <= int(f[4]) <= 11:
+            if f[4].isdigit():
                 found = spots.setdefault(f[1], [])
                 found += [int(f[4])] if int(f[4]) not in found else []
     saved = await wifi_saved()
