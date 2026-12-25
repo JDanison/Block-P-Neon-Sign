@@ -1,0 +1,13 @@
+[Unit]
+Description=Block P: go back if the power went out while a change was being installed
+Before=blockp.service blockp-leds.service blockp-update.path
+RequiresMountsFor=/home/pi/blockp /var/lib/blockp
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/blockp/updater.py boot
+Environment=PYTHONUNBUFFERED=1
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

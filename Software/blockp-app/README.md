@@ -19,6 +19,8 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 | `idle.py` | Idle screens: the built-in ones, and turning uploaded photos and videos into screen-sized copies in `~/blockp/idle` |
 | `wifi_setup.py` | Wi-Fi setup by phone: the sign's temporary Wi-Fi, and the only page phones can reach on it (`ui/setup.html`, `ui/setup.js`) |
 | `dnsmasq-setup.conf` | Makes phones on that temporary Wi-Fi open the setup page by themselves. `deploy.py` puts it in `/etc/NetworkManager/dnsmasq-shared.d/` |
+| `updater.py` | Installs a change sent as a file, watches it, and goes back if it doesn't work (see **Changes sent as a file**) |
+| `blockp-update.path`, `blockp-update.service`, `blockp-update-boot.service` | Start the installer after a tap on the sign, and at power-on in case an install was cut short |
 | `picture.py` | Converts one uploaded photo, run by `idle.py` as a separate program so a harmful file can't reach the server |
 | `library.py` | Videos, photo albums and resized photo copies in `~/blockp/library` |
 | `downloader.py` | Saves a video from a link (yt-dlp) as H.264 720p at 30 fps, so it plays without the internet. Also reads a link's details for the Add page |
@@ -53,6 +55,37 @@ blockp restart                                         # after changing ui/ file
 ```
 
 The kiosk session itself, including screen rotation, auto-login and the `blockp` command, is set up by the files in `../Pi Setup`.
+
+## Changes sent as a file
+
+For a sign that's been given away. You make a change, try it on your own sign, and email one file. Your friend opens the sign's page, goes to **Settings → Changes**, chooses the file, and taps **Allow** on the sign. A sign never looks for changes by itself.
+
+**Once, on your computer**, in the `Software` folder:
+
+```
+python send_change.py keys          # makes an everyday key and a spare, each with a passphrase you choose
+python deploy.py                    # puts the public halves on your own sign, and gives it an ID
+```
+
+Copy the `.blockp` folder in your user folder to a USB stick, then delete `spare-key` from the computer. Without these keys and passphrases nobody, including you, can change a sign you've given away.
+
+**For each change:**
+
+```
+python send_change.py add Sam 7k2m-9qxp                                   # once per sign: its ID is in Settings, under Changes
+python send_change.py make Sam "Game day look" "Adds a gold button."      # add --feature name to switch on something made for Sam
+```
+
+- **Everyone runs the same app.** Something made for one friend is a switch in the app: the file turns it on, and the page and server find it in `state.change.features`. `make` only takes committed code, runs the tests first, and remembers which features each sign has on.
+- **Only you can make one.** The sign checks an SSH signature (`ssh-keygen -Y`) before it reads anything else in the file. The file also names one sign and has a number that only goes up, so it can't be used on another sign or bring back an old version.
+- **It proves itself.** The new version is unpacked beside the old one and swapped in as a single step. It then has to answer, show its page on the sign's screen, and keep running for 90 seconds. If it doesn't, or the power goes out first, the sign goes back to the old version and its settings.
+- **Undo** in the same place goes back one step at any time. Videos, photos, Wi-Fi and settings stay.
+- **Outside the app,** a change can replace the service files, the `blockp` command and the Wi-Fi setup address file. It never removes anything, so the microphone block and anything else `deploy.py` set up stays.
+- **It can't add Python packages.** The installer turns the file away, with nothing changed, if the sign doesn't have what `requirements.txt` asks for.
+- **If a key is stolen,** make a new everyday key and send each sign a change signed with the spare: `--key` and `--signers`. Only the spare can change which keys a sign trusts.
+- **Keep it private:** friends' names and sign IDs stay in `.blockp`, and the files go in `Block P changes` in your user folder. None of it belongs in this repository, which is public.
+- **Still to do for gift signs:** the app's own account can change the app's folder and use `sudo`, so the root installer is only as strong as that account. Step 5 of the plan locks both.
+- **Tests:** `tests/test_updater.py` installs into real folders with the real server, and cuts the power before every step of an install and an undo. `tests/test_send_change.py` and `tests/e2e/change.e2e.js` cover making and sending a file.
 
 ## LED strip (when it's connected)
 
@@ -119,7 +152,7 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 ## Security
 
 - **Only the sign's own page can control it.** Every request must be addressed to the sign (its IP, `blockp.local`, or that name with a router's ending such as `.lan`), and commands must come from the sign's own page. A website open on a phone at home can't send commands, read settings or show the sign inside its own page. The checks are in `guard.py`.
-- **Big actions need a tap on the sign.** Changing or forgetting Wi-Fi, restoring a backup and updating the downloader from a phone or computer put a question on the sign's screen, with **Allow** and **Don't allow**. It goes away after 2 minutes. Done on the sign itself, they happen at once.
+- **Big actions need a tap on the sign.** Changing or forgetting Wi-Fi, restoring a backup, installing or undoing a change and updating the downloader from a phone or computer put a question on the sign's screen, with **Allow** and **Don't allow**. It goes away after 2 minutes. Done on the sign itself, they happen at once.
 - **"The sign itself" means a connection from inside the Pi** (127.0.0.1): the touch screen, or the `blockp` command over SSH. Opening `/?screen=1` elsewhere shows the layout but can't allow anything.
 - **Everyday controls stay open** to anyone on the same Wi-Fi: playback, lights, volume, the library, restart and shutdown. So does downloading a backup or the photos.
 - **Settings only accept values that fit** (`RULES` in `settings.py`), so a garbled message or a hand-edited backup can't save something the app would crash on at every start. A new setting with a fixed set of choices needs a line there.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Block P: notice when a change was allowed on the sign
+After=blockp-update-boot.service
+
+[Path]
+PathExists=/home/pi/blockp/updates/request
+
+[Install]
+WantedBy=multi-user.target

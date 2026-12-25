@@ -23,7 +23,7 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt pytest pyflakes
       - name: Python lint (typos, unused names, undefined names)
-        run: pyflakes *.py tests ../deploy.py
+        run: pyflakes *.py tests ../deploy.py ../send_change.py
       - name: JavaScript syntax
         run: for f in ui/*.js; do node --check "$f" || exit 1; done
       - name: Shell syntax

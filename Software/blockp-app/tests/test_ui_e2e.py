@@ -1,7 +1,8 @@
 """Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
 library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
 sign from another website and checks that big actions wait for a tap on the sign, idle.e2e.js picks,
-uploads and deletes idle screens, and wifi_setup.e2e.js sets up the Wi-Fi from a phone. Skipped where Node or Playwright isn't installed."""
+uploads and deletes idle screens, wifi_setup.e2e.js sets up the Wi-Fi from a phone, and
+change.e2e.js installs a change someone sent. Skipped where Node or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
@@ -52,12 +53,12 @@ def _free_ports():
             return a.getsockname()[1]
 
 
-def _run(tmp_path, script, args, at_least, server_py=APP / "server.py"):
+def _run(tmp_path, script, args, at_least, server_py=APP / "server.py", **more_env):
     """Start a server, run the script with args(port), and check every line it reports."""
     _library(tmp_path)
     port = _free_ports()
     env = dict(os.environ, BLOCKP_DATA=str(tmp_path), BLOCKP_LIBRARY=str(tmp_path / "library"),
-               BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
+               BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"), **more_env)
     server = subprocess.Popen([sys.executable, str(server_py)], cwd=APP, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -97,3 +98,16 @@ def test_idle_screens_end_to_end(tmp_path):
 
 def test_wifi_setup_end_to_end(tmp_path):
     _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 18, HERE / "e2e" / "wifi_setup_server.py")
+
+
+def test_change_end_to_end(tmp_path):
+    from change_files import Maker, make_key
+    keys = {n: make_key(tmp_path, n) for n in ("main", "spare", "stranger")}
+    m = Maker(tmp_path, keys)
+    shutil.copytree(tmp_path / "root", tmp_path / "root" / "fresh")          # the stand-in installer's view
+    for name, d in {"good": dict(title="Game day look", text="Adds a button that turns the lights gold before each game."),
+                    "fails": dict(title="Doesn’t work", text="Breaks.", number=101), "forged": dict(key="stranger")}.items():
+        (tmp_path / name).write_bytes(m.make(**d))
+    shots = os.environ.get("BLOCKP_SHOTS", "")
+    _run(tmp_path, "change.e2e.js", lambda port: [str(port), *(str(tmp_path / n) for n in ("good", "fails", "forged")), shots],
+         11, HERE / "e2e" / "change_server.py", BLOCKP_ROOT=str(tmp_path / "root"))
