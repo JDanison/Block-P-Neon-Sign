@@ -503,6 +503,7 @@ def _cuts(m, monkeypatch, request, good, before, after):
         assert (m.places.app / "server.py").is_file(), n              # there's always an app to start
         m.pi.start()
         v = running(m)
+        assert not (m.places.saved / "change.blockp").exists(), n
         s = U.about(m.places)
         # The version running has to be the one the note says: an unproven one never stays by accident
         assert v == (after if s["status"] in ("installed", "undone") and s["status"] != was else before), (n, v, s)

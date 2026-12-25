@@ -185,7 +185,8 @@ def clean():
         p.unlink()
     WORK.rmdir()
     sh("sudo", "systemctl", "restart", "blockp")
-    time.sleep(8)
+    sh("pkill", "-x", "chromium")                            # the page only says it's showing when it loads
+    time.sleep(15)
     print("Cleaned up. Failed checks:", failed or "none", "| page says:", (ask("/api/state") or {}).get("change"))
 
 

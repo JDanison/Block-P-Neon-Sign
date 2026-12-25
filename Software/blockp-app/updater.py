@@ -342,7 +342,6 @@ class Installer:
             self.save(status="failed", message=str(e))
         finally:
             self.p.file.unlink(missing_ok=True)
-            (self.p.saved / "change.blockp").unlink(missing_ok=True)
             self.tidy()
 
     def install(self):
@@ -462,6 +461,7 @@ class Installer:
         if s == "installing":
             return
         self._remove(self.p.unpack)
+        (self.p.saved / "change.blockp").unlink(missing_ok=True)
         if s == "installed" and self.p.new.is_dir():         # the version from before the change
             self._remove(self.p.old)
             os.rename(self.p.new, self.p.old)
