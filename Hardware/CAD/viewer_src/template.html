@@ -49,12 +49,21 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
 .modes button{font:800 clamp(18px,3vw,24px)/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;min-height:56px;padding:10px 12px}
 .count{font:600 13px var(--mono);color:var(--muted)}
 .note{color:var(--muted);font-size:15px}
+.info{background:var(--panel);border:1px solid var(--line);padding:10px 14px;display:grid;gap:4px;align-content:start;min-height:118px;font-size:15px;line-height:1.4}
+.info.on{border-color:var(--bright)}
+.info header{display:flex;gap:10px;align-items:center}
+.info h3{flex:1;min-width:0}
+.info button{min-width:38px;padding:4px 10px}
+.code{font:600 14px var(--mono);background:var(--gold);color:#17140f;padding:2px 7px;white-space:nowrap}
+label.pick{display:flex;align-items:center;gap:8px;min-width:0}
+label.pick>span{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);padding:7px 10px;min-height:38px;min-width:0;max-width:100%}
 </style>
 
 <div class="wrap">
   <header class="stack">
     <h1>Block P CAD</h1>
-    <p>The 8" build for the Bambu H2C, about 14.8 × 12.4 × 2.2 in (376.5 × 315 × 55 mm). Pick <strong>Build guide</strong> above the model to see the assembly order. The LED strip is the 5 mm FCOB WS2812B at 160 LEDs per meter (200 LEDs), with sections ending on cut marks assumed at every LED until you measure yours, and some other sizes are estimates until your parts arrive. Drag to rotate, scroll or use + and − to zoom, and right-drag to move.</p>
+    <p>The 8" build for the Bambu H2C, about 14.8 × 12.4 × 2.2 in (376.5 × 315 × 55 mm). Pick <strong>Build guide</strong> above the model to see the assembly order. The LED strip is the 5 mm FCOB WS2812B at 160 LEDs per meter (200 LEDs), with sections ending on cut marks assumed at every LED until you measure yours, and some other sizes are estimates until your parts arrive. <strong>Click or tap any part</strong> to see its name, code and job. Drag to rotate, scroll or use + and − to zoom, and right-drag to move.</p>
   </header>
 
   <section class="stack">
@@ -62,7 +71,15 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
       <button id="mode-explore" aria-pressed="true">Explore model</button>
       <button id="mode-build" aria-pressed="false">Build guide: 11 steps</button>
     </div>
+    <div class="info" id="info" role="status">
+      <header><span class="code" id="info-code" hidden></span><h3 id="info-name">What is that part?</h3><button id="info-close" aria-label="Clear" hidden>×</button></header>
+      <p id="info-job">Click or tap any part of the model to see its name, code and job.</p>
+      <p class="note" id="info-file" hidden></p>
+    </div>
     <div class="viewer" id="viewer"><div id="fail">Loading the model…</div></div>
+    <div class="bar">
+      <label class="pick" for="pick"><span>Find a part</span><select id="pick"><option value="">Click the model, or choose here</option></select></label>
+    </div>
     <div class="steps" id="stepPanel" hidden>
       <div class="bar">
         <button id="step-prev">Back</button>
@@ -125,20 +142,20 @@ code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
   <section class="stack">
     <h2>Parts to print</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>File</th><th>Filament</th><th>Size (mm)</th><th>Job</th></tr></thead>
+      <thead><tr><th>Code</th><th>File</th><th>Filament</th><th>Size (mm)</th><th>Job</th></tr></thead>
       <tbody>
-        <tr><td><code>shell_upper</code></td><td>Black</td><td>315 × 238 × 55</td><td>Top of the sign, screen window, speaker pockets, vents</td></tr>
-        <tr><td><code>shell_lower</code></td><td>Black</td><td>118 × 139 × 55</td><td>Lower stem and foot, with the hole for the power cord's plug</td></tr>
-        <tr><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 238 × 15</td><td>Glowing outline, snaps on over the LED channel</td></tr>
-        <tr><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 15</td><td>Same, for the lower section</td></tr>
-        <tr><td><code>cover_upper</code></td><td>Black</td><td>309 × 261 × 24</td><td>Back panel, wall keyholes, Pi and board mounts</td></tr>
-        <tr><td><code>cover_lower</code></td><td>Black</td><td>111 × 109 × 15</td><td>Back panel for the stem and foot</td></tr>
-        <tr><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 22 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
-        <tr><td><code>speaker_mounts</code></td><td>Black</td><td>50 × 24 × 18</td><td>4 feet and 4 caps that hold the speakers by their rear tabs</td></tr>
-        <tr><td><code>stem_splice</code></td><td>Black</td><td>25 × 40 × 4</td><td>Joins the two shell sections inside the stem</td></tr>
-        <tr><td><code>audio_strap</code></td><td>Black</td><td>45 × 12 × 3</td><td>Holds the USB dongle in its cradle</td></tr>
-        <tr><td><code>jack_strap</code></td><td>Black</td><td>38 × 12 × 3</td><td>Holds the DC jack in its pocket on the lower cover</td></tr>
-        <tr><td><code>pi_bracket_left</code>, <code>pi_bracket_low</code>, <code>pi_bracket_high</code></td><td>Black</td><td>3 mm thick</td><td>Hold the Pi case by its top screw positions</td></tr>
+        <tr><td>P1</td><td><code>shell_upper</code></td><td>Black</td><td>315 × 238 × 55</td><td>Top of the sign, screen window, speaker pockets, vents</td></tr>
+        <tr><td>P2</td><td><code>shell_lower</code></td><td>Black</td><td>118 × 139 × 55</td><td>Lower stem and foot, with the hole for the power cord's plug</td></tr>
+        <tr><td>P3</td><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 238 × 15</td><td>Glowing outline, snaps on over the LED channel</td></tr>
+        <tr><td>P4</td><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 15</td><td>Same, for the lower section</td></tr>
+        <tr><td>P5</td><td><code>cover_upper</code></td><td>Black</td><td>309 × 261 × 24</td><td>Back panel, wall keyholes, Pi and board mounts</td></tr>
+        <tr><td>P6</td><td><code>cover_lower</code></td><td>Black</td><td>111 × 109 × 15</td><td>Back panel for the stem and foot</td></tr>
+        <tr><td>P7 to P10</td><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 22 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
+        <tr><td>P11, P12</td><td><code>speaker_mounts</code></td><td>Black</td><td>50 × 24 × 18</td><td>4 feet and 4 caps that hold the speakers by their rear tabs</td></tr>
+        <tr><td>P13</td><td><code>stem_splice</code></td><td>Black</td><td>25 × 40 × 4</td><td>Joins the two shell sections inside the stem</td></tr>
+        <tr><td>P14</td><td><code>audio_strap</code></td><td>Black</td><td>45 × 12 × 3</td><td>Holds the USB dongle in its cradle</td></tr>
+        <tr><td>P15</td><td><code>jack_strap</code></td><td>Black</td><td>38 × 12 × 3</td><td>Holds the DC jack in its pocket on the lower cover</td></tr>
+        <tr><td>P16 to P18</td><td><code>pi_bracket_left</code>, <code>pi_bracket_low</code>, <code>pi_bracket_high</code></td><td>Black</td><td>3 mm thick</td><td>Hold the Pi case by its top screw positions</td></tr>
       </tbody>
     </table></div>
     <p class="note">Every piece fits the H2C. The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the printer for supports. Print the upper shell, upper diffuser and upper cover on the left nozzle only. The print files are already laid flat, and the whole sign uses up to about 900 g of filament at full infill, so far less at normal settings. Print the body corner and diffuser corner in <code>print/Option A/test_pieces</code> first to check the snap fit and glow. The screw hole test is done: every hole is 2.8 mm. For the smoothest face, print the shells face down on a smooth PEI plate.</p>
@@ -234,6 +251,52 @@ const GROUPS = [
   {id:'wires', label:'Wires', match:()=>false},
 ];
 const shown = Object.fromEntries(GROUPS.map(g=>[g.id,g.id!=='wires']));
+// What the info box says about each part: code, name, job. P codes are printed parts, E codes are bought ones.
+// Left and right are as seen from the front of the sign.
+const INFO={
+  shell_upper:['P1','Upper shell','The top of the sign. It has the screen window and holds the speakers.'],
+  shell_lower:['P2','Lower shell','The lower stem and foot. The power cord plugs in through its bottom.'],
+  diffuser_upper:['P3','Upper diffuser','The glowing outline. It snaps on over the LED strip and spreads the light.'],
+  diffuser_lower:['P4','Lower diffuser','The glowing outline around the lower stem and foot.'],
+  cover_upper:['P5','Upper back cover','The back panel. It carries the Pi, converter and USB audio dongle, and hangs on the wall.'],
+  cover_lower:['P6','Lower back cover','The back panel for the stem and foot. It holds the DC power jack.'],
+  screen_clip_top_left:['P7','Screen clip, top left','Holds a corner of the screen against the shell.'],
+  screen_clip_top_right:['P8','Screen clip, top right','Holds a corner of the screen against the shell.'],
+  screen_clip_bottom_left:['P9','Screen clip, bottom left','Holds a corner of the screen against the shell.'],
+  screen_clip_bottom_right:['P10','Screen clip, bottom right','Holds a corner of the screen against the shell.'],
+  speaker_feet:['P11','Speaker feet (4)','Each foot screws under a rear speaker tab, then to the shell, so the speaker cannot move.'],
+  speaker_caps:['P12','Speaker caps (4)','Each cap covers the wide hole in a speaker tab, so the small screw can hold it.'],
+  stem_splice:['P13','Stem splice','A plate inside the stem that joins the upper and lower shells.'],
+  audio_strap:['P14','USB audio dongle strap','A bar across the USB audio dongle that holds it in its cradle on the back cover.'],
+  jack_strap:['P15','DC jack strap','A bar across the power jack. It keeps the jack in place when you plug in or pull out the cord.'],
+  pi_bracket_left:['P16','Pi bracket, left','Holds the Pi case to the back cover by two of its top screws.'],
+  pi_bracket_low:['P17','Pi bracket, low','Holds the lower right corner of the Pi case to the back cover.'],
+  pi_bracket_high:['P18','Pi bracket, high','Holds the upper right corner of the Pi case to the back cover.'],
+  'Screen':['E1','Touchscreen','The 8 inch Waveshare screen that shows the videos and controls.'],
+  'Screen board':['E2','Screen circuit board','The board on the back of the screen. It comes attached.'],
+  'Screen ports':['E3','Screen ports','HDMI for the picture, and two USB-C ports for power and touch.'],
+  'Screen ribbon':['E4','Screen ribbon','The flat cable between the screen and its board. It comes attached.'],
+  'Screen plugs':['E5','Screen plugs','The ends of the HDMI, power and touch cables.'],
+  'Pi case bottom':['E6','Pi case, bottom','Half of the metal case that cools the Raspberry Pi without a fan.'],
+  'Pi case top':['E7','Pi case, top','Half of the metal case that cools the Raspberry Pi without a fan.'],
+  'Pi board':['E8','Raspberry Pi 4B','The small computer that runs the sign.'],
+  'Pi connectors':['E9','Raspberry Pi ports','USB, network, HDMI and power ports, and the pins that send the LED signal.'],
+  'Pi brass spacers':['E10','Brass spacers','Metal posts from the case kit that the Pi brackets screw to.'],
+  'Cable plugs':['E11','Raspberry Pi plugs','The ends of the USB, HDMI and power cables.'],
+  'Converter':['E12','12V to 5V converter','Turns the 12V from the wall into the 5V that everything inside uses.'],
+  'USB audio dongle':['E13','USB audio dongle','Turns sound from the Pi into a signal for the speakers.'],
+  'Speaker plug':['E14','Speaker plug','Connects both speakers to the USB audio dongle.'],
+  'USB cable socket':['E15','USB cable end','The short cable that connects the USB audio dongle to the Pi.'],
+  'Level shifter board':['E16','Level shifter board','Raises the Pi LED signal from 3.3V to the 5V the strip needs.'],
+  'Level shifter parts':['E17','Level shifter chip and parts','The chip, resistor and capacitor on the level shifter board.'],
+  '5V junction':['E18','5V junction','Where the 5V power splits to the Pi, screen, LEDs and level shifter.'],
+  'Power jack':['E19','DC power jack','The socket for the 12V power cord, in the bottom of the foot.'],
+  'Speaker left':['E20','Left speaker','Plays downward through the slots under the screen section.'],
+  'Speaker right':['E21','Right speaker','Plays downward through the slots under the screen section.'],
+  'LED strip':['E22','LED strip','The strip behind the glowing outline, in 12 pieces joined at the corners.'],
+  'LED chips':['E22','LED strip','The strip behind the glowing outline, in 12 pieces joined at the corners.'],
+};
+const fileOf=n=>n==='speaker_feet'||n==='speaker_caps'?'BLACK_speaker_mounts_A':(n.startsWith('diffuser')?'WHITE_':'BLACK_')+n+'_A';
 const STRIPS=['LED strip','LED chips'];
 const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Pi brass spacers','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 
@@ -345,6 +408,61 @@ try{
     wires.add(mesh);
     list.forEach(g=>g.dispose());
   }
+
+  // Click or tap a part to see what it is. The blue overlay shows through whatever is in front of it.
+  const glow=new THREE.MeshBasicMaterial({color:0x2fc4ff,transparent:true,opacity:.6,depthTest:false,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:clips});
+  const el=id=>document.getElementById(id), pick=el('pick'), info=el('info');
+  const HINT=[el('info-name').textContent,el('info-job').textContent];
+  let marks=[];
+  function clearPart(){marks.forEach(m=>m.removeFromParent());marks=[];pick.value='';info.classList.remove('on');el('info-code').hidden=el('info-close').hidden=el('info-file').hidden=true;
+    el('info-name').textContent=HINT[0];el('info-job').textContent=HINT[1];redraw();}
+  function mark(mesh){const m=new THREE.Mesh(mesh.geometry,glow);m.renderOrder=10;mesh.add(m);marks.push(m);}
+  function showInfo(code,name,job,file){
+    el('info-code').textContent=code;el('info-name').textContent=name;el('info-job').textContent=job;
+    el('info-file').textContent=file;el('info-file').hidden=!file;el('info-code').hidden=el('info-close').hidden=false;info.classList.add('on');redraw();
+  }
+  function selectPart(name,reveal){
+    clearPart();
+    const it=items.find(x=>x.p.name===name), d=INFO[name];
+    if(reveal&&!step.on&&!it.mesh.visible) setGroups({...shown,[it.group]:true});
+    items.filter(x=>INFO[x.p.name]&&INFO[x.p.name][0]===d[0]).forEach(x=>mark(x.mesh));
+    pick.value=[...pick.options].some(o=>o.value===name)?name:'LED strip';
+    const later=it.mesh.visible?'':' It is not on the model in this step.';
+    showInfo(d[0],d[1],d[2]+later,d[0][0]==='P'?`Print file: ${fileOf(name)}`:'');
+  }
+  function selectWire(route){
+    clearPart();
+    const w=DATA.wires.find(x=>x.name===route||route==='LED corners'&&x.name.startsWith('LED corner'));
+    wireGroups[route].forEach(mark);
+    showInfo('Wire',route==='LED corners'?'LED corner jumpers':route,`${w.kind}${route==='LED corners'?', soldered across each corner of the strip.':`, about ${w.length} mm long in the model.`}`,'');
+  }
+  for(const [label,letter] of [['Printed parts','P'],['Bought parts','E']]){
+    const og=document.createElement('optgroup');og.label=label;
+    for(const [name,d] of Object.entries(INFO)){
+      if(d[0][0]!==letter||name==='LED chips')continue;
+      const o=document.createElement('option');o.value=name;o.textContent=`${d[0]}  ${d[1]}`;og.append(o);
+    }
+    pick.append(og);
+  }
+  pick.onchange=()=>pick.value?selectPart(pick.value,true):clearPart();
+  el('info-close').onclick=clearPart;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')clearPart();});
+  const ray=new THREE.Raycaster(), down={n:0};
+  const canvas=renderer.domElement;
+  canvas.addEventListener('pointerdown',e=>{if(e.isPrimary){down.x=e.clientX;down.y=e.clientY;down.ok=e.button===0;}else down.ok=false;});
+  canvas.addEventListener('pointercancel',()=>{down.ok=false;});
+  canvas.addEventListener('pointerup',e=>{
+    if(!e.isPrimary||!down.ok||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;   // a drag turns the model
+    const box=canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2),camera);
+    const targets=items.filter(i=>i.mesh.visible).map(i=>i.mesh);
+    if(wires.visible) targets.push(...Object.values(wireGroups).flat().filter(m=>m.visible));
+    const hit=ray.intersectObjects(targets,false).find(h=>clip.distanceToPoint(h.point)>=0);   // skip what the cut slider hides
+    if(!hit){clearPart();return;}
+    const it=items.find(i=>i.mesh===hit.object);
+    if(it) selectPart(it.p.name==='pic'?'Screen':it.p.name);
+    else selectWire(Object.keys(wireGroups).find(k=>wireGroups[k].includes(hit.object)));
+  });
 
   let explode=0;
   const BACK=new THREE.Vector3(.12,.1,-1), FRONT=new THREE.Vector3(.25,.12,1);
