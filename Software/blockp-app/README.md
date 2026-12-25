@@ -12,7 +12,9 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 | `server.py` | The sign's server (aiohttp, port 80). It holds all state and pushes every change to every screen over a WebSocket |
 | `hw.py` | Screen brightness over HDMI (DDC/CI, `ddcutil`), volume (`wpctl`), system info, restart and shutdown |
 | `guard.py` | Who may talk to the sign: turns away other websites, borrowed addresses, and garbled or oversized messages (see **Security**) |
-| `lights.py` | The 200-LED outline and its 8 effects. Speed, brightness and on/off ease smoothly, and effects and colors crossfade. Sends frames at 60 fps to the LED helper once it's running; until then it runs at 30 fps as a live preview. Also the strip tests |
+| `lights.py` | The 200-LED outline and its 10 effects. Speed, brightness and on/off ease smoothly, and effects and colors crossfade. Sends frames at 60 fps to the LED helper once it's running; until then it runs at 30 fps as a live preview. Also the strip tests |
+| `lightshow.py` | What the **Sound** and **Match screen** lights follow: keeps time with the video, reads its light maps, and has missing ones made while no video is playing |
+| `lightmap.py` | Works out one video's light map (loudness, or the colors along the picture's edge), run by `lightshow.py` as a separate program |
 | `ledd.py` | The LED helper: the only part that runs as root (`blockp-leds.service`). It takes frames from the server over a local socket, dithers them and drives GPIO 18 |
 | `blockp-leds.service` | Starts the LED helper at boot (`/etc/systemd/system/`) |
 | `tests/` | Tests that run on any computer: `python -m pytest -q tests`. GitHub runs them on every push |
@@ -35,6 +37,10 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 - **Video format:** 720p at 30 fps plays with no dropped frames under the frosted menu. 1080p60 dropped over half its frames, so the downloader converts everything to 720p30, once, after download. The screen is 1280×800, so nothing visible is lost.
 - **LED preview:** frames go out as 600 raw bytes, not JSON. Phones and PCs get 30 fps; the sign's own screen gets 15, with the small preview in the control center redrawn at about 4 fps. Each LED's glow is drawn once per color and reused, which halves the drawing time. Sending runs in the background, so a slow phone can't hold up the strip.
 - **Menu blur:** to keep video smooth under the menu, the blur is 28 px. The layer behind the menu has no tint. Hidden glass elements switch their blur off. Tiles sit on their own compositing layers, and the small LED preview redraws at about 4 fps. Each of these was measured. Together, video drops under 1% of frames with the menu open, and none on the Settings page.
+
+- **Lights that follow the video** (December 25, 2026, 60 s runs of a 720p30 show): Sound and Match screen dropped no frames in 8 runs. A light frame takes 0.27 ms for Sound and 0.39 ms for Match screen, against 0.20 for Solid and 1.06 for Rainbow. The server uses 4 to 7% of one core, against about 8% for Rainbow. One Solid run dropped 5 of about 1,800 frames, shortly after the USB speaker was plugged back in; 8 repeats dropped none.
+- **Video starts:** a few frames drop in the first 3 s, with or without the light maps: 2.0 on average before they were added, 2.5 after (12 starts each, ranging from 0 to 5).
+- **Making light maps:** 5 to 8 s for a show's sound and 65 to 95 s for its colors. It freezes 25 to 110 ms after a video starts and then uses no CPU. The Pi reached 63.7 °C meanwhile, with no throttling.
 
 ## Install or update on the Pi
 
@@ -100,6 +106,19 @@ python send_change.py make Sam "Game day look" "Adds a gold button."      # add 
 - **Fades and brightness:** LEDs are linear, so half the power looks much brighter than half. The strip gets each LED's level raised to the power 2.2 (`GAMMA` in `lights.py`), so fades and the brightness slider look on the strip the way they look in the preview. Full brightness is unchanged, so the tuned gold stays exactly as tuned. Lower settings now look dimmer and draw less current than before. Temporal dithering (in the helper) keeps slow, dim fades smooth instead of stepping. While the lights are off, the strip gets one dark frame a second instead of 60.
 - **Speed:** every effect moves by its own clock, which advances by time × speed, so moving the speed slider changes the pace from that moment on without jumping.
 - **Gold:** the "Gold" color is the one you tuned on the real strip in the old `goldshimmer.py`, 195:65:0, scaled to full. That file's shimmer became the **Shimmer** effect.
+
+## Lights that follow the video
+
+Two effects on the Lights page follow what's playing. There's no microphone, and nothing listens to or looks at the video while it plays.
+
+- **Sound:** the P gets brighter with the sound and flashes on drum hits. It starts at the speakers in the foot and runs up both sides. **Speed** sets how fast it runs, and the color is the one you pick.
+- **Match screen:** each part of the P takes the color of the nearest edge of the picture. Black bars in a video are skipped. It works for photos and the idle screen too, which hold still. **Speed** sets how quickly it changes.
+- **Nothing to follow** (paused, no sound, or a video that isn't ready): Sound rests at a low glow in your color. Match screen keeps the paused picture's colors, or rests the same way.
+- **Muted:** the lights still follow the video's sound.
+- **How it works:** each video gets two small files, its light maps, made once by ffmpeg: loudness and drum hits 100 times a second, and 36 edge colors 10 times a second. A 10-minute video needs about 0.8 MB, next to 150 to 200 MB for the video. While it plays, the lights look up the entry for the current moment. The sign's screen already told the server where the video is once a second; now it also does when the video starts, stops or jumps, and the server keeps time in between.
+- **When maps are made:** only while no video is playing, nobody has the sign's menu open, nothing is downloading, and there's no power or heat warning. It uses one core at the lowest priority, and is frozen the moment a video starts. Loudness comes first because it's quick. The Lights page says how many videos are ready.
+- **Where they are:** `~/blockp/library/cache/lights`. If they're deleted or damaged, the sign makes them again. They aren't in backups.
+- **Tests:** `tests/test_lightshow.py`, and `tests/e2e/lights.e2e.js`, which checks in a real browser that the lights change with the picture and the sound.
 
 ## Library, updates and backup
 

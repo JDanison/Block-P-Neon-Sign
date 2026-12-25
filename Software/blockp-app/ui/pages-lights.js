@@ -4,7 +4,8 @@
 
 // ----- lights -----
 const MODE_NAMES = { solid: 'Solid', breathe: 'Breathe', shimmer: 'Shimmer', chase: 'Chase', wave: 'Wave',
-  sparkle: 'Sparkle', march: 'March', rainbow: 'Rainbow' };
+  sparkle: 'Sparkle', march: 'March', rainbow: 'Rainbow',
+  sound: 'Sound', screen: 'Match screen' };
 const EXTRA_COLORS = { amber: '#ff7a00', red: '#ff2a1a', blue: '#2a7bff', purple: '#9b3dff', green: '#20d060' };
 function lightsView() {
   const l = S().lights, lay = app.layout || { colors: {}, modes: Object.keys(MODE_NAMES) };
@@ -14,6 +15,7 @@ function lightsView() {
       ${app.state.lights_connected ? '' : '<span style="color:var(--text-2);font-size:15px">Preview only: the LED strip isn’t connected yet</span>'}</div>
     ${presetsHtml()}
     <h3>Effect</h3><div class="chips">${lay.modes.map(m => `<button class="chip" data-mode="${m}">${MODE_NAMES[m] || m}</button>`).join('')}</div>
+    <p class="note" id="ltNote"></p>
     <h3>Color</h3><div class="swatches">${Object.entries(colors).map(([k, hex]) =>
       `<button class="sw" data-color="${k in lay.colors ? k : hex}" style="background:${hex}"></button>`).join('')}</div>
     <h3>Brightness</h3><div class="row"><div class="hs" id="hsLB"><div class="fill"></div><div class="lab">${icon('sun')}</div></div></div>
@@ -38,12 +40,25 @@ function presetsHtml() {
   return head + `<div class="chips">${ps.map(p => `<button class="chip" data-act="presetApply" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}
     <button class="chip add" data-act="presetSave">${icon('plus')}Save current</button></div>`;
 }
+// What the two effects that follow the video do, and how many videos they're ready for. Each video is
+// worked out once, while nothing is playing (lightshow.py).
+function followNote() {
+  const mode = S().lights.mode, m = app.state.light_maps;
+  if (mode !== 'sound' && mode !== 'screen') return '';
+  const what = mode === 'sound' ? 'Follows the sound of the video, running up from the speakers. Speed sets how fast it runs.'
+    : 'Follows the colors along the edge of the picture. Speed sets how quickly it changes. The color below shows when there’s nothing to match.';
+  if (!m || m[mode] >= m.videos) return what;
+  return `${what} Ready for ${m[mode]} of ${m.videos} videos. The rest get ready by themselves while no video is playing.`;
+}
 const presetMatches = (p, l) => Object.entries(p.lights).every(([k, v]) => l[k] === v);
 function updateLights() {
   const l = S().lights;
   $$('[data-act=presetApply]').forEach(b => b.classList.toggle('on', presetMatches(S().presets.find(p => p.id === b.dataset.id) || { lights: { x: 1 } }, l)));
   $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === l.mode));
   $$('[data-color]').forEach(b => b.classList.toggle('on', b.dataset.color === l.color));
+  const note = $('#ltNote'), text = followNote();
+  if (note && note.textContent !== text) { note.textContent = text; note.style.display = text ? '' : 'none'; }
+  else if (note && !text) note.style.display = 'none';
   const pb = $('#lpBtn');
   if (pb) { pb.classList.toggle('gold', l.on); $('span', pb).textContent = l.on ? 'On' : 'Off'; }
   $('#hsLB')?._set?.(l.brightness);
@@ -61,7 +76,7 @@ function drawLights(c) {
   if (!c || !lay) return;
   const dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
   if (!W || !H) return;
-  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c._bg = null; }
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c._bg = null; }
   const pad = 10, h = Math.min(H - 2 * pad, (W - 2 * pad) / lay.aspect), w = h * lay.aspect;
   const ox = (W - w) / 2, oy = (H - h) / 2, X = x => ox + x * w, Y = y => oy + y * h;
   if (!c._bg) {

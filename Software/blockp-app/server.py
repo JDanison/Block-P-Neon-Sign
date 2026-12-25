@@ -7,7 +7,7 @@ from pathlib import Path
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, guard, hw, idle, library, lights as L, meta as META, schedule as SCH, settings as S, updater, wifi_setup
+import downloader, guard, hw, idle, library, lights as L, lightshow, meta as META, schedule as SCH, settings as S, updater, wifi_setup
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -40,7 +40,12 @@ class Sign:
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
-        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame,
+        self.show = lightshow.Show()             # what the sound and screen lights follow
+        self._show_key, self._show_serial = None, None
+        self.maker = lightshow.Maker(lambda: [v["id"] for v in self.lib["videos"] if library.is_plain(v["id"])],
+                                     self.keep_clear, self.map_made)
+        self.menus = set()                       # the sign's own screen, while its menu is open
+        self.lights = L.Lights(lambda: self.settings["lights"], self.send_frame, show=self.show,
                                on_status=lambda: asyncio.ensure_future(self.push_state()))
         self.health = {"checks": {}, "alerts": []}  # startup self-check and live power/heat warnings
         self._sent = {}                          # last state sent to every screen, by part, as JSON
@@ -57,7 +62,7 @@ class Sign:
                 "downloads": list(self.downloads.values()), "version": VERSION,
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
                 "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval,
-                "idle_screens": self.idle, "idle_job": self.idle_job,
+                "idle_screens": self.idle, "idle_job": self.idle_job, "light_maps": self.maker.status(),
                 "wifi_setup": self.setup.state, "change": self.change}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
@@ -99,6 +104,8 @@ class Sign:
         return out
 
     async def push_state(self, force=()):
+        self.sync_show()
+        self.maker.poke()
         patch = self.state_patch(force)
         if patch:
             await self.send({"type": "patch", "state": patch})
@@ -145,7 +152,10 @@ class Sign:
 
     # ---------- library ----------
     async def rescan(self):
-        self.lib = await asyncio.get_running_loop().run_in_executor(None, library.scan)
+        loop = asyncio.get_running_loop()
+        self.lib = await loop.run_in_executor(None, library.scan)
+        await loop.run_in_executor(None, self.maker.scan)
+        self.maker.poke()
         await self.push_library()
         await self.prune_queue()
 
@@ -195,6 +205,67 @@ class Sign:
     def photo_items(self, albums):
         return [{"kind": "photo", "id": p["id"], "url": p["url"], "title": a["name"], "thumb_url": p["thumb_url"]}
                 for a in albums for p in a["photos"]]
+
+    # ---------- lights that follow the video ----------
+    def keep_clear(self):
+        """True while making light maps could take anything away from what people see: a video playing,
+        a finger in the menu, a video being converted, or a sign that's already hot or short of power."""
+        p = self.player
+        video = p["mode"] == "playing" and not p["paused"] and p["queue"][p["index"]]["kind"] == "video"
+        return bool((video and not self.sleeping) or self.menus or self.idle_busy() or self.health["alerts"]
+                    or any(d["status"] != "failed" for d in self.downloads.values()))
+
+    def sync_show(self):
+        """Give the sound and screen lights the map for what's on the screen now. Does nothing in the
+        other effects, and nothing when it's already right, so it can run on every change."""
+        p = self.player
+        if p["serial"] != self._show_serial:
+            self._show_serial = p["serial"]
+            self.show.playback.reset()
+        mode, item = self.settings["lights"]["mode"], p["queue"][p["index"]] if p["mode"] == "playing" else None
+        if mode not in L.FOLLOW:
+            key = None
+        elif item:
+            key = (mode, item["kind"], item["id"], item["url"])
+        else:
+            key = (mode, "idle", self.settings["playback"]["idle_screen"], None)
+        if key != self._show_key:
+            self._show_key = key
+            if key:
+                asyncio.ensure_future(self.load_show(key))
+            else:
+                self.show.sound = self.show.screen = self.show.still = None
+
+    async def load_show(self, key):
+        """Read off the main loop, so a slow card can't hold up the lights."""
+        mode, kind, i, url = key
+
+        def read():
+            if kind == "video":
+                return lightshow.read_map(lightshow.map_file(i, mode), mode) if lightshow.is_ready(i, mode) else None
+            if mode == "screen":
+                return lightshow.picture_edges(idle.picture(i) if kind == "idle"
+                                               else library.CACHE / url.removeprefix("/media/cache/"))
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(None, read)
+        except Exception as e:                           # damaged or just deleted: the lights rest
+            print("light map not read:", type(e).__name__, flush=True)
+            got = None
+            if kind == "video":
+                lightshow.map_file(i, mode).unlink(missing_ok=True)
+        if got is None and kind == "video":              # have it made (again), if it isn't on the list already
+            await asyncio.get_running_loop().run_in_executor(None, self.maker.scan)
+            self.maker.poke()
+        if key == self._show_key:                        # not if something else came on meanwhile
+            video = kind == "video"
+            self.show.sound = got if mode == "sound" else None
+            self.show.screen = got if mode == "screen" and video else None
+            self.show.still = got if mode == "screen" and not video else None
+
+    def map_made(self, vid, kind):
+        if self._show_key and self._show_key[:3] == (kind, "video", vid):
+            self._show_key = None                        # it's on the screen now: start following it
+        asyncio.ensure_future(self.push_state())
 
     # ---------- idle screens ----------
     def idle_busy(self):
@@ -649,6 +720,8 @@ class Sign:
             await self.stop()
         elif t == "progress":
             self.player["position"], self.player["duration"] = float(c.get("position") or 0), float(c.get("duration") or 0)
+            if local and c.get("serial", self.player["serial"]) == self.player["serial"]:
+                self.show.playback.report(self.player["position"], c.get("moving", not self.player["paused"]) is True)
             await self.send({"type": "progress", "position": self.player["position"],
                              "duration": self.player["duration"]})
             return
@@ -854,6 +927,9 @@ async def ws_handler(request):
                 continue                             # not from our page: nothing to answer
             if m.get("type") == "ready":
                 sign.screen_ready = sign.screen_ready or local
+            elif m.get("type") == "menu" and local:
+                (sign.menus.add if m.get("open") is True else sign.menus.discard)(ws)
+                sign.maker.poke()
             elif m.get("type") == "watch_lights":
                 if m.get("on"):
                     sign.light_watchers[ws] = bool(m.get("screen")) and not m.get("fast")
@@ -872,6 +948,9 @@ async def ws_handler(request):
     finally:
         sign.clients.discard(ws)
         sign.light_watchers.pop(ws, None)
+        if ws in sign.menus:
+            sign.menus.discard(ws)
+            sign.maker.poke()
     return ws
 
 
@@ -1022,6 +1101,7 @@ def qr_svg(url):
     return web.Response(body=buf.getvalue(), content_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
+MAPS_AFTER = float(os.environ.get("BLOCKP_MAPS_AFTER", "30"))   # seconds: let the screen and the rest start first
 MIN_FREE = 300 * 1024 * 1024          # uploads stop here, so the card never fills up completely
 change_lock = asyncio.Lock()
 upload_slots = asyncio.Semaphore(2)   # each photo is held in memory while it arrives, so only a few at once
@@ -1182,6 +1262,7 @@ async def on_startup(app):
     if sign.change["status"] == "installing":            # this is the new version, being tried out
         sign._change_task = asyncio.create_task(sign.follow_change())
     asyncio.create_task(sign.backfill_dates())
+    asyncio.get_running_loop().call_later(MAPS_AFTER, sign.maker.start)
 
     def touched():                                   # any touch wakes the sign from night mode
         if sign.sleeping:
@@ -1200,6 +1281,7 @@ async def on_startup(app):
 
 async def on_shutdown(app):
     sign.save_now()
+    await sign.maker.stop()
     if sign._idle_task:
         sign._idle_task.cancel()                     # stops ffmpeg too
     if sign.setup.active():

@@ -105,6 +105,15 @@ Step 4 of the plan for signs given as gifts. Built and tested on a computer, not
 - A change that doesn't work, or is cut off by a power cut, is taken back by itself, and **Undo** goes back one step later on
 - Still to do: John makes the keys (`python send_change.py keys`), then a trial on John's sign
 
+## Lights that follow the video (December 25, 2026)
+
+Two new light effects, tested on a computer and measured on the Pi, but not yet seen on the real strip:
+
+- **Sound** follows the video's sound with no microphone, and **Match screen** takes the colors along the edge of the picture
+- Each video is worked out once, while no video is playing. During playback the lights only look the answers up, which costs less than the Rainbow effect
+- In a real browser, the lights changed within about 0.03 s of the picture and the sound in most checks (0.07 s at worst)
+- On the Pi, 8 one-minute runs in the two modes dropped no video frames, and both take less work than Rainbow
+
 ## Next steps
 
 1. Send the YouTube show links by year, plus any photos. They're tracked in `Software/show-links.md`.
