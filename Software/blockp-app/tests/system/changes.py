@@ -90,7 +90,7 @@ def base():
 def as_before(name):
     b, s = base(), ask("/api/state") or {}
     now = {"tree": tree(), "settings": s.get("settings"), "version": s.get("version"), "mics": microphones(),
-           "videos": len(list((P.home / "library/videos").glob("*.mp4"))), "wifi": sh("iwgetid", "-r").stdout.strip()}
+           "videos": len(list((P.home / "library/videos").glob("*.mp4"))), "wifi": sh("/usr/sbin/iwgetid", "-r").stdout.strip()}
     wrong = [k for k in now if now[k] != b[k]]
     left = [p.name for p in P.home.glob("app.*")]
     say(f"{name}: the sign is as it was", not wrong and not left, f"different: {wrong}, left over: {left}")
@@ -103,7 +103,7 @@ def run():
     s = ask("/api/state")
     (WORK / "base").write_text(json.dumps({"tree": tree(), "settings": s["settings"], "version": s["version"], "mics": microphones(),
                                            "videos": len(list((P.home / "library/videos").glob("*.mp4"))),
-                                           "wifi": sh("iwgetid", "-r").stdout.strip()}))
+                                           "wifi": sh("/usr/sbin/iwgetid", "-r").stdout.strip()}))
     say("no change is accepted before keys are set up", "set up" in (ask("/api/change", b"x") or {}).get("error", ""))
     for k in KEYS:
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(k)], check=True)
@@ -139,7 +139,7 @@ def run():
 
     ask("/api/change", change("test-3"))
     swapped()
-    sh("sudo", "systemctl", "kill", "-s", "KILL", "blockp-update.service")
+    sh("sudo", "systemctl", "kill", "-s", "KILL", "blockp-update.service")   # its recovery step dies with it
     end = follow()
     say("installer killed partway: goes back", end[:2] == ("failed", "0.1"), end)
     as_before("installer killed")

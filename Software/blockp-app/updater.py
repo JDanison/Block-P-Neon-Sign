@@ -402,8 +402,11 @@ class Installer:
             return False
 
     def _watch(self, lights, screen):
-        begin = time.monotonic()
+        begin, pids = time.monotonic(), set()
         while not self.pi.ask("/api/state"):
+            pids.add(self.pi.pid())
+            if len(pids - {"0", ""}) > 3:                    # systemd keeps starting it and it keeps stopping
+                raise Broken("the server stopped as soon as it started")
             if time.monotonic() - begin > START_SECONDS:
                 raise Broken("the server didn't answer")
             time.sleep(0.5)

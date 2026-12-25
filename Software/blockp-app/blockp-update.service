@@ -3,11 +3,17 @@ Description=Block P: install or undo a change, then check that the sign still wo
 # Started by blockp-update.path after a tap on the sign. Root, because it installs service files and
 # restarts the sign; it checks the file's signature itself and runs only its own copy of updater.py.
 
+StartLimitIntervalSec=600
+StartLimitBurst=20
+
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I /usr/local/lib/blockp/updater.py run
 # If the installer itself is killed partway, put the old version back
 ExecStopPost=/usr/bin/python3 -I /usr/local/lib/blockp/updater.py recover
+# And if that was killed too, run again: with no request waiting, all it does is put the old version back
+Restart=on-failure
+RestartSec=5
 Environment=PYTHONUNBUFFERED=1
 TimeoutStartSec=900
 TimeoutStopSec=180

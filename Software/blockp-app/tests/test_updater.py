@@ -407,6 +407,30 @@ def test_requests_the_server_shouldnt_be_able_to_make(home):
 
 
 @linux
+def test_a_server_that_keeps_stopping_isnt_waited_for(home, monkeypatch):
+    m, n = home, iter(range(1, 999))
+    monkeypatch.setattr(U, "START_SECONDS", 60)
+    monkeypatch.setattr(m.pi, "pid", lambda: str(next(n)))            # systemd starts it again each time
+    begin = time.monotonic()
+    go(m, data=m.make(tar(version(2, server__py=BROKEN["stops at once"]))))
+    assert running(m) == "1" and time.monotonic() - begin < 20
+
+
+@linux
+def test_killed_then_run_again_with_no_request(home, monkeypatch):
+    """systemd starts the installer again if it was killed along with its recovery step."""
+    m = home
+    with monkeypatch.context() as mp:
+        mp.setattr(U.Installer, "_watch", lambda *a: (_ for _ in ()).throw(PowerCut()))
+        with pytest.raises(PowerCut):
+            go(m, data=m.make(tar(version(2))))
+    assert U.about(m.places)["status"] == "installing"
+    U.Installer(m.places, m.pi).run()
+    assert running(m) == "1" and U.about(m.places)["status"] == "failed"
+    clean(m)
+
+
+@linux
 def test_an_installer_that_cant_run_never_replaces_the_one_that_works(home):
     m = home
     own = m.places.root / "usr/local/lib/blockp/updater.py"
