@@ -184,7 +184,8 @@ async function createViewer(host,on){
       fly(dir,d*Math.hypot(...dir),wide?[-300,floorY+1000,0]:[0,0,0],instant); return;
     }
     const v=S.mode==='build'?STEPS[S.step]:VIEWS[S.view];
-    const whole=H*(v.zoom||2.5*(v.dist||1)), squeeze=Math.max(1,.86/free)/tall;
+    const near=S.mode==='explore'&&!v.explode&&host.clientHeight<500?.87:1;   // fill more of a small screen
+    const whole=near*H*(v.zoom||2.5*(v.dist||1)), squeeze=Math.max(1,.86/free)/tall;
     fly(v.dir,(S.mode==='explore'&&v.dist?v.dist:whole)*squeeze,at(v.focus),instant);
   }
   function resize(){
