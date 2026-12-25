@@ -77,21 +77,36 @@ dt{color:var(--gold)} dd{margin:0}
 #zoom button{width:42px;padding:0;font-size:20px;background:#1c1a18e8} #zoom [data-zoom=home]{font-size:13px;width:52px}
 
 #views{position:absolute;top:14px;left:14px;right:128px;display:flex;flex-wrap:wrap;gap:8px}
-#views select{width:142px}
+/* A native select, so keys, screen readers and phone pickers keep working. Browsers that can also style its list. */
+#closeups{appearance:none;line-height:38px;field-sizing:content;width:auto;padding:0 32px 0 14px;font-size:15px;font-weight:600;cursor:pointer;
+  background:var(--raise) 0 0/5px 5px no-repeat;
+  background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(-45deg,#0000 50%,currentColor 50%);background-position:right 17px center,right 12px center}
+#closeups:focus-visible{outline-offset:-1px}
+#closeups:has(option:checked:not([value=""])){background-color:var(--gold);border-color:var(--gold);color:var(--ink)}
+#closeups option{line-height:1.2;background:var(--panel);color:var(--fg)}
+@supports(appearance:base-select){
+  #closeups,#closeups::picker(select){appearance:base-select}
+  #closeups::picker-icon,#closeups option::checkmark{display:none}
+  #closeups::picker(select){margin:6px 0;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 28px #0009}
+  #closeups option{min-height:38px;padding:0 14px;border-radius:3px;font-weight:600;background:none;cursor:pointer}
+  #closeups option:is(:hover,:focus-visible){background:var(--raise);outline:0;box-shadow:inset 3px 0 var(--gold)}
+  #closeups option:checked{background:var(--gold);color:var(--ink)}
+}
 #layers-open{position:absolute;top:14px;right:var(--r)}
 #layers{position:absolute;top:62px;right:var(--r);width:220px;max-height:calc(100% - 130px);overflow-y:auto;padding:12px;display:grid;gap:12px;background:#1c1a18f2;border:1px solid var(--line);border-radius:6px;z-index:2}
 #groups{display:grid;gap:2px}
 #groups label{display:flex;gap:10px;align-items:center;min-height:34px;cursor:pointer;font-size:16px}
 #layers>label{display:grid;font-size:15px;color:var(--muted)}
-#studio[data-mode=sign] #tag{background:none;border:0;color:var(--gold)}
-#tag{position:absolute;left:0;top:0;padding:4px 10px;background:#0b1a22;border:1px solid #2fc4ff;border-radius:4px;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none}
+#studio[data-mode=sign] .tag{background:none;border:0;color:var(--gold)}
+#tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tag{position:absolute;visibility:hidden;left:0;top:0;padding:4px 10px;background:#0b1a22;border:1px solid #2fc4ff;border-radius:4px;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none}
 
 #pull{position:absolute;left:14px;right:80px;bottom:16px;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;background:#1c1a18e8;border:1px solid var(--line);border-radius:4px;font-weight:600;font-size:15px}
 
 #pane-explore{display:flex;flex-direction:column;min-height:100%}
 #card{padding:16px 16px 14px var(--l);display:grid;gap:8px;min-height:172px;align-content:start;border-bottom:1px solid var(--line)}
 #card h2{font-size:27px} #card p{font-size:16px;line-height:1.4}
-#card .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px} #card .row>*{min-height:36px;padding:0 11px}
+#card .chips{max-height:160px;overflow-y:auto} #card .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px} #card .row>*{min-height:36px;padding:0 11px}
 .code{display:inline-block;font:600 14px/1.5 var(--body);background:var(--gold);color:var(--ink);padding:0 7px;border-radius:3px;white-space:nowrap}
 .code.buy{background:#d9d3c8} .code.wire{background:#8fb8c9}
 .head{display:flex;gap:10px;align-items:start} .head .code{margin-top:3px}
@@ -155,7 +170,7 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
   #studio[data-mode=sign] #stage{grid-column:1} #dock{grid-area:2/1;padding:12px var(--r) 4px var(--l)} #studio[data-mode=sign] #panel{grid-area:3/1;align-self:start}
   #pane-sign{padding:14px var(--r) 28px var(--l)} #pane-sign h1{font-size:44px}
   #views{position:static} #views .seg{position:absolute;top:10px;left:10px} #views .seg button{padding:0 10px;font-size:14px}
-  #views select{position:absolute;left:10px;bottom:10px} #layers-open{top:auto;right:auto;bottom:10px;left:160px} #layers{top:58px;right:10px;max-height:calc(100% - 162px)}
+  #closeups{position:absolute;left:88px;bottom:10px;max-width:calc(100% - 198px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px} #layers-open{top:auto;right:auto;bottom:10px;left:10px} #layers{top:58px;right:10px;max-height:calc(100% - 162px)}
   #zoom{grid-auto-flow:column} #zoom [data-zoom=home]{display:none} #dock .seg button{padding:0 9px;font-size:14px}
   #pull{left:10px;right:10px;bottom:58px;height:40px;max-width:none}
   #zoom{bottom:10px} #card{min-height:0}
@@ -192,13 +207,13 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
 <section id="studio" data-mode="sign" aria-label="3D model">
   <div id="stage">
     <div id="fail" role="status">Loading the 3D model…</div>
-    <div id="tag" hidden></div>
+    <div id="tags"></div>
     <div id="views" class="only-explore">
       <div class="seg" role="group" aria-label="View">
         <button data-view="front">Front</button><button data-view="back">Back</button><button data-view="inside">Inside</button><button data-view="below">Below</button><button data-view="exploded">Exploded</button>
       </div>
       <select id="closeups" aria-label="Close-up view">
-        <option value="">Close-ups</option>
+        <option value="" hidden>Close-ups</option>
         <option value="speakers">Speakers</option><option value="dongle">USB dongle</option><option value="pi">Raspberry Pi</option>
         <option value="leds">LED strip</option><option value="ledpower">LED power</option><option value="screenback">Screen wiring</option>
       </select>
@@ -724,7 +739,7 @@ const PERSON_X=-600, FOOT_HEIGHT=1300;   // mm: where the 5'10" figure stands, a
 const routeOf=w=>w.name.startsWith('LED corner')?'LED corners':w.name;
 const bytes=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer;
 
-// host: the element to draw in. on: callbacks {pick(id|null), tag(x,y,visible)}.
+// host: the element to draw in. on: callbacks {pick(id|null, point, more), tags([{id,x,y,seen}])}.
 async function createViewer(host,on){
   const THREE=await import('three');
   const add='three/addons/';
@@ -841,7 +856,7 @@ async function createViewer(host,on){
         const from=step.from&&step.from[n]||[0,0,0], left=1-k;
         place(m,it.base,from[0]*left,from[1]*left,from[2]*left+(step.hold&&hold.includes(n)?-170:0));
       }else{
-        m.visible=S.shown[it.group]&&!S.hidden.has(codeOf(n))&&(!S.solo||S.solo===codeOf(n));
+        m.visible=S.shown[it.group]&&!S.hidden.has(codeOf(n))&&(!S.solo||S.solo.has(codeOf(n)));
         place(m,it.base,...it.off.map(v=>v*S.explode));
       }
     }
@@ -849,7 +864,7 @@ async function createViewer(host,on){
     for(const [route,list] of all) for(const m of list){
       const onCover=inner.includes(route);
       m.visible=build?(open.has('*')||open.has(route))&&(!step.only||onCover)
-        :!sign&&S.explode<.02&&!S.hidden.has(route)&&(S.solo?S.solo===route:S.shown.wires);
+        :!sign&&S.explode<.02&&!S.hidden.has(route)&&(S.solo?S.solo.has(route):S.shown.wires);
       m.position.z=build&&step.hold&&onCover?-170:0;
     }
     need();
@@ -920,25 +935,28 @@ async function createViewer(host,on){
 
   // Picking. The blue overlay shows through whatever is in front of it.
   const glow=new THREE.MeshBasicMaterial({color:0x2fc4ff,transparent:true,opacity:.6,depthTest:false,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:clips});
-  let marks=[], pin=null;
+  let marks=[], pins=[];
+  const keyOf=id=>id.startsWith('wire:')?id.slice(5):codeOf(id);
   const meshesOf=id=>id.startsWith('wire:')?wires[id.slice(5)]:items.filter(i=>!i.picture&&codeOf(i.name)===codeOf(id)).map(i=>i.mesh);
+  // point: where the last of the ids was clicked. Its label sits there.
   function mark(ids,point){
-    marks.forEach(m=>m.removeFromParent()); marks=[]; pin=null;
-    for(const mesh of ids.flatMap(meshesOf)){const m=new THREE.Mesh(mesh.geometry,glow);m.renderOrder=10;mesh.add(m);marks.push(m);}
-    if(marks.length&&ids.length===1){
-      const mesh=marks[0].parent;
-      if(point) pin={mesh,at:mesh.worldToLocal(point.clone())};
-      else{   // the corner nearest the part's middle, so the label always touches the part
-        mesh.geometry.computeBoundingBox();
-        const mid=mesh.geometry.boundingBox.getCenter(new V3()), pos=mesh.geometry.attributes.position, v=new V3(), best=new V3(); let near=1/0;
-        for(let i=0;i<pos.count;i++){const d=v.fromBufferAttribute(pos,i).distanceToSquared(mid);if(d<near){near=d;best.copy(v);}}
-        pin={mesh,at:best};
-      }
-    }
+    const old=pins; marks.forEach(m=>m.removeFromParent()); marks=[];
+    pins=ids.map((id,i)=>{
+      const meshes=meshesOf(id), mesh=meshes[0];
+      for(const part of meshes){const m=new THREE.Mesh(part.geometry,glow);m.renderOrder=10;part.add(m);marks.push(m);}
+      if(point&&i===ids.length-1) return {id,mesh,at:mesh.worldToLocal(point.clone())};
+      return old.find(p=>p.id===id)||{id,mesh,at:middle(mesh)};
+    });
     redraw();
   }
-  function zoomTo3d(id){
-    const box=new THREE.Box3(); meshesOf(id).forEach(m=>box.expandByObject(m));
+  function middle(mesh){   // the corner nearest the part's middle, so the label always touches the part
+    mesh.geometry.computeBoundingBox();
+    const mid=mesh.geometry.boundingBox.getCenter(new V3()), pos=mesh.geometry.attributes.position, v=new V3(), best=new V3(); let near=1/0;
+    for(let i=0;i<pos.count;i++){const d=v.fromBufferAttribute(pos,i).distanceToSquared(mid);if(d<near){near=d;best.copy(v);}}
+    return best;
+  }
+  function zoomTo3d(ids){
+    const box=new THREE.Box3(); ids.flatMap(meshesOf).filter(m=>m.visible).forEach(m=>box.expandByObject(m));
     const mid=box.getCenter(new V3()), r=box.getSize(new V3()).length()/2;
     moved=true;
     fly(camera.position.clone().sub(controls.target).toArray(),Math.max(110,r*4.2*Math.max(1,.86/free)/tall),mid.toArray());
@@ -952,9 +970,10 @@ async function createViewer(host,on){
     ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2),camera);
     const targets=[...items.map(i=>i.mesh),...Object.values(wires).flat()].filter(m=>m.visible);
     const hit=ray.intersectObjects(targets,false).find(h=>clip.distanceToPoint(h.point)>=0);   // skip what the cut hides
-    if(!hit){on.pick(null);return;}
+    const more=e.ctrlKey||e.metaKey||e.shiftKey;
+    if(!hit){on.pick(null,null,more);return;}
     const it=items.find(i=>i.mesh===hit.object);
-    on.pick(it?it.name:'wire:'+Object.keys(wires).find(k=>wires[k].includes(hit.object)),hit.point);
+    on.pick(it?it.name:'wire:'+Object.keys(wires).find(k=>wires[k].includes(hit.object)),hit.point,more);
   });
 
   const spot=new V3();
@@ -970,8 +989,10 @@ async function createViewer(host,on){
     if(!dirty) return;
     dirty=false;
     if(S.mode==='sign') composer.render(); else renderer.render(scene,camera);
-    if(pin){pin.mesh.localToWorld(spot.copy(pin.at)).project(camera);on.tag((spot.x+1)/2*host.clientWidth,(1-spot.y)/2*host.clientHeight,pin.mesh.visible&&spot.z<1);}
-    else on.tag(0,0,false);
+    on.tags(pins.map(({id,mesh,at})=>{
+      mesh.localToWorld(spot.copy(at)).project(camera);
+      return {id,x:(spot.x+1)/2*host.clientWidth,y:(1-spot.y)/2*host.clientHeight,seen:mesh.visible&&spot.z<1};
+    }));
   }
   canvas.addEventListener('webglcontextrestored',need);
 
@@ -998,18 +1019,18 @@ async function createViewer(host,on){
     group(id,show){S.shown[id]=show;apply();},
     explode(v){S.explode=v;apply();},
     cut(t){S.cut=t;clip.constant=t>=.999?FAR:t*(D+2)-D/2;need();},
-    hide(id){S.hidden.add(id.startsWith('wire:')?id.slice(5):codeOf(id));apply();},
-    solo(id){S.solo=id&&(id.startsWith('wire:')?id.slice(5):codeOf(id));apply();},
+    hide(ids){ids.forEach(id=>S.hidden.add(keyOf(id)));apply();},
+    solo(ids){S.solo=new Set(ids.map(keyOf));apply();},
     unhide(){S.hidden.clear();S.solo=null;apply();},
-    reveal(id){   // make sure a part picked from a list can be seen
-      const wire=id.startsWith('wire:'), k=wire?id.slice(5):codeOf(id);
-      S.hidden.delete(k); if(S.solo&&S.solo!==k) S.solo=null;
+    reveal(id,more){   // make sure a part picked from a list can be seen, beside the others if more
+      const wire=id.startsWith('wire:'), k=keyOf(id);
+      S.hidden.delete(k); if(S.solo&&!S.solo.has(k)){if(more)S.solo.add(k);else S.solo=null;}
       if(wire){S.shown.wires=true;S.explode=0;}else S.shown[items.find(i=>i.name===id).group]=true;
       apply();
     },
     step(i,instant){S.step=i;S.t=instant||still?1:0;moved=false;apply();frame(instant);},
     visible:id=>meshesOf(id).some(m=>m.visible),
-    mark, pinPerson(on){pin=on?{mesh:person,at:new V3(60,1770,0)}:null;redraw();}, focus:zoomTo3d, zoomBy, home(){moved=false;frame();},
+    mark, pinPerson(on){pins=on?[{id:'person',mesh:person,at:new V3(60,1770,0)}]:[];redraw();}, focus:zoomTo3d, zoomBy, home(){moved=false;frame();},
     state:S, camera, settled:()=>!goal.on&&zoomTo===null&&!dirty&&S.t>=1&&S.glow>=1,
     // Small pictures of printed parts, drawn once by a renderer that is then thrown away.
     pictures(list){
@@ -1041,7 +1062,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const PAGES=['sign','explore','build','print','buy','wiring'];
 const OLD={render:'sign',cad:'explore',install:'wiring',steps:'build'};   // names used by links to earlier versions
-let V=null, page='', picked=null, step=0, left=false;
+let V=null, page='', picked=[], several=false, step=0, left=false;   // several: a plain click adds, for touch screens
 
 // Ticks stay in this browser only.
 const KEY='block-p-ticks';
@@ -1074,36 +1095,66 @@ function drawList(){
   const words=$('find').value.toLowerCase().split(/\s+/).filter(Boolean);
   const html=LIST.map(([title,ids])=>{
     const rows=ids.filter(id=>{const d=describe(id),t=`${d.code} ${d.name} ${d.job} ${d.print?d.print.file:''}`.toLowerCase();return words.every(w=>t.includes(w));});
-    return rows.length?`<h3>${title}</h3>`+rows.map(id=>{const d=describe(id);return `<button data-pick="${esc(id)}" aria-pressed="${!!same(id,picked)}">${chip(d)}<span>${esc(d.name)}</span></button>`;}).join(''):'';
+    return rows.length?`<h3>${title}</h3>`+rows.map(id=>{const d=describe(id);return `<button data-pick="${esc(id)}" aria-pressed="${picked.some(p=>same(p,id))}">${chip(d)}<span>${esc(d.name)}</span></button>`;}).join(''):'';
   }).join('');
   $('list').innerHTML=html||'<p class="note" style="padding:8px">Nothing matches. Try a shorter word, such as "clip" or "HDMI".</p>';
 }
 function drawCard(){
   const out=V&&(V.state.hidden.size||V.state.solo), back=out?'<button data-act="unhide">Show everything</button>':'';
-  if(!picked){
-    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
+  if(!picked.length){
+    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
     return;
   }
-  const d=describe(picked), p=d.print, seen=V&&V.visible(picked);
-  $('card').innerHTML=`<div class="head">${chip(d)}<h2>${esc(d.name)}</h2></div><p>${esc(d.job)}</p>`
-    +(p?`<p class="note">${p.size.includes('×')?p.size+' mm':p.size}. File: <code>${p.file}</code></p>`:'')
-    +(V&&!seen?'<p class="note">It is hidden in this view.</p>':'')
-    +`<div class="row">${V&&seen?'<button data-act="focus">Zoom to it</button>':''}${V&&!seen?'<button data-act="reveal">Show it</button>':''}${V&&seen&&!V.state.solo?'<button data-act="solo">Show alone</button>':''}${V&&seen?'<button data-act="hide">Hide</button>':''}`
-    +`${p?`<button data-act="print">See print file</button>`:d.buy?'<button data-act="buy">Buy it</button>':''}${back}<button data-act="clear">Clear</button></div>`;
+  const many=picked.length>1, it=many?'them':'it', d=describe(picked[0]), p=d.print;
+  const seen=V?picked.filter(V.visible).length:0, lost=V?picked.length-seen:0;
+  $('card').innerHTML=(many
+    ?`<h2>${picked.length} selected</h2><div class="chips" role="group" aria-label="Selected parts">${picked.map(id=>{const d=describe(id);return `<button data-drop="${esc(id)}" aria-label="Remove ${esc(d.name)}">${chip(d)}<span>${esc(d.name)}</span><span aria-hidden="true">×</span></button>`;}).join('')}</div>`
+    :`<div class="head">${chip(d)}<h2>${esc(d.name)}</h2></div><p>${esc(d.job)}</p>`+(p?`<p class="note">${p.size.includes('×')?p.size+' mm':p.size}. File: <code>${p.file}</code></p>`:''))
+    +(lost?`<p class="note">${many?lost+' hidden in this view.':'It is hidden in this view.'}</p>`:'')
+    +`<div class="row">${seen?`<button data-act="focus">Zoom to ${it}</button>`:''}${lost?`<button data-act="reveal">Show ${it}</button>`:''}${seen?`<button data-act="solo">Show alone</button><button data-act="hide">Hide</button>`:''}`
+    +`${many?'':p?'<button data-act="print">See print file</button>':d.buy?'<button data-act="buy">Buy it</button>':''}<button data-act="several" aria-pressed="${several}">Pick several</button>${back}<button data-act="clear">Clear</button></div>`;
 }
+// One label on the model for each picked part.
+let tags=[];
 function label(ids){
-  const d=ids.length===1&&describe(ids[0]);
-  $('tag').textContent=d?(d.kind==='wire'?d.name:`${d.code}  ${d.name}`):'';
+  $('tags').replaceChildren(); tags=ids.map(id=>{
+    const el=document.createElement('div'), d=id==='person'?null:describe(id);
+    el.className='tag'; el.textContent=!d?`5'10" person`:d.kind==='wire'?d.name:`${d.code}  ${d.name}`;
+    $('tags').append(el); return {id,el,w:el.offsetWidth,h:el.offsetHeight};
+  });
 }
-function figure(){const on=V.state.scene==='person';$('tag').textContent=on?`5'10" person`:'';V.pinPerson(on);}
-function pick(id,{point,reveal,quiet}={}){
+function placeTags(spots){
+  const [l,r,top,bottom]=edges(), W=$('stage').clientWidth-r, H=$('stage').clientHeight-bottom, used=[];   // clear of the controls
+  for(const t of tags){
+    const s=spots.find(s=>s.id===t.id); let show=!!s&&s.seen, x, y;
+    if(show){
+      x=Math.max(l+6,Math.min(W-t.w-6,s.x+14)); y=Math.max(top+6,Math.min(H-t.h-6,s.y-t.h-10));
+      // Slide past labels already placed: down first, then up. With no room left, the blue highlight has to do.
+      const free=y=>y>=top+6&&y+t.h<=H-6&&!used.some(u=>x<u.x+u.w+4&&u.x<x+t.w+4&&y<u.y+u.h+4&&u.y<y+t.h+4);
+      const near=[0,1,-1,2,-2,3,-3,4,-4].map(n=>y+n*(t.h+4)).find(free);
+      show=near!==undefined; y=near;
+    }
+    t.el.style.visibility=show?'visible':'hidden';
+    if(show){t.el.style.transform=`translate(${x}px,${y}px)`;used.push({x,y,w:t.w,h:t.h});}
+  }
+}
+function figure(){const on=V.state.scene==='person';label(on?['person']:[]);V.pinPerson(on);}
+// more: add this one to the others, or take it out again.
+function pick(id,{point,reveal,more}={}){
   if(id&&!id.startsWith('wire:')&&!INFO[id]) id=null;
-  picked=id;
-  if(V){if(id&&reveal)V.reveal(id);V.mark(id?[id]:[],point);syncLayers();}
-  label(id?[id]:[]);
-  qa('[data-pick]',$('list')).forEach(b=>b.setAttribute('aria-pressed',String(!!same(b.dataset.pick,id))));
+  if(!id&&more) return;   // a near miss should not lose the selection
+  const had=id&&picked.some(p=>same(p,id));
+  picked=!id?[]:!more?[id]:had?picked.filter(p=>!same(p,id)):[...picked,id];
+  if(!id) several=false;
+  const added=id&&!(more&&had);
+  if(V&&added&&reveal) V.reveal(id,more);
+  showPicked(added?point:null);
+  if(added&&point) $('panel').scrollTop=0;   // a click on the model brings its card into view
+}
+function showPicked(point){
+  label(picked); if(V){V.mark(picked,point);syncLayers();}
+  qa('[data-pick]',$('list')).forEach(b=>b.setAttribute('aria-pressed',String(picked.some(p=>same(p,b.dataset.pick)))));
   drawCard();
-  if(id&&!quiet){const b=qa('#list [aria-pressed=true]')[0];if(b&&point)b.scrollIntoView({block:'nearest'});if(point&&innerWidth<=820)$('panel').scrollTop=0;}
 }
 function syncLayers(){
   if(!V) return;
@@ -1166,7 +1217,7 @@ function show(name){
   if(!V) return;
   V.enter(studio?name:null,edges());
   if(was===name) return;
-  if(name==='explore'){V.mark(picked?[picked]:[]);label(picked?[picked]:[]);drawCard();}
+  if(name==='explore') showPicked();
   else if(name==='build'){V.mark(shownParts);label(shownParts);V.step(step,true);}
   else if(name==='sign'){V.mark([]);figure();}
 }
@@ -1181,7 +1232,7 @@ function route(){
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
 }
-function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus(id);}
+function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}
 
 // Print page.
@@ -1241,17 +1292,21 @@ function syncSign(){
   $('leds').setAttribute('aria-pressed',String(s.ledOn)); $('leds').textContent=s.ledOn?'LEDs lit':'LEDs off';
 }
 const ACTS={
-  focus:()=>V.focus(picked), reveal:()=>pick(picked,{reveal:true}), clear:()=>pick(null),
+  focus:()=>V.focus(picked), reveal(){picked.forEach(id=>V.reveal(id,true));showPicked();}, several(){several=!several;drawCard();}, clear:()=>pick(null),
   hide(){V.hide(picked);pick(null);}, solo(){V.solo(picked);drawCard();}, unhide(){V.unhide();drawCard();},
-  print:()=>jump('print','p-'+describe(picked).print.codes[0]),
-  buy(){left=false;drawBuys();jump('buy','b-'+describe(picked).buy.id);},
+  print:()=>jump('print','p-'+describe(picked[0]).print.codes[0]),
+  buy(){left=false;drawBuys();jump('buy','b-'+describe(picked[0]).buy.id);},
   replay(){if(V)V.step(step);},
 };
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[href^="#"]'); if(!b) return;
   const d=b.dataset;
   if(b.tagName==='A'){e.preventDefault();const h=b.hash.slice(1);setHash(h==='build'?'build-'+(step+1):h);show(h);}
-  else if(d.pick!==undefined) pick(same(d.pick,picked)?null:d.pick,{reveal:true});
+  else if(d.pick!==undefined){
+    const more=several||e.ctrlKey||e.metaKey||e.shiftKey, only=picked.length===1&&same(d.pick,picked[0]);
+    pick(only&&!more?null:d.pick,{reveal:true,more});
+  }
+  else if(d.drop) pick(d.drop,{more:true});
   else if(d.act) ACTS[d.act]();
   else if(d.view) setView(d.view);
   else if(d.zoom&&V) d.zoom==='home'?V.home():V.zoomBy(d.zoom==='in'?.8:1.25);
@@ -1301,22 +1356,18 @@ function start(was={}){
   if(Number.isInteger(was.step)&&was.step>=0&&was.step<STEPS.length) step=was.step;
   drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign(); press(qa('[data-view]'),b=>b.dataset.view==='front');
   if(PAGES.includes(was.page)) show(was.page); else route();
-  if(typeof was.picked==='string'&&(INFO[was.picked]||ROUTES.includes(was.picked.slice(5)))) pick(was.picked);
+  for(const id of [was.picked].flat()) if(typeof id==='string'&&(INFO[id]||id.startsWith('wire:')&&ROUTES.includes(id.slice(5)))&&!picked.some(p=>same(p,id))) pick(id,{more:true});
 }
 if(hot&&hot.ready) hot.ready(d=>start(d||{})); else start(hot&&hot.data||{});
 
 createViewer($('stage'),{
-  pick:(id,point)=>{if(page==='build'){if(id&&INFO[id]){shownParts=[id];V.mark([id],point);label([id]);press(qa('[data-show]'),b=>same(b.dataset.show,id));}else if(!id){shownParts=[];V.mark([]);label([]);press(qa('[data-show]'),()=>false);}else{shownParts=[];V.mark([id],point);label([id]);}}else pick(id,{point});},
-  tag(x,y,on){
-    const t=$('tag'); t.hidden=!on||!t.textContent; if(t.hidden) return;
-    const s=$('stage'), w=t.offsetWidth, h=t.offsetHeight;
-    t.style.transform=`translate(${Math.max(6,Math.min(s.clientWidth-w-6,x+14))}px,${Math.max(6,Math.min(s.clientHeight-h-6,y-h-10))}px)`;
-  },
+  pick:(id,point,more)=>{if(page==='build'){if(id&&INFO[id]){shownParts=[id];V.mark([id],point);label([id]);press(qa('[data-show]'),b=>same(b.dataset.show,id));}else if(!id){shownParts=[];V.mark([]);label([]);press(qa('[data-show]'),()=>false);}else{shownParts=[];V.mark([id],point);label([id]);}}else pick(id,{point,more:more||several});},
+  tags:placeTags,
 }).then(v=>{
   V=v; $('fail').remove();
   const go=page; page='';
   if(VIEWS[location.hash.slice(1)]) setView(location.hash.slice(1));
-  show(go); if(picked) pick(picked,{reveal:true}); syncSign(); syncLayers();
+  show(go); picked.forEach(id=>V.reveal(id,true)); if(page==='explore') showPicked(); syncSign(); syncLayers();
   window.blockP=v;   // for checks from the browser console
 }).catch(e=>{
   $('fail').textContent='The 3D view could not start in this browser. The part list, build steps and other pages still work.';
