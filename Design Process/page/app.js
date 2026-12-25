@@ -20,7 +20,7 @@ const ROUTES=[...new Set(DATA.wires.map(routeOf))];
 const describe=id=>{
   if(!id.startsWith('wire:')){
     const [code,name,job]=INFO[id];
-    return {code,name,job,kind:code[0]==='P'?'':'buy',print:PRINTS.find(p=>p.codes.includes(code)),buy:BUY.flatMap(g=>g.items).find(i=>i.show&&INFO[i.show]&&INFO[i.show][0]===code)};
+    return {code,name,job,kind:code[0]==='P'?'':'buy',print:FILES.find(p=>p.codes.includes(code)),buy:BUY.flatMap(g=>g.items).find(i=>i.show&&INFO[i.show]&&INFO[i.show][0]===code)};
   }
   const route=id.slice(5), corners=route==='LED corners', w=DATA.wires.find(x=>routeOf(x)===route);
   return {code:'Wire',name:corners?'LED corner jumpers':route,kind:'wire',job:corners?`${w.kind}. Soldered across each of the 11 corners of the strip.`:`${w.kind}, about ${w.length} mm long in the model. Bend it no tighter than a ${w.required.toFixed(1)} mm radius.`};
@@ -52,7 +52,7 @@ function drawCard(){
     +(p?`<p class="note">${p.size.includes('×')?p.size+' mm':p.size}. File: <code>${p.file}</code></p>`:'')
     +(V&&!seen?'<p class="note">It is hidden in this view.</p>':'')
     +`<div class="row">${V&&seen?'<button data-act="focus">Zoom to it</button>':''}${V&&!seen?'<button data-act="reveal">Show it</button>':''}${V&&seen&&!V.state.solo?'<button data-act="solo">Show alone</button>':''}${V&&seen?'<button data-act="hide">Hide</button>':''}`
-    +`${p?`<button data-act="print">${ticked(p.file,p.done)?'Printed':p.when==='wait'?'Not ready to print':'Print it'}</button>`:d.buy?'<button data-act="buy">Buy it</button>':''}${back}<button data-act="clear">Clear</button></div>`;
+    +`${p?`<button data-act="print">See print file</button>`:d.buy?'<button data-act="buy">Buy it</button>':''}${back}<button data-act="clear">Clear</button></div>`;
 }
 function label(ids){
   const d=ids.length===1&&describe(ids[0]);
@@ -149,28 +149,24 @@ function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollI
 
 // Print page.
 const printParts=p=>p.parts||[Object.keys(INFO).find(n=>INFO[n][0]===p.codes[0])];
-const groupOf=p=>ticked(p.file,p.done)?'done':p.when;
 function drawPrints(){
-  $('prints').innerHTML=Object.entries(WHEN).map(([when,[title,why]])=>{
-    const list=PRINTS.filter(p=>groupOf(p)===when);
-    return `<div class="group" id="w-${when}" ${list.length?'':'hidden'}><div class="head"><h2>${title}</h2><p>${why}</p></div><div class="grid">${list.map(p=>{
-      const n=printParts(p)[0], name=p.name||INFO[n][1];
-      return `<article class="part ${ticked(p.file,p.done)?'done':''}" id="p-${p.codes[0]}"><canvas width="320" height="240" data-pic="${p.file}" aria-hidden="true"></canvas><div>
-        <div class="head"><h3>${esc(name)}</h3><span class="code">${p.codes.join(', ')}</span></div>
-        ${p.need?`<p class="need">${esc(p.need)}</p>`:''}<p>${p.size}${p.size.includes('×')?' mm':''}, ${p.file.startsWith('WHITE')?'translucent white':'black'}</p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}<code>${p.file}</code></div>
-        <footer><label class="tick">${box(p.file,p.done,name+' printed')}<span>Printed</span></label><button data-see="${esc(n)}" aria-label="See ${esc(name)} in 3D">See in 3D</button></footer></article>`;}).join('')}</div></div>`;
-  }).join('');
+  $('prints').innerHTML=PRINTS.map(({title,about,files})=>`<div class="group"><div class="head"><h2>${title}</h2><p>${about}</p></div><div class="grid">${files.map(p=>{
+    const n=printParts(p)[0], name=p.name||INFO[n][1];
+    return `<article class="part ${ticked(p.file)?'done':''}" id="p-${p.codes[0]}"><canvas width="320" height="240" data-pic="${p.file}" aria-hidden="true"></canvas><div>
+      <div class="head"><h3>${esc(name)}</h3><span class="code">${p.codes.join(', ')}</span></div>
+      <p>${p.size}${p.size.includes('×')?' mm':''}</p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}<code>${p.file}</code></div>
+      <footer><label class="tick">${box(p.file,false,name+' printed')}<span>Printed</span></label><button data-see="${esc(n)}" aria-label="See ${esc(name)} in 3D">See in 3D</button></footer></article>`;}).join('')}</div></div>`).join('');
 }
 let drawn=false;
 function drawPictures(){
   if(drawn||!V||page!=='print') return;
   drawn=true;
-  setTimeout(()=>{try{V.pictures(PRINTS.map(p=>({parts:printParts(p),white:p.file.startsWith('WHITE'),canvas:document.querySelector(`[data-pic="${p.file}"]`)})));}catch(e){console.error(e);}},30);
+  setTimeout(()=>{try{V.pictures(FILES.map(p=>({parts:printParts(p),white:p.file.startsWith('WHITE'),canvas:document.querySelector(`[data-pic="${p.file}"]`)})));}catch(e){console.error(e);}},30);
 }
 const meter=(id,have,all,what)=>{$(id).innerHTML=`${have} of ${all} ${what}<span><i style="width:${have/all*100}%"></i></span>`;};
 const needed=BUY.filter(g=>g.group!=='Optional').flatMap(g=>g.items);
 function meters(){
-  meter('print-meter',PRINTS.filter(p=>ticked(p.file,p.done)).length,PRINTS.length,'files printed');
+  meter('print-meter',FILES.filter(p=>ticked(p.file)).length,FILES.length,'files printed');
   meter('buy-meter',needed.filter(i=>ticked('buy-'+i.id,i.have)).length,needed.length,'in hand');
 }
 function drawBuys(){
@@ -189,8 +185,8 @@ $('facts').innerHTML=FACTS.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></d
 $('groups').innerHTML=GROUPS.map(([id,name])=>`<label><input type="checkbox" id="g-${id}" data-group="${id}" ${id==='wires'?'':'checked'}>${name}</label>`).join('');
 const SWATCH={gold:'#ffc04a',white:'#fff6e4',red:'#ff4a35',green:'#4fe07a',blue:'#4a8cff'};
 $('lights').innerHTML=Object.keys(LIGHTS).map(k=>`<button class="swatch" data-led="${k}" aria-label="${cap(k)} LEDs" title="${cap(k)}"><i style="--c:${SWATCH[k]}"></i></button>`).join('')+'<button data-led="off">LEDs off</button>';
-const tickRow=(id,html,label,start)=>`<li class="${ticked(id,start)?'done':''}"><label>${box(id,start,label)}<span>${html}</span></label></li>`;
-$('measure').innerHTML=MEASURE.map(([n,t,u,start])=>tickRow('measure-'+n,`<strong>${n}:</strong> ${esc(t)}${u.length?' For '+u.map(c=>`<span class="code">${c}</span>`).join(' ')+'.':''}`,n+' measured',start)).join('');
+const tickRow=(id,html,label)=>`<li class="${ticked(id)?'done':''}"><label>${box(id,false,label)}<span>${html}</span></label></li>`;
+$('measure').innerHTML=MEASURE.map(([n,t,u])=>tickRow('measure-'+n,`<strong>${n}:</strong> ${esc(t)}${u.length?' Affects '+u.map(c=>`<span class="code">${c}</span>`).join(' ')+'.':''}`,n+' checked')).join('');
 $('bringup').innerHTML=BRINGUP.map((t,i)=>tickRow('bringup-'+i,esc(t),`Bring-up step ${i+1} done`)).join('');
 $('load').innerHTML=POWER.map(([n,a,why])=>`<div class="load"><span>${n}</span><span class="bar"><i style="width:${a/2*78}%"></i>${a.toFixed(1)} A</span><small>${why}</small></div>`).join('');
 $('owned').textContent=OWNED;
@@ -235,11 +231,6 @@ document.addEventListener('change',e=>{
   if(d.tick){
     setTick(d.tick,t.checked);
     const row=t.closest('.part,.item,li'); if(row) row.classList.toggle('done',t.checked);
-    const p=PRINTS.find(x=>x.file===d.tick);
-    if(p){   // move the card, keeping its picture, and keep the focus on its box
-      $('w-'+groupOf(p)).querySelector('.grid').append(row); t.focus();
-      qa('#prints .group').forEach(g=>g.hidden=!g.querySelector('.part'));
-    }
     meters();
   }else if(d.group&&V){V.group(d.group,t.checked);drawCard();}
   else if(t.id==='step-done'){setTick('step-'+step,t.checked);drawStep();}

@@ -6,39 +6,46 @@ const FACTS=[
   ['Power','One 12V cord into the foot'],['Printer','Bambu H2C, two main sections'],
 ];
 
-// Printed parts. when: now, check (one quick test first) or wait.
-// done: ticked until John changes it. codes match INFO in model-data.js.
+// Everything the sign needs printed, one of each file. Keep this a lasting list: no dates or "ready now" notes.
+// codes match INFO in model-data.js.
 const PRINTS=[
-  {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 139 × 55',when:'now',note:"Smooth plate, with supports under the ledge and the channel floor. If the cord's plug doesn't fit the hole in the foot, open it up with a drill or file."},
-  {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 238 × 55',when:'now',note:'The printed foot, cap and screw fit your speaker. Left nozzle only. Smooth plate, same supports as the lower shell.'},
-  {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 139 × 15',when:'check',need:'The white test corner glows evenly with the strip lit behind it',note:'No supports. The strip runs on 5V. Never connect it to the 12V adapter.'},
-  {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 238 × 15',when:'check',need:'The lower diffuser snaps on well',note:'Left nozzle only. No supports.'},
-  {file:'BLACK_pi_bracket_left_A',codes:['P16'],size:'3 mm thick',when:'now',note:'Its shape does not depend on the Pi case.'},
-  {file:'BLACK_pi_bracket_low_A',codes:['P17'],size:'3 mm thick',when:'now'},
-  {file:'BLACK_pi_bracket_high_A',codes:['P18'],size:'3 mm thick',when:'now'},
-  {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 24',when:'wait',need:'Measure the dongle and Pi case',note:'Left nozzle only.'},
-  {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',when:'wait',need:'Measure the DC jack'},
-  {file:'BLACK_audio_strap_A',codes:['P14'],size:'45 × 12 × 3',when:'now',note:'Reprint it only if the USB dongle is wider than 25 mm.'},
-  {file:'BLACK_jack_strap_A',codes:['P15'],size:'38 × 12 × 3',when:'now',note:'Reprint it only if the jack is wider than 16 mm.'},
-  {file:'BLACK_speaker_mounts_A',name:'Speaker mounts',codes:['P11','P12'],parts:['speaker_feet','speaker_caps'],size:'50 × 24 × 18',when:'now',done:true,note:'4 feet and 4 caps in one file. They fit your speaker.'},
-  {file:'BLACK_screen_clip_top_left_A',codes:['P7'],size:'33 × 22 × 8',when:'now',done:true,note:'Older 33 × 16 mm clips are too short.'},
-  {file:'BLACK_screen_clip_top_right_A',codes:['P8'],size:'33 × 22 × 8',when:'now',done:true},
-  {file:'BLACK_screen_clip_bottom_left_A',codes:['P9'],size:'33 × 22 × 8',when:'now',done:true},
-  {file:'BLACK_screen_clip_bottom_right_A',codes:['P10'],size:'33 × 22 × 8',when:'now',done:true},
-  {file:'BLACK_stem_splice_A',codes:['P13'],size:'25 × 40 × 4',when:'now',done:true,note:'Joins the two shells.'},
+  {title:'Front shell',about:'Black. Print face down on a smooth plate, with supports under the ledge and the channel floor.',files:[
+    {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 238 × 55',note:'Left nozzle only.'},
+    {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 139 × 55',note:"If the cord's plug doesn't fit the hole in the foot, open it up with a drill or file."},
+    {file:'BLACK_stem_splice_A',codes:['P13'],size:'25 × 40 × 4',note:'Joins the two shells. No supports.'},
+  ]},
+  {title:'Diffuser',about:'Translucent white. No supports.',files:[
+    {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 238 × 15',note:'Left nozzle only.'},
+    {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 139 × 15'},
+  ]},
+  {title:'Back covers',about:'Black.',files:[
+    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 24',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
+    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Shaped around the DC jack.'},
+  ]},
+  {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[
+    {file:'BLACK_screen_clip_top_left_A',codes:['P7'],size:'33 × 22 × 8'},
+    {file:'BLACK_screen_clip_top_right_A',codes:['P8'],size:'33 × 22 × 8'},
+    {file:'BLACK_screen_clip_bottom_left_A',codes:['P9'],size:'33 × 22 × 8'},
+    {file:'BLACK_screen_clip_bottom_right_A',codes:['P10'],size:'33 × 22 × 8'},
+    {file:'BLACK_speaker_mounts_A',name:'Speaker mounts',codes:['P11','P12'],parts:['speaker_feet','speaker_caps'],size:'50 × 24 × 18',note:'4 feet and 4 caps in one file. If the speaker holes are closer to 90 mm apart than 92, trim the peg under each cap.'},
+    {file:'BLACK_audio_strap_A',codes:['P14'],size:'45 × 12 × 3',note:'Fits a dongle up to 25 mm wide.'},
+    {file:'BLACK_jack_strap_A',codes:['P15'],size:'38 × 12 × 3',note:'Fits a jack up to 16 mm wide.'},
+    {file:'BLACK_pi_bracket_left_A',codes:['P16'],size:'3 mm thick'},
+    {file:'BLACK_pi_bracket_low_A',codes:['P17'],size:'3 mm thick'},
+    {file:'BLACK_pi_bracket_high_A',codes:['P18'],size:'3 mm thick'},
+  ]},
 ];
-const WHEN={
-  now:['Print now','Nothing left to check.'],check:['After a quick check','Print each one once its check passes.'],
-  wait:['Wait','Each one needs a measurement first.'],done:['Printed','Untick one to print it again.'],
-};
+const FILES=PRINTS.flatMap(g=>g.files);
 
+// Sizes to compare with the CAD, and the printed parts each one affects.
 const MEASURE=[
-  ['DC jack and cord plug','Body length, width and height of the jack, and the width of the plastic around the plug. The CAD guesses 30 × 14 × 11.5 mm for the jack, and the foot hole is 11 mm.',['P6']],
-  ['USB audio dongle','Total length, body length, width and thickness.',['P5']],
+  ['DC jack and cord plug','The CAD uses a 30 × 14 × 11.5 mm jack and an 11 mm hole for the plug.',['P2','P6','P15']],
+  ['USB audio dongle','Total length, body length, width and thickness.',['P5','P14']],
   ['Pi in its case','Length, width, thickness, and height to the top of the USB ports.',['P5']],
+  ['Converter','The pocket fits up to 66 × 60 × 22 mm. Note which side its wires leave.',['P5']],
+  ['Speakers','The CAD uses 100 × 45 × 21 mm with screw holes 92 × 36 mm. Note which end the cable leaves.',['P1','P11','P12']],
   ['LED strip','Spacing of the cut marks, total length and thickness. This sets the LED count and changes no printed part.',[]],
   ['Screen','Exact port positions on the rear board. The CAD has them from photos, within about 1 mm.',[]],
-  ['Speakers','Just shy of 100 mm long, with screw holes about 90 to 92 mm apart. The shell and feet fit either way. Still useful: which end the cable leaves.',['P1'],true],
 ];
 
 const az=id=>'https://www.amazon.com/dp/'+id, search=q=>'https://www.amazon.com/s?k='+q;

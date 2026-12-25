@@ -82,20 +82,16 @@ __STYLE__
 
 <section id="print" class="doc" hidden>
   <div class="title"><h1>Print</h1><div class="meter" id="print-meter"></div></div>
-  <p class="lead">Use the Option A files in <code>Hardware/CAD/print/Option A</code>. They already lie flat, and every name ends in <code>_A</code>.</p>
+  <p class="lead">Everything the sign needs: one of each file from <code>Hardware/CAD/print/Option A</code>. They already lie flat, and every name ends in <code>_A</code>.</p>
   <div id="prints"></div>
-  <h2>Measure these</h2>
-  <p>These sizes in the CAD are estimates. A ruler photo of each one is enough, and the codes show what it lets you print.</p>
-  <ul id="measure" class="ticks"></ul>
   <div class="two">
     <div>
       <h2>Printing tips</h2>
       <ul>
         <li>The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the H2C for supports.</li>
         <li>Print the upper shell, upper diffuser and upper cover on the left nozzle only.</li>
-        <li>For the smoothest face, print the shells face down on a smooth PEI plate.</li>
         <li>The whole sign uses up to about 900 g of filament at full infill, so far less at normal settings.</li>
-        <li>The test pieces are in <code>print/Option A/test_pieces</code>: a body corner, a diffuser corner and the screw hole test. The screw hole test is done, and every hole is 2.8 mm.</li>
+        <li>Every screw hole is 2.8 mm. The test pieces in <code>print/Option A/test_pieces</code> check the screw fit, the snap fit and the glow. They are not part of the sign.</li>
       </ul>
     </div>
     <div>
@@ -110,22 +106,6 @@ __STYLE__
       </ul>
     </div>
   </div>
-  <details>
-    <summary>Design change log</summary>
-    <ul>
-      <li><strong>December 24, 2026, holes and gap:</strong> every screw hole is 2.8 mm, from the printed test. The diffuser's front edge sits closer to the body.</li>
-      <li><strong>December 23, 2026, snap-on diffuser:</strong> it clicks on with 26 beads and 17 keys, so there is no glue. The strip rests on the channel floor.</li>
-      <li><strong>Speaker mounts:</strong> 4 printed feet and 4 caps now hold the rear tabs, which brings the sign to 50 screws.</li>
-      <li><strong>Screen clips:</strong> now 33 × 22 × 8 mm, long enough to press on the display itself.</li>
-      <li><strong>Size:</strong> 315 mm wide, down from 322.7, because 320 mm is the most the printer fits. Each marcher is 13.94 mm instead of 14.33. The screen opening is 4.5 mm narrower and the same height.</li>
-      <li><strong>Speakers:</strong> 10 mm apart instead of 16, with new routes for their wires and the USB dongle cable. The front pads leave room for a speaker that runs slightly long.</li>
-      <li><strong>LED channel:</strong> 9 mm deep, down from 13, for the 5 mm strip at 160 LEDs per meter. That gives 200 LEDs in 12 sections, with 4 mm of bare wall at each corner for the jumper pads.</li>
-      <li><strong>DC jack:</strong> the cord's plug enters through an 11 mm hole in the bottom of the foot. The jack sits in a pocket on the lower cover under its own strap.</li>
-      <li><strong>Level shifter power:</strong> a 22 AWG 5V and ground lead runs from the junction, up over the converter, to the board.</li>
-      <li><strong>Cables:</strong> touch is straight USB-A at the Pi and side-angle USB-C at the screen. HDMI keeps straight plugs at both ends.</li>
-      <li><strong>Converter:</strong> the uxcell 5V 10A replaces the out-of-stock KNACRO. It moved 4.5 mm right to clear a screw post.</li>
-    </ul>
-  </details>
 </section>
 
 <section id="buy" class="doc" hidden>
@@ -135,6 +115,9 @@ __STYLE__
   <div id="buys"></div>
   <h2>Already yours</h2>
   <p id="owned"></p>
+  <h2>Compare these with the CAD</h2>
+  <p>The CAD uses listed or estimated sizes for these. Send a ruler photo of any that differ, and the codes show which printed parts it affects.</p>
+  <ul id="measure" class="ticks"></ul>
 </section>
 
 <section id="wiring" class="doc" hidden>
@@ -214,6 +197,22 @@ __STYLE__
     <li><strong>Cooling:</strong> cool air enters low, through the bottom of the foot, the stem walls, the underside and the lower right wall. It rises past the electronics and leaves through the top wall and upper side walls, so the airflow doesn't depend on the gap behind the sign.</li>
     <li><strong>Servicing:</strong> the covers come off with screws, so the wiring stays reachable. The diffusers snap on, and a flat screwdriver in the slot under each one pops them off.</li>
   </ul>
+  <details>
+    <summary>Design change log</summary>
+    <ul>
+      <li><strong>December 24, 2026, holes and gap:</strong> every screw hole is 2.8 mm, from the printed test. The diffuser's front edge sits closer to the body.</li>
+      <li><strong>December 23, 2026, snap-on diffuser:</strong> it clicks on with 26 beads and 17 keys, so there is no glue. The strip rests on the channel floor.</li>
+      <li><strong>Speaker mounts:</strong> 4 printed feet and 4 caps now hold the rear tabs, which brings the sign to 50 screws.</li>
+      <li><strong>Screen clips:</strong> now 33 × 22 × 8 mm, long enough to press on the display itself.</li>
+      <li><strong>Size:</strong> 315 mm wide, down from 322.7, because 320 mm is the most the printer fits. Each marcher is 13.94 mm instead of 14.33. The screen opening is 4.5 mm narrower and the same height.</li>
+      <li><strong>Speakers:</strong> 10 mm apart instead of 16, with new routes for their wires and the USB dongle cable. The front pads leave room for a speaker that runs slightly long.</li>
+      <li><strong>LED channel:</strong> 9 mm deep, down from 13, for the 5 mm strip at 160 LEDs per meter. That gives 200 LEDs in 12 sections, with 4 mm of bare wall at each corner for the jumper pads.</li>
+      <li><strong>DC jack:</strong> the cord's plug enters through an 11 mm hole in the bottom of the foot. The jack sits in a pocket on the lower cover under its own strap.</li>
+      <li><strong>Level shifter power:</strong> a 22 AWG 5V and ground lead runs from the junction, up over the converter, to the board.</li>
+      <li><strong>Cables:</strong> touch is straight USB-A at the Pi and side-angle USB-C at the screen. HDMI keeps straight plugs at both ends.</li>
+      <li><strong>Converter:</strong> the uxcell 5V 10A replaces the out-of-stock KNACRO. It moved 4.5 mm right to clear a screw post.</li>
+    </ul>
+  </details>
 </section>
 </main>
 <div id="say" class="sr" role="status"></div>
