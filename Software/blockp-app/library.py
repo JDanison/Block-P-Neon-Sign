@@ -44,10 +44,14 @@ def sort_key(e):
     return (-(e.get("year") or 0), not dated, -int(d) if dated else 0, e.get("title", "").lower())
 
 
+def is_plain(vid) -> bool:
+    """A name that stays inside the library's folder, never a path to some other file."""
+    return isinstance(vid, str) and bool(vid) and not vid.startswith(".") and not any(c in vid for c in "/\\\0")
+
+
 def _entry(vid) -> Path:
-    """A video's details file. The id comes from a client, so it must be a plain name in the library,
-    never a path to some other file."""
-    if not isinstance(vid, str) or not vid or vid.startswith(".") or any(c in vid for c in "/\\\0"):
+    """A video's details file. The id comes from a client, so it's checked first."""
+    if not is_plain(vid):
         raise ValueError("not a video in the library")
     return VIDEOS / f"{vid}.json"
 
