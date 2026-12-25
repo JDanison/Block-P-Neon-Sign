@@ -79,6 +79,9 @@ function onMessage(m) {
     applyPlayback();
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
     if (first) render(); else stateChanged();
+    // Tells the installer that a new version's page works on the sign (updater.py). Only a page that
+    // has just loaded says so: one left open from before would prove nothing.
+    if (first && SCREEN) setTimeout(() => send({ type: 'ready' }), 1000);
     syncApproval();
     syncSetup();
   } else if (m.type === 'library') {

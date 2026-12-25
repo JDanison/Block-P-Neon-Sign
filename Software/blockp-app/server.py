@@ -1,13 +1,13 @@
 """Block P sign server: one source of truth for playback, library, lights, brightness, volume and
 settings. The touch screen (Chromium kiosk, /?screen=1) and any phone or PC (/) connect over a
 WebSocket and stay in sync. Run: python server.py  (port 80 under systemd, BLOCKP_PORT to change)."""
-import asyncio, io, json, os, random, shutil, socket, sys, time, zipfile
+import asyncio, io, json, os, random, secrets, shutil, socket, sys, time, zipfile
 from pathlib import Path
 
 import qrcode, qrcode.image.svg
 from aiohttp import web, WSMsgType
 
-import downloader, guard, hw, idle, library, lights as L, lightshow, meta as META, schedule as SCH, settings as S, wifi_setup
+import downloader, guard, hw, idle, library, lights as L, lightshow, meta as META, schedule as SCH, settings as S, updater, wifi_setup
 from datetime import datetime
 
 HERE = Path(__file__).resolve().parent
@@ -15,6 +15,7 @@ UI = HERE / "ui"
 BASE = Path(os.environ.get("BLOCKP_DATA", Path.home() / "blockp"))
 PORT = int(os.environ.get("BLOCKP_PORT", "80"))
 VERSION = "0.1"
+CHANGES = updater.Places(home=BASE)              # changes sent as a file (updater.py)
 
 
 class Sign:
@@ -33,6 +34,9 @@ class Sign:
         self.idle_job = None                     # an idle screen being added, or why the last one failed
         self._idle_task = None
         self.setup = wifi_setup.Setup(self)
+        self.change = updater.about(CHANGES)     # the last change someone sent for this sign, and how it went
+        self.screen_ready = False                # the sign's own page has loaded and is showing
+        self._change_task = None
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
@@ -59,7 +63,7 @@ class Sign:
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
                 "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval,
                 "idle_screens": self.idle, "idle_job": self.idle_job, "light_maps": self.maker.status(),
-                "wifi_setup": self.setup.state}
+                "wifi_setup": self.setup.state, "change": self.change}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
@@ -618,6 +622,55 @@ class Sign:
         else:
             await self.toast("Not allowed on the sign" if allow is False else "Nobody tapped Allow on the sign, so nothing changed")
 
+    # ---------- changes sent as a file (updater.py does the work, as root and outside this app) ----------
+    def change_busy(self):
+        """Why a change can't go in right now, or None. Installing restarts the sign's app."""
+        if self.change["status"] == "installing":
+            return "The sign is already installing a change"
+        if self.setup.active():
+            return "Finish the Wi-Fi setup on the sign first"
+        if any(d["status"] != "failed" for d in self.downloads.values()) or self.idle_busy() or self.updater["status"] == "running":
+            return "The sign is still downloading or converting something. Try again when it’s done"
+        return None
+
+    async def request_change(self, what, file=None):
+        """After the tap on the sign: leave a note for the installer, and follow how it goes."""
+        why = self.change_busy()
+        if why:
+            return await self.toast(why)
+        self.save_now()
+        CHANGES.inbox.mkdir(parents=True, exist_ok=True)
+        if file:
+            os.replace(file, CHANGES.file)
+        before = updater.read_json(CHANGES.state)
+        self.change = {**self.change, "status": "installing", "message": None}
+        note = CHANGES.inbox / "request.new"             # appears whole, so it's never read half-written
+        note.write_text(what, encoding="ascii")
+        os.replace(note, CHANGES.request)
+        self._change_task = asyncio.create_task(self.follow_change(before))
+        await self.push_state()
+
+    CHANGE_POLL, CHANGE_WAIT = 1, 60
+
+    async def follow_change(self, before=None):
+        """Watch the installer's notes until it's finished. Usually this app is stopped partway, and the
+        next one to start (the new version, or the old one again) carries on from here."""
+        end = time.monotonic() + self.CHANGE_WAIT
+        while True:
+            now = updater.read_json(CHANGES.state)
+            started = now != before or not CHANGES.request.exists()
+            if now.get("status") != "installing" and now != before:
+                break
+            if not started and time.monotonic() > end:       # nothing picked it up
+                CHANGES.request.unlink(missing_ok=True)
+                self.change = {**updater.about(CHANGES), "status": "failed", "message": "The sign couldn’t start the install"}
+                return await self.push_state()
+            await asyncio.sleep(self.CHANGE_POLL)
+        self.change = updater.about(CHANGES)
+        await self.push_state()
+        await self.toast({"installed": f"Installed: {self.change['title']}", "undone": "The last change was undone"}
+                         .get(self.change["status"]) or self.change["message"] or "That didn’t work")
+
     # ---------- commands (from the touch screen, phone or PC) ----------
     async def command(self, c, local=False, ws=None):
         """`local` is True only for the sign's own screen and programs on the Pi (guard.is_local)."""
@@ -816,6 +869,12 @@ class Sign:
             await self.ask(local, "Update the video downloader?",
                            "A phone or computer wants to install the newest version. The sign restarts its app after.", update, ws)
             return
+        elif t == "undo_change":
+            if not self.change["undo"]:
+                return await self.toast("There’s nothing to undo")
+            await self.ask(local, "Undo the last change?", "A phone or computer wants the sign to go back to the version "
+                           "from before it. Videos, photos and settings stay.", lambda: self.request_change("undo"), ws)
+            return
         elif t == "approve":
             if not local:
                 return await self.toast("Only a tap on the sign itself can allow that")
@@ -866,7 +925,9 @@ async def ws_handler(request):
                 m = guard.parse(msg.data)
             except ValueError:
                 continue                             # not from our page: nothing to answer
-            if m.get("type") == "menu" and local:
+            if m.get("type") == "ready":
+                sign.screen_ready = sign.screen_ready or local
+            elif m.get("type") == "menu" and local:
                 (sign.menus.add if m.get("open") is True else sign.menus.discard)(ws)
                 sign.maker.poke()
             elif m.get("type") == "watch_lights":
@@ -1042,6 +1103,7 @@ def qr_svg(url):
 
 MAPS_AFTER = float(os.environ.get("BLOCKP_MAPS_AFTER", "30"))   # seconds: let the screen and the rest start first
 MIN_FREE = 300 * 1024 * 1024          # uploads stop here, so the card never fills up completely
+change_lock = asyncio.Lock()
 upload_slots = asyncio.Semaphore(2)   # each photo is held in memory while it arrives, so only a few at once
 
 
@@ -1106,6 +1168,65 @@ async def api_idle(request):
     return web.json_response({"ok": True, "converting": False})
 
 
+async def api_change(request):
+    """A signed file with a change for this sign (updater.py). Checked here so a wrong one is turned away
+    with a reason, then again by the installer, which doesn't trust this app."""
+    def no(message, status=400):
+        return web.json_response({"ok": False, "error": message}, status=status)
+    why = sign.change_busy() or (sign.approval and "The sign is already asking about something. Try again in a moment")
+    if why or change_lock.locked():
+        return no(why or "Another phone is sending a change. Try again in a moment", 409)
+    if (request.content_length or 0) > updater.MAX_FILE:
+        return no("That isn’t a file made for this sign", 413)
+    loop = asyncio.get_running_loop()
+    async with change_lock:
+        path = CHANGES.inbox / f"{secrets.token_hex(6)}.part"
+        kept = False
+        try:
+            CHANGES.inbox.mkdir(parents=True, exist_ok=True)
+            for old in CHANGES.inbox.glob("*.part"):         # one that was never allowed
+                old.unlink()
+            if shutil.disk_usage(CHANGES.inbox).free < MIN_FREE + updater.MAX_FILE:
+                return no("The sign is almost out of space. Delete a video or two first", 507)
+            size = 0
+            with open(path, "xb") as f:
+                while True:
+                    try:
+                        chunk = await asyncio.wait_for(request.content.read(65536), guard.STALL_SECONDS)
+                    except asyncio.TimeoutError:
+                        return no("The file stopped arriving. Try again", 408)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > updater.MAX_FILE:
+                        return no("That isn’t a file made for this sign", 413)
+                    f.write(chunk)
+            try:
+                d, _ = await loop.run_in_executor(None, updater.read_change, path, CHANGES)
+            except updater.Refused as e:
+                return no(str(e))
+            how = await sign.ask(guard.is_local(request.remote), f"Install “{d['title']}”?",
+                                 f"{d['text']} The sign restarts its app and checks that everything still works.",
+                                 lambda: sign.request_change("install", path))
+            if how == "busy":
+                return no("The sign is already asking about something. Try again in a moment", 409)
+            kept = True
+        except OSError as e:
+            print("change upload failed:", type(e).__name__, flush=True)
+            return no("The sign couldn’t save that. Try again", 507)
+        finally:
+            if not kept:
+                path.unlink(missing_ok=True)
+    return web.json_response({"ok": True, "waiting": how == "asked", "title": d["title"], "text": d["text"]})
+
+
+async def api_update(request):
+    """For the installer, which watches a new version prove itself."""
+    if not guard.is_local(request.remote):
+        raise web.HTTPNotFound()
+    return web.json_response({"screen": sign.screen_ready})
+
+
 async def api_upload_check(request):
     """Before uploading photos: which are already in the album, so the page can ask first."""
     body = await guard.read_json(request)
@@ -1138,6 +1259,8 @@ async def on_startup(app):
     asyncio.create_task(sign.schedule_loop())
     asyncio.create_task(sign.setup.at_startup())
     asyncio.create_task(sign.health_loop())
+    if sign.change["status"] == "installing":            # this is the new version, being tried out
+        sign._change_task = asyncio.create_task(sign.follow_change())
     asyncio.create_task(sign.backfill_dates())
     asyncio.get_running_loop().call_later(MAPS_AFTER, sign.maker.start)
 
@@ -1206,6 +1329,8 @@ def make_app():
     app.router.add_get("/api/photos.zip", api_photos_zip)
     app.router.add_get("/api/lights/layout", lights_layout)
     app.router.add_post("/api/idle", api_idle)
+    app.router.add_post("/api/change", api_change)
+    app.router.add_get("/api/update", api_update)
     app.router.add_get("/idle.mp4", idle_file("idle.mp4"))
     app.router.add_get("/idle.png", idle_file("idle.png"))
     library.VIDEOS.mkdir(parents=True, exist_ok=True)

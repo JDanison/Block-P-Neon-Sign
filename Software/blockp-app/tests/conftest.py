@@ -30,3 +30,17 @@ def live_sign(monkeypatch):
     monkeypatch.setattr(server.hw, "wifi_connect", connect)
     monkeypatch.setattr(server.hw, "wifi_forget", forget)
     return s
+
+
+@pytest.fixture(scope="session")
+def keys(tmp_path_factory):
+    from change_files import make_key
+    d = tmp_path_factory.mktemp("keys")
+    return {n: make_key(d, n) for n in ("main", "spare", "stranger", "main2")}
+
+
+@pytest.fixture
+def m(tmp_path, keys):
+    """Makes files with a change for a pretend sign (see change_files.py)."""
+    from change_files import Maker
+    return Maker(tmp_path, keys)

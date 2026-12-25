@@ -30,6 +30,19 @@ const SET_PARTS = {
         <a class="btn" href="/api/photos.zip" download>${icon('image')}Download photos</a></div>
       <div class="item"><div class="k">Restore from a backup<small id="restoreMsg">Choose a blockp-backup file</small></div>
         <label class="btn">${icon('rotate-cw')}Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>`,
+  change: () => {
+    const c = app.state.change, busy = c.status === 'installing';
+    const now = busy ? 'Installing. The sign checks that everything still works, which takes about 2 minutes. Leave it plugged in.'
+      : c.status === 'failed' ? c.message : c.title ? `Installed: ${c.title}`
+      : c.ready ? 'If you were sent a file with a change for this sign, install it here.' : 'This sign isn’t set up to take changes yet.';
+    return `<div class="item"><div class="k">Changes made for you<small id="changeMsg">${esc(now)}</small>${SCREEN && c.ready && !busy
+        ? `<small>To install one, open ${esc((app.sys?.hostname || 'blockp') + '.local')} on your phone or computer and go to Settings, then Changes.</small>` : ''}</div>
+        ${busy ? '<div class="spin" style="width:22px;height:22px"></div>' : !c.ready ? '' : SCREEN ? ''
+          : `<label class="btn">${icon('download')}Choose file<input type="file" id="changeFile" hidden></label>`}</div>
+      ${c.undo ? `<div class="item"><div class="k">Undo the last change<small>Goes back to the version from before it. Videos, photos and settings stay.</small></div>
+        <button class="btn" data-act="undoChange">${icon('rotate-cw')}Undo</button></div>` : ''}
+      ${c.sign ? infoItem('Sign ID', c.sign) : ''}`;
+  },
   net: () => `<div class="item"><div class="k">Wi-Fi<small>${esc(app.sys?.wifi || 'Not connected')}</small></div>
       <button class="btn" data-act="wifi">${icon('wifi')}Change network</button></div>
     ${infoItem('Address', 'http://' + (app.sys?.hostname || 'blockp') + '.local')}${infoItem('IP address', app.sys?.ip)}`,
@@ -116,6 +129,7 @@ function settingsView() {
     <h3>Schedule</h3>${setPart('sched')}
     <h3>Downloader</h3>${setPart('dl')}
     <h3>Backup</h3>${setPart('backup')}
+    <h3>Changes</h3>${setPart('change')}
     <h3>Network</h3>${setPart('net')}
     <h3>Storage</h3>${setPart('storage')}
     <h3>System</h3>${setPart('sys')}
