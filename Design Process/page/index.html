@@ -30,13 +30,13 @@ __STYLE__
 <section id="studio" data-mode="sign" aria-label="3D model">
   <div id="stage">
     <div id="fail" role="status">Loading the 3D model…</div>
-    <div id="tag" hidden></div>
+    <div id="tags"></div>
     <div id="views" class="only-explore">
       <div class="seg" role="group" aria-label="View">
         <button data-view="front">Front</button><button data-view="back">Back</button><button data-view="inside">Inside</button><button data-view="below">Below</button><button data-view="exploded">Exploded</button>
       </div>
       <select id="closeups" aria-label="Close-up view">
-        <option value="">Close-ups</option>
+        <option value="" hidden>Close-ups</option>
         <option value="speakers">Speakers</option><option value="dongle">USB dongle</option><option value="pi">Raspberry Pi</option>
         <option value="leds">LED strip</option><option value="ledpower">LED power</option><option value="screenback">Screen wiring</option>
       </select>
