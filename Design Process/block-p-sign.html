@@ -92,7 +92,7 @@ dt{color:var(--gold)} dd{margin:0}
   #closeups option:is(:hover,:focus-visible){background:var(--raise);outline:0;box-shadow:inset 3px 0 var(--gold)}
   #closeups option:checked{background:var(--gold);color:var(--ink)}
 }
-#layers-open{position:absolute;top:14px;right:var(--r)}
+#layers-open{position:absolute;top:14px;right:var(--r)} #grow{display:none}
 #layers{position:absolute;top:62px;right:var(--r);width:220px;max-height:calc(100% - 130px);overflow-y:auto;padding:12px;display:grid;gap:12px;background:#1c1a18f2;border:1px solid var(--line);border-radius:6px;z-index:2}
 #groups{display:grid;gap:2px}
 #groups label{display:flex;gap:10px;align-items:center;min-height:34px;cursor:pointer;font-size:16px}
@@ -102,6 +102,7 @@ dt{color:var(--gold)} dd{margin:0}
 .tag{position:absolute;visibility:hidden;left:0;top:0;padding:4px 10px;background:#0b1a22;border:1px solid #2fc4ff;border-radius:4px;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none}
 
 #pull{position:absolute;left:14px;right:80px;bottom:16px;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;background:#1c1a18e8;border:1px solid var(--line);border-radius:4px;font-weight:600;font-size:15px}
+#pull span{flex:none}
 
 #pane-explore{display:flex;flex-direction:column;min-height:100%}
 #card{padding:16px 16px 14px var(--l);display:grid;gap:8px;min-height:172px;align-content:start;border-bottom:1px solid var(--line)}
@@ -164,16 +165,33 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
 @media(prefers-reduced-motion:no-preference){.meter i{transition:width .3s}}
 
 @media(max-width:1180px) and (min-width:821px){#pane-sign h1{font-size:50px} #studio{grid-template-columns:320px minmax(0,1fr)}}
-@media(max-width:820px){
+/* Small: compact controls on the model. app.js uses the same limits. */
+@media(max-width:820px),(max-height:500px){
+  #views{position:static} #views .seg{display:none}
+  #closeups{position:absolute;left:10px;top:10px;max-width:calc(100% - 190px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}
+  #closeups:has(option:checked:not([value=""])){background-color:var(--raise);border-color:var(--line);color:var(--fg)}
+  #layers-open,#grow{top:10px;padding:0 11px} #layers-open{right:97px} #grow{display:block;position:absolute;right:10px;width:80px}
+  #layers{top:58px;right:10px;max-height:calc(100% - 116px)}
+  #zoom{grid-auto-flow:column;right:10px;bottom:10px} #zoom [data-zoom=home]{display:none}
+  #pull{left:10px;right:110px;bottom:10px;height:40px;max-width:none;padding:0 12px}
+  #card{min-height:0}
+  .grown[data-mode=explore] #panel{display:none} .grown[data-mode=explore] #stage{grid-area:1/1/-1/-1}
+}
+/* Stacked: the model above the panel. */
+@media(max-width:480px),(max-width:820px) and (min-height:501px){
   #studio{grid-template:46% minmax(0,1fr)/minmax(0,1fr)} #stage{grid-area:1/1} #panel{grid-area:2/1;border:0;border-top:1px solid var(--line)}
+  #studio[data-mode=explore]{grid-template-rows:62% minmax(0,1fr)}
   #studio[data-mode=sign]{height:auto;min-height:100%;grid-template:min(56dvh,520px) auto auto/minmax(0,1fr)}
   #studio[data-mode=sign] #stage{grid-column:1} #dock{grid-area:2/1;padding:12px var(--r) 4px var(--l)} #studio[data-mode=sign] #panel{grid-area:3/1;align-self:start}
-  #pane-sign{padding:14px var(--r) 28px var(--l)} #pane-sign h1{font-size:44px}
-  #views{position:static} #views .seg{position:absolute;top:10px;left:10px} #views .seg button{padding:0 10px;font-size:14px}
-  #closeups{position:absolute;left:88px;bottom:10px;max-width:calc(100% - 198px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px} #layers-open{top:auto;right:auto;bottom:10px;left:10px} #layers{top:58px;right:10px;max-height:calc(100% - 162px)}
-  #zoom{grid-auto-flow:column} #zoom [data-zoom=home]{display:none} #dock .seg button{padding:0 9px;font-size:14px}
-  #pull{left:10px;right:10px;bottom:58px;height:40px;max-width:none}
-  #zoom{bottom:10px} #card{min-height:0}
+  #pane-sign{padding:14px var(--r) 28px var(--l)} #pane-sign h1{font-size:44px} #dock .seg button{padding:0 9px;font-size:14px}
+}
+/* A phone on its side: the panel beside the model, with slimmer bars. */
+@media(min-width:481px) and (max-height:500px){
+  #studio{grid-template-columns:clamp(240px,36%,320px) minmax(0,1fr)} nav a{min-height:42px} .brand{font-size:22px}
+  #facts,#pane-sign>p:not(.go){display:none} #pane-sign{padding-bottom:24px} #pane-sign h1{font-size:44px}
+  #dock{gap:6px;padding:0 62px 10px 8px} #dock .seg button{min-height:36px;padding:0 9px;font-size:14px} #dock #lights button{gap:4px}
+  #zoom{padding-right:env(safe-area-inset-right,0px)} #studio[data-mode=sign] #zoom{grid-auto-flow:row}
+  #stepper{padding-block:6px} .doc{padding-top:20px}
 }
 @media(max-width:600px){
   body{font-size:16px} .brand{display:none}
@@ -219,6 +237,7 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
       </select>
     </div>
     <button id="layers-open" class="only-explore" aria-expanded="false" aria-controls="layers">Layers</button>
+    <button id="grow" class="only-explore" aria-pressed="false">Full view</button>
     <div id="layers" class="only-explore" role="group" aria-label="Layers and cutaway" hidden>
       <div id="groups"></div>
       <label for="cut"><span>Cut away the front</span><input id="cut" type="range" min="0" max="100" value="0"></label>
@@ -747,10 +766,12 @@ async function createViewer(host,on){
     'controls/OrbitControls.js','utils/BufferGeometryUtils.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js'].map(f=>import(add+f)));
   const V3=THREE.Vector3, [W,H,D]=DATA.size, FAR=D+400;
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SHARP=Math.min(devicePixelRatio||1,1.5);
+  // Draw at the screen's own sharpness, up to a number of pixels: fewer while turning, so it stays smooth.
+  const REST=4.5e6, TURN=1.6e6;
+  let turning=false, slow=false;
+  const sharpness=(w,h)=>{const own=Math.min(devicePixelRatio||1,3);return Math.min(own,turning?slow?1:Math.max(1,Math.sqrt(TURN/(w*h))):Math.max(1.5,Math.sqrt(REST/(w*h))));};
 
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-  renderer.setPixelRatio(SHARP);
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
   renderer.localClippingEnabled=true;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
@@ -782,7 +803,7 @@ async function createViewer(host,on){
     part:std({color:0x4d7f76}), led:std({color:0xfff0c8,emissive:0xffa030,emissiveIntensity:1.2}),
   };
   const neon=new THREE.MeshBasicMaterial({color:0xffffff});
-  const photo=new THREE.TextureLoader().load(PHOTO,redraw); photo.colorSpace=THREE.SRGBColorSpace;
+  const photo=new THREE.TextureLoader().load(PHOTO,redraw); photo.colorSpace=THREE.SRGBColorSpace; photo.anisotropy=8;
 
   // Parts arrive as whole-number corner points and triangles, already in the model's coordinates.
   const model=new THREE.Group(); model.position.set(-W/2,-H/2,-D/2); scene.add(model);
@@ -901,12 +922,15 @@ async function createViewer(host,on){
       fly(dir,d*Math.hypot(...dir),wide?[-300,floorY+1000,0]:[0,0,0],instant); return;
     }
     const v=S.mode==='build'?STEPS[S.step]:VIEWS[S.view];
-    const whole=H*(v.zoom||2.5*(v.dist||1)), squeeze=Math.max(1,.86/free)/tall;
+    const near=S.mode==='explore'&&!v.explode&&host.clientHeight<500?.87:1;   // fill more of a small screen
+    const whole=near*H*(v.zoom||2.5*(v.dist||1)), squeeze=Math.max(1,.86/free)/tall;
     fly(v.dir,(S.mode==='explore'&&v.dist?v.dist:whole)*squeeze,at(v.focus),instant);
   }
   function resize(){
     const w=host.clientWidth, h=host.clientHeight; if(!w||!h) return;
-    renderer.setSize(w,h,false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h);
+    const sharp=sharpness(w,h), soft=Math.min(sharp,1.5);
+    renderer.setPixelRatio(sharp); renderer.setSize(w,h,false); composer.setPixelRatio(sharp); composer.setSize(w,h);
+    bloom.setSize(w*soft,h*soft);   // the glow is a blur, so it needs no more than this, and it keeps its width
     const [l,r,t,b]=margin; camera.aspect=w/h; tall=(h-t-b)/h; free=(w-l-r)/(h-t-b);
     camera.setViewOffset(w,h,(r-l)/2,(b-t)/2,w,h);
     camera.updateProjectionMatrix(); need();
@@ -929,9 +953,19 @@ async function createViewer(host,on){
     if(Math.abs(zoomTo-now)<.5) zoomTo=null;
     dirty=true;
   }
-  let idle;   // draw at plain sharpness while turning, then sharpen
-  controls.addEventListener('start',()=>{goal.on=false;zoomTo=null;moved=true;clearTimeout(idle);if(SHARP>1){renderer.setPixelRatio(1);resize();}});
-  controls.addEventListener('end',()=>{if(SHARP>1)idle=setTimeout(()=>{renderer.setPixelRatio(SHARP);resize();},250);});
+  let idle, last=0, late=0;
+  const turn=on=>{   // resize only when the sharpness really changes
+    const w=host.clientWidth, h=host.clientHeight; turning=on; last=late=0;
+    if(w&&h&&Math.abs(sharpness(w,h)-renderer.getPixelRatio())>.01) resize();
+  };
+  controls.addEventListener('start',()=>{goal.on=false;zoomTo=null;moved=true;clearTimeout(idle);if(!turning)turn(true);});
+  controls.addEventListener('end',()=>{clearTimeout(idle);idle=setTimeout(()=>turn(false),250);});
+  // A device that can't keep up while turning, at under about 20 frames a second, turns at plain sharpness from then on.
+  function pace(now){
+    if(!turning||slow) return;
+    if(last&&now-last<500) late=now-last>50?late+1:Math.max(0,late-1);
+    last=now; if(late>=8){slow=true;turn(true);}
+  }
 
   // Picking. The blue overlay shows through whatever is in front of it.
   const glow=new THREE.MeshBasicMaterial({color:0x2fc4ff,transparent:true,opacity:.6,depthTest:false,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:clips});
@@ -977,7 +1011,7 @@ async function createViewer(host,on){
   });
 
   const spot=new V3();
-  function tick(){
+  function tick(now){
     if(goal.on){
       camera.position.lerp(goal.pos,.09); controls.target.lerp(goal.tgt,.09); dirty=true;
       if(camera.position.distanceTo(goal.pos)<3) goal.on=false;
@@ -987,7 +1021,7 @@ async function createViewer(host,on){
     if(S.glow<1){S.glow=Math.min(1,S.glow+.02);paint();}
     controls.update();
     if(!dirty) return;
-    dirty=false;
+    dirty=false; pace(now);
     if(S.mode==='sign') composer.render(); else renderer.render(scene,camera);
     on.tags(pins.map(({id,mesh,at})=>{
       mesh.localToWorld(spot.copy(at)).project(camera);
@@ -1057,6 +1091,8 @@ async function createViewer(host,on){
 }
 
 // The page around the 3D model: pages, part list, build steps and tick lists.
+// The same limits as in style.css. Small: compact controls on the model. Stacked: the model above the panel, not beside it.
+const SMALL=matchMedia('(max-width:820px),(max-height:500px)'), STACKED=matchMedia('(max-width:480px),(max-width:820px) and (min-height:501px)'), TOUCH=matchMedia('(hover:none)');
 const $=id=>document.getElementById(id), qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -1102,7 +1138,7 @@ function drawList(){
 function drawCard(){
   const out=V&&(V.state.hidden.size||V.state.solo), back=out?'<button data-act="unhide">Show everything</button>':'';
   if(!picked.length){
-    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
+    $('card').innerHTML=`<h2>What is that part?</h2>${TOUCH.matches?`<p>Tap anything on the model, or pick it from the list.</p><p class="note">Drag to turn, pinch to zoom, two fingers to move.</p>`:`<p>Click anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll to zoom, right-drag to move.</p>`}<div class="row">${back}</div>`;
     return;
   }
   const many=picked.length>1, it=many?'them':'it', d=describe(picked[0]), p=d.print;
@@ -1161,11 +1197,14 @@ function syncLayers(){
   for(const [g] of GROUPS) $('g-'+g).checked=V.state.shown[g];
   $('explode').value=V.state.explode*100; $('cut').value=100-V.state.cut*100;
 }
+function showView(id){
+  press(qa('[data-view]'),b=>b.dataset.view===id);
+  $('closeups').value=[...$('closeups').options].some(o=>o.value===id)?id:'';
+}
 function setView(id){
   if(!V) return;
   V.view(id); syncLayers();
-  press(qa('[data-view]'),b=>b.dataset.view===id);
-  $('closeups').value=[...$('closeups').options].some(o=>o.value===id)?id:'';
+  showView(id);
   drawCard();
 }
 
@@ -1199,9 +1238,8 @@ function setHash(h){if(location.hash.slice(1)!==h)try{history.replaceState(null,
 const scrolls={};
 // The parts of the stage that floating controls cover: left, right, top, bottom.
 function edges(){
-  const wide=innerWidth>820;
-  if(page==='sign') return wide?[$('panel').offsetWidth,0,0,$('dock').offsetHeight]:[0,0,0,0];
-  if(page==='explore') return wide?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,56]:[0,0,50,104];
+  if(page==='sign') return !STACKED.matches?[$('panel').offsetWidth,0,0,$('dock').offsetHeight]:[0,0,0,0];
+  if(page==='explore') return !SMALL.matches?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,56]:STACKED.matches?[0,0,44,58]:[0,0,8,58];
   return [0,0,0,0];
 }
 function show(name){
@@ -1212,7 +1250,7 @@ function show(name){
   if(studio) $('studio').dataset.mode=name;
   for(const p of PAGES.slice(3)) $(p).hidden=p!==name;
   qa('nav a').forEach(a=>a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  $('main').scrollTop=scrolls[name]||0;
+  $('main').scrollTop=scrolls[name]||0; if(was!==name) $('panel').scrollTop=0;
   if(name==='print') drawPictures();
   if(!V) return;
   V.enter(studio?name:null,edges());
@@ -1338,8 +1376,20 @@ $('find').onkeydown=e=>{if(e.key!=='Enter')return;
   const rows=qa('#list [data-pick]'), q=e.target.value.trim().toLowerCase(), first=rows.find(b=>b.textContent.toLowerCase().includes(q))||rows[0];   // a name beats a mention
   if(first)pick(first.dataset.pick,{reveal:true});};
 function layers(open){$('layers').hidden=!open;$('layers-open').setAttribute('aria-expanded',String(open));}
-$('layers-open').onclick=()=>{layers($('layers').hidden);if(V&&innerWidth>820)V.enter('explore',edges());};
-layers(innerWidth>1100);
+$('layers-open').onclick=()=>{layers($('layers').hidden);if(V&&!SMALL.matches)V.enter('explore',edges());};
+layers(innerWidth>1100&&!SMALL.matches);
+// Full view: on a small screen the model can take the panel's room too.
+function grow(on){$('studio').classList.toggle('grown',on);$('grow').setAttribute('aria-pressed',String(on));if(V&&page==='explore')V.enter(page,edges());}
+$('grow').onclick=()=>grow(!$('studio').classList.contains('grown'));
+// On a small screen the view buttons move into the close-ups dropdown, so the model keeps their room.
+function fitViews(){
+  const list=$('closeups'); qa('.view',list).forEach(o=>o.remove());
+  if(SMALL.matches) list.options[0].after(...qa('[data-view]').map(b=>{const o=new Option(b.textContent,b.dataset.view);o.className='view';return o;}));
+  else grow(false);
+  list.setAttribute('aria-label',SMALL.matches?'View':'Close-up view');
+  showView(V?V.state.view:'front');
+}
+SMALL.addEventListener('change',fitViews); fitViews();
 document.addEventListener('keydown',e=>{
   const field=e.target.closest('input,select,textarea');
   if(e.key==='Escape'&&page==='explore'){if(e.target.id==='find'&&$('find').value)return;pick(null);}
@@ -1354,7 +1404,7 @@ if(hot&&hot.snapshot) hot.snapshot(()=>({page,step,picked,find:$('find').value})
 function start(was={}){
   if(typeof was.find==='string') $('find').value=was.find;
   if(Number.isInteger(was.step)&&was.step>=0&&was.step<STEPS.length) step=was.step;
-  drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign(); press(qa('[data-view]'),b=>b.dataset.view==='front');
+  drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign();
   if(PAGES.includes(was.page)) show(was.page); else route();
   for(const id of [was.picked].flat()) if(typeof id==='string'&&(INFO[id]||id.startsWith('wire:')&&ROUTES.includes(id.slice(5)))&&!picked.some(p=>same(p,id))) pick(id,{more:true});
 }
