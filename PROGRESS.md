@@ -98,12 +98,12 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 
 ## Changes sent as a file (December 25, 2026)
 
-Step 4 of the plan for signs given as gifts. Built and tested on a computer, not yet on the Pi:
+Step 4 of the plan for signs given as gifts. Built, and tested on the Pi with throwaway keys: installing took about 98 s and Undo about 95 s, with the sign's app silent for 2 to 3 s. Versions that crash, crash later or have a broken page went back by themselves, and so did an install cut off by a forced restart:
 
 - `Software/send_change.py` makes a file that changes one friend's sign, signed with a key only John has
 - The friend picks it in **Settings → Changes** and taps **Allow** on the sign
 - A change that doesn't work, or is cut off by a power cut, is taken back by itself, and **Undo** goes back one step later on
-- Still to do: John makes the keys (`python send_change.py keys`), then a trial on John's sign
+- Still to do: John makes the keys (`python send_change.py keys`), then sends a first change from a phone
 
 ## Lights that follow the video (December 25, 2026)
 

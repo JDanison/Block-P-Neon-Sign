@@ -33,6 +33,7 @@ MIN_FREE = 300 * 1024 * 1024                     # never fill the card
 MUST_HAVE = ("server.py", "updater.py", "requirements.txt", "kiosk.sh", "ui/index.html")
 EXECUTABLE = ("kiosk.sh", "pi-setup/blockp")
 
+INTERRUPTED = "The install was interrupted, so the sign went back to how it was"
 START_SECONDS, SCREEN_SECONDS, WATCH_SECONDS = 60, 90, 90   # what a new version gets to prove itself
 
 SIGNER = re.compile(rf'({MAIN}|{SPARE}) namespaces="{NAMESPACE}" ssh-ed25519 [A-Za-z0-9+/=]{{60,80}}')
@@ -445,7 +446,7 @@ class Installer:
                 self._copy(self.p.settings_before, self.p.settings)
                 os.sync()
             self._system_files()
-            why = why or "The power went out partway, so the sign went back to how it was"
+            why = why or INTERRUPTED
             self.save(status="failed", message=why, again=s.get("what") != "undo")
             print("went back to the version from before", flush=True)
             if not starting:
@@ -531,7 +532,7 @@ def main(what):
     if what == "run":
         installer.run()
     elif what == "recover":                                  # after `run`, in case it was stopped partway
-        installer.recover("The install was interrupted, so the sign went back to how it was")
+        installer.recover()
     elif what == "boot":
         installer.recover(starting=True)
     else:
