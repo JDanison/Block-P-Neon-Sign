@@ -27,7 +27,7 @@ jobs:
       - name: JavaScript syntax
         run: for f in ui/*.js; do node --check "$f" || exit 1; done
       - name: Shell syntax
-        run: bash -n "../Pi Setup/blockp" && sh -n kiosk.sh
+        run: bash -n "../Pi Setup/blockp" && sh -n kiosk.sh && bash -n "../Pi Setup/no-microphone/install.sh" && bash -n tests/system/no_microphone.sh
       - name: Browser for the Library end-to-end test
         working-directory: Software/blockp-app/tests/e2e
         run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium

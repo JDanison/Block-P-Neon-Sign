@@ -14,6 +14,7 @@ These files make the Pi boot straight into the sign app (`../blockp-app`), fulls
 | `idle.mp4`, `idle.png` | `~/blockp/` | The idle screen: option 5, "bright cinematic". The animated loop comes from `Idle Options/animate_idle.py`, the still from `bright_cinematic()` in `Idle Options/blends.py` |
 | `blockp` | `/usr/local/bin/` | The commands below |
 | `50-blockp-network.rules` | `/etc/polkit-1/rules.d/` | Lets the sign's account change Wi-Fi without sudo, for the Wi-Fi page in Settings. Without sudo, Wi-Fi passwords never land in sudo's command log |
+| `no-microphone/` | see **No microphone input** below | Takes away every audio input. `python deploy.py` installs it by itself |
 | `Idle Options/` | (not copied to the Pi) | The scripts that made the idle screen. `blends.py` makes `idle.png` and `animate_idle.py` makes `idle.mp4`. `builtin.py` makes the other built-in idle screens, which ship inside the app. The other scripts made the earlier options and still supply shared pieces |
 
 To use the kiosk session, set `autologin-session=blockp-kiosk` in `/etc/lightdm/lightdm.conf`. To switch off screen blanking, run `sudo raspi-config nonint do_blanking 1`.
@@ -28,6 +29,21 @@ To use the kiosk session, set `autologin-session=blockp-kiosk` in `/etc/lightdm/
 - **Already in Pi OS:** `noatime` mounts, a filesystem check and repair at every boot, and swap that's compressed in RAM
 
 A fully read-only system would need a separate data partition on the SD card. Setting that up is easiest when the card is reflashed.
+
+## No microphone input
+
+The USB audio dongle has two microphones built in, and the sign never uses them. `no-microphone/install.sh` takes away every audio input and leaves playback alone. `deploy.py` runs it on each deploy, so a newly set up sign gets it too, and it changes nothing when it's already in place. `blockp status` and **Settings → System** say whether any input is available.
+
+| File | Goes to | What it does |
+|---|---|---|
+| `72-blockp-no-microphone.rules` | `/etc/udev/rules.d/` | Removes each recording device as it appears, at boot or when something is plugged in, on any sound card. No program can open one |
+| `90-blockp-no-microphone.conf` | `/etc/wireplumber/wireplumber.conf.d/` | A second lock: the sound server never offers an audio input, and Bluetooth headset microphones are off |
+| `blockp-no-microphone.json` | `/etc/chromium/policies/managed/` | A third: the sign's browser refuses microphone and camera requests from any page |
+
+- **While nothing records, the dongle sends no microphone sound to the Pi at all.** The block costs nothing while the sign runs, because it only acts when a device appears.
+- **Its limit:** the microphones are still on the dongle's board, so someone with full control (root) of the Pi could undo this. Only covering or removing them on the board rules that out.
+- **To test it:** `../blockp-app/tests/system/no_microphone.sh` attacks the block on a throwaway virtual machine: recording as root, plugging in 25 times, a recording already running, and a restart.
+- **To undo it:** delete the three files and restart. The next deploy puts them back.
 
 ## Commands on the Pi
 
