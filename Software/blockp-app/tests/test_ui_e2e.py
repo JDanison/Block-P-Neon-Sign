@@ -1,7 +1,8 @@
 """Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
 library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
 sign from another website and checks that big actions wait for a tap on the sign, idle.e2e.js picks,
-uploads and deletes idle screens, and wifi_setup.e2e.js sets up the Wi-Fi from a phone. Skipped where Node or Playwright isn't installed."""
+uploads and deletes idle screens, wifi_setup.e2e.js sets up the Wi-Fi from a phone, and lights.e2e.js
+checks that the sound and screen lights keep time with the video. Skipped where Node or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
@@ -23,12 +24,12 @@ pytestmark = pytest.mark.skipif(not _have_playwright() and not os.environ.get("B
                                 reason="needs Node with Playwright")
 
 
-def _library(root: Path):
+def _library(root: Path, clip=HERE / "e2e" / "clip.mp4"):                # 20 s test pattern
     vids = root / "library" / "videos"
     vids.mkdir(parents=True)
     for vid, kind, year in [("half1", "halftime", 2024), ("half2", "halftime", 2023),
                             ("pre1", "pregame", 2024), ("other1", "other", 2023)]:
-        shutil.copy(HERE / "e2e" / "clip.mp4", vids / f"{vid}.mp4")     # 20 s test pattern
+        shutil.copy(clip, vids / f"{vid}.mp4")
         (vids / f"{vid}.json").write_text(json.dumps({"id": vid, "title": f"{kind} {vid}", "video": f"{vid}.mp4",
                                                       "kind": kind, "year": year}))
     for i, colour in enumerate(("orange", "purple")):              # for the upload step
@@ -52,12 +53,12 @@ def _free_ports():
             return a.getsockname()[1]
 
 
-def _run(tmp_path, script, args, at_least, server_py=APP / "server.py"):
+def _run(tmp_path, script, args, at_least, server_py=APP / "server.py", **library):
     """Start a server, run the script with args(port), and check every line it reports."""
-    _library(tmp_path)
+    _library(tmp_path, **library)
     port = _free_ports()
     env = dict(os.environ, BLOCKP_DATA=str(tmp_path), BLOCKP_LIBRARY=str(tmp_path / "library"),
-               BLOCKP_PORT=str(port), BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
+               BLOCKP_PORT=str(port), BLOCKP_MAPS_AFTER="1", BLOCKP_LED_SOCK=str(tmp_path / "leds.sock"))
     server = subprocess.Popen([sys.executable, str(server_py)], cwd=APP, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -97,3 +98,12 @@ def test_idle_screens_end_to_end(tmp_path):
 
 def test_wifi_setup_end_to_end(tmp_path):
     _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 18, HERE / "e2e" / "wifi_setup_server.py")
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg") and not os.environ.get("BLOCKP_E2E_REQUIRED"), reason="needs ffmpeg")
+def test_lights_follow_the_video_end_to_end(tmp_path):
+    clip = tmp_path / "beat.mp4"                    # a red second with a beep at its start, then a blue one
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=red:size=320x200:rate=30:duration=20",
+                    "-f", "lavfi", "-i", "aevalsrc='0.6*lt(mod(t,2),0.15)*sin(2*PI*110*t)':d=20:s=44100",
+                    "-vf", "drawbox=c=blue:t=fill:enable='gte(mod(t,2),1)'", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    _run(tmp_path, "lights.e2e.js", lambda port: [f"http://127.0.0.1:{port}"], 15, clip=clip)

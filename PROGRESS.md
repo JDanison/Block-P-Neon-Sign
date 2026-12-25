@@ -54,7 +54,7 @@ Proportions come from the band's formation, counted in people. One person is 13.
 | Screen setup | Done November 15, 2026. The 8" screen and touch work, rotated 180 degrees for mounting. Brightness control over HDMI works. The screen needs its own USB-C power: powered from the Pi alone, it overloads the Pi's USB ports |
 | Kiosk | Done November 15, 2026. The Pi boots in about 20 seconds straight into the sign app, with no desktop. On the Pi, run `blockp` to see the commands |
 | Touch app | First version done November 15, 2026 (`Software/blockp-app`). Touching the screen drops down a frosted-glass control center with now playing, brightness, volume, lights, video and photo library, night mode, a phone QR code, and settings. Phones and PCs get the same controls at `blockp.local` |
-| Audio | Your speakers work with the USB audio board |
+| Audio | Your speakers work with the USB audio board. Its two microphones are blocked, along with any other audio input, since December 25, 2026 (`Software/Pi Setup/README.md`, **No microphone input**). Tested on the Pi: nothing can record, sound still plays, and the block holds after a restart |
 | Control software | Done. The touch screen, plus phone, tablet and desktop layouts with Add to Home Screen. There's also library editing, a downloader update button, and backup and restore |
 | Video and photo player | Done. It plays videos and photo slideshows with slow pan and zoom, and shows an animated idle screen. The downloader saves YouTube links as 720p30, the format measured to play smoothly under the frosted menu |
 | Enclosure CAD | Current design done in build123d for the Bambu H2C. Automated checks cover collisions, the front face, wire bend radius, wire clashes and zip-tie clips. Assembly is planned as mount electronics to the back cover, connect, then fold closed, with detailed speaker, USB dongle, Pi and N300 case models. Some sizes are still estimates. Updated November 19, 2026: a 9 mm channel for the 5 mm strip, a DC jack pocket and strap on the lower cover, the level shifter's 5V lead, and a side-angle touch cable. Every check passes. Updated December 23, 2026: the whole sign is resized to 315 mm wide with the same marcher grid, the electronics moved to match, and the speaker and USB dongle wires have new routes. Every check still passes December 23, 2026, snap-on diffuser: the diffuser's lip is now 2 mm thick and 6 mm long, and clicks onto a thicker shell rim with 26 beads and 17 keys, so no glue is needed. The LED strip now rests on the channel floor. Every check passes again. December 24, 2026: every pilot hole is 2.8 mm, from the printed test piece. The snap fit worked in print, and the diffuser's front edge now sits closer to the body (0.05 mm instead of 0.15). |
@@ -95,6 +95,15 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 - The sign's temporary Wi-Fi has a new password each time, closes after 10 minutes and opens only the setup page
 - A sign with no saved Wi-Fi offers it by itself
 - Goes back to 5 GHz after setup, since the sign has to join on 2.4 GHz to keep the phone connected. Tested on the Pi December 24, 2026: back on 5 GHz in about 5 seconds, also when setup is started again right away
+
+## Lights that follow the video (December 25, 2026)
+
+Two new light effects, tested on a computer and measured on the Pi, but not yet seen on the real strip:
+
+- **Sound** follows the video's sound with no microphone, and **Match screen** takes the colors along the edge of the picture
+- Each video is worked out once, while no video is playing. During playback the lights only look the answers up, which costs less than the Rainbow effect
+- In a real browser, the lights changed within about 0.03 s of the picture and the sound in most checks (0.07 s at worst)
+- On the Pi, 8 one-minute runs in the two modes dropped no video frames, and both take less work than Rainbow
 
 ## Next steps
 
