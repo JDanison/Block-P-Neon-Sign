@@ -30,10 +30,12 @@ async function createViewer(host,on){
     'controls/OrbitControls.js','utils/BufferGeometryUtils.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js'].map(f=>import(add+f)));
   const V3=THREE.Vector3, [W,H,D]=DATA.size, FAR=D+400;
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SHARP=Math.min(devicePixelRatio||1,1.5);
+  // Draw at the screen's own sharpness, up to a number of pixels: fewer while turning, so it stays smooth.
+  const REST=4.5e6, TURN=1.6e6;
+  let turning=false, slow=false;
+  const sharpness=(w,h)=>{const own=Math.min(devicePixelRatio||1,3);return Math.min(own,turning?slow?1:Math.max(1,Math.sqrt(TURN/(w*h))):Math.max(1.5,Math.sqrt(REST/(w*h))));};
 
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-  renderer.setPixelRatio(SHARP);
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
   renderer.localClippingEnabled=true;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
@@ -65,7 +67,7 @@ async function createViewer(host,on){
     part:std({color:0x4d7f76}), led:std({color:0xfff0c8,emissive:0xffa030,emissiveIntensity:1.2}),
   };
   const neon=new THREE.MeshBasicMaterial({color:0xffffff});
-  const photo=new THREE.TextureLoader().load(PHOTO,redraw); photo.colorSpace=THREE.SRGBColorSpace;
+  const photo=new THREE.TextureLoader().load(PHOTO,redraw); photo.colorSpace=THREE.SRGBColorSpace; photo.anisotropy=8;
 
   // Parts arrive as whole-number corner points and triangles, already in the model's coordinates.
   const model=new THREE.Group(); model.position.set(-W/2,-H/2,-D/2); scene.add(model);
@@ -190,7 +192,9 @@ async function createViewer(host,on){
   }
   function resize(){
     const w=host.clientWidth, h=host.clientHeight; if(!w||!h) return;
-    renderer.setSize(w,h,false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h);
+    const sharp=sharpness(w,h), soft=Math.min(sharp,1.5);
+    renderer.setPixelRatio(sharp); renderer.setSize(w,h,false); composer.setPixelRatio(sharp); composer.setSize(w,h);
+    bloom.setSize(w*soft,h*soft);   // the glow is a blur, so it needs no more than this, and it keeps its width
     const [l,r,t,b]=margin; camera.aspect=w/h; tall=(h-t-b)/h; free=(w-l-r)/(h-t-b);
     camera.setViewOffset(w,h,(r-l)/2,(b-t)/2,w,h);
     camera.updateProjectionMatrix(); need();
@@ -213,9 +217,19 @@ async function createViewer(host,on){
     if(Math.abs(zoomTo-now)<.5) zoomTo=null;
     dirty=true;
   }
-  let idle;   // draw at plain sharpness while turning, then sharpen
-  controls.addEventListener('start',()=>{goal.on=false;zoomTo=null;moved=true;clearTimeout(idle);if(SHARP>1){renderer.setPixelRatio(1);resize();}});
-  controls.addEventListener('end',()=>{if(SHARP>1)idle=setTimeout(()=>{renderer.setPixelRatio(SHARP);resize();},250);});
+  let idle, last=0, late=0;
+  const turn=on=>{   // resize only when the sharpness really changes
+    const w=host.clientWidth, h=host.clientHeight; turning=on; last=late=0;
+    if(w&&h&&Math.abs(sharpness(w,h)-renderer.getPixelRatio())>.01) resize();
+  };
+  controls.addEventListener('start',()=>{goal.on=false;zoomTo=null;moved=true;clearTimeout(idle);if(!turning)turn(true);});
+  controls.addEventListener('end',()=>{clearTimeout(idle);idle=setTimeout(()=>turn(false),250);});
+  // A device that can't keep up while turning, at under about 20 frames a second, turns at plain sharpness from then on.
+  function pace(now){
+    if(!turning||slow) return;
+    if(last&&now-last<500) late=now-last>50?late+1:Math.max(0,late-1);
+    last=now; if(late>=8){slow=true;turn(true);}
+  }
 
   // Picking. The blue overlay shows through whatever is in front of it.
   const glow=new THREE.MeshBasicMaterial({color:0x2fc4ff,transparent:true,opacity:.6,depthTest:false,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:clips});
@@ -261,7 +275,7 @@ async function createViewer(host,on){
   });
 
   const spot=new V3();
-  function tick(){
+  function tick(now){
     if(goal.on){
       camera.position.lerp(goal.pos,.09); controls.target.lerp(goal.tgt,.09); dirty=true;
       if(camera.position.distanceTo(goal.pos)<3) goal.on=false;
@@ -271,7 +285,7 @@ async function createViewer(host,on){
     if(S.glow<1){S.glow=Math.min(1,S.glow+.02);paint();}
     controls.update();
     if(!dirty) return;
-    dirty=false;
+    dirty=false; pace(now);
     if(S.mode==='sign') composer.render(); else renderer.render(scene,camera);
     on.tags(pins.map(({id,mesh,at})=>{
       mesh.localToWorld(spot.copy(at)).project(camera);
