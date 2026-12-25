@@ -81,6 +81,14 @@ function videoBusy() {
 }
 if (SCREEN) for (const v of [vid, idleVid]) for (const e of ['playing', 'pause', 'ended', 'emptied'])
   v.addEventListener(e, () => syncLightWatch());
+// Where the video is: once a second for the phones' progress bars, and at once when it starts, stops or
+// jumps, so lights that follow it stay with it. The server keeps time in between; nothing runs here.
+function reportProgress() {
+  if (currentItem()?.kind !== 'video' || !vid.duration || app.state.player.serial !== loadedSerial) return;
+  app.progress = { position: vid.currentTime, duration: vid.duration };
+  cmd('progress', { ...app.progress, serial: loadedSerial, moving: !vid.paused && !vid.ended && vid.readyState > 2 });
+}
+if (SCREEN) for (const e of ['playing', 'pause', 'seeked', 'waiting']) vid.addEventListener(e, reportProgress);
 vid.addEventListener('ended', () => cmd('ended', { index: app.state.player.index }));
 vid.addEventListener('error', () => {
   if (!vid.getAttribute('src')) return;
@@ -140,9 +148,8 @@ function caption(item) {
 
 if (SCREEN) setInterval(() => {
   const item = currentItem();
-  if (item?.kind === 'video' && vid.duration) {
-    app.progress = { position: vid.currentTime, duration: vid.duration };
-    cmd('progress', app.progress);
+  if (item?.kind === 'video') {
+    reportProgress();
   } else if (item?.kind === 'photo') {
     const total = S().playback.slide_seconds;
     const left = slide.timer ? slide.left - (performance.now() - slide.start) : slide.left;

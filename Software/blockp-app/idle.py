@@ -66,6 +66,15 @@ def screens() -> list[dict]:
     return out
 
 
+def picture(i) -> Path:
+    """The picture for an idle screen, or the band formation's if that one is gone (as the screen does)."""
+    if i in BUILTIN and i != DEFAULT:
+        return HERE / "ui" / "idle" / f"{i}.jpg"
+    if isinstance(i, str) and _ID.fullmatch(i) and (IDLE / f"{i}.jpg").exists():
+        return IDLE / f"{i}.jpg"
+    return S.DATA / "idle.png"
+
+
 def delete(i):
     if not isinstance(i, str) or not _ID.fullmatch(i):
         raise ValueError("not an uploaded idle screen")
