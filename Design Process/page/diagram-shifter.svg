@@ -1,0 +1,46 @@
+<svg viewBox="0 0 1000 460" role="img" aria-label="Level shifter board schematic. The 74AHCT125 chip has pin 14 on 5 volts and pin 7 on ground. Pin 1 is grounded to enable the first gate. Pin 2 takes Pi GPIO 18. Pin 3 goes through a 330 ohm resistor to the strip's data input. Pins 4, 10 and 13 go to 5 volts. Pins 5, 9 and 12 go to ground. Pins 6, 8 and 11 are not connected. A 0.1 microfarad capacitor sits across pins 14 and 7.">
+        <defs>
+          <marker id="r2" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f0645a"/></marker>
+          <marker id="g2" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6fd08c"/></marker>
+          <marker id="w2" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a8a29a"/></marker>
+        </defs>
+        <text x="20" y="24" class="s">Every GND label joins the board's ground. Every 5V label joins the board's 5V lead.</text>
+
+        <rect x="410" y="40" width="180" height="350" fill="#26231f" stroke="#cfb991" stroke-width="1.5"/>
+        <path d="M486 40A14 14 0 0 0 514 40" fill="none" stroke="#cfb991" stroke-width="1.5"/>
+        <text x="500" y="74" class="t" text-anchor="middle" style="fill:#cfb991">74AHCT125</text>
+
+        <g class="pins">
+          <text x="422" y="95" class="s">1 · 1OE</text><text x="422" y="140" class="s">2 · 1A</text><text x="422" y="185" class="s">3 · 1Y</text><text x="422" y="230" class="s">4 · 2OE</text><text x="422" y="275" class="s">5 · 2A</text><text x="422" y="320" class="s">6 · 2Y</text><text x="422" y="365" class="s">7 · GND</text>
+          <text x="578" y="95" class="s" text-anchor="end">VCC · 14</text><text x="578" y="140" class="s" text-anchor="end">4OE · 13</text><text x="578" y="185" class="s" text-anchor="end">4A · 12</text><text x="578" y="230" class="s" text-anchor="end">4Y · 11</text><text x="578" y="275" class="s" text-anchor="end">3OE · 10</text><text x="578" y="320" class="s" text-anchor="end">3A · 9</text><text x="578" y="365" class="s" text-anchor="end">3Y · 8</text>
+        </g>
+
+        <path d="M410 90H340" stroke="#a8a29a" stroke-width="2"/><text x="332" y="95" class="t" text-anchor="end" style="fill:#a8a29a">GND</text>
+        <rect class="box" x="20" y="115" width="210" height="40"/><text x="32" y="133" class="t">From Pi GPIO 18</text><text x="32" y="149" class="s">header pin 12</text>
+        <path d="M230 135H408" stroke="#6fd08c" stroke-width="3" marker-end="url(#g2)" fill="none"/>
+        <rect class="box" x="20" y="160" width="210" height="40"/><text x="32" y="178" class="t">To strip DIN</text><text x="32" y="194" class="s">20 AWG data wire</text>
+        <path d="M410 180H322" stroke="#6fd08c" stroke-width="3" fill="none"/>
+        <rect x="250" y="172" width="70" height="16" fill="#26231f" stroke="#6fd08c" stroke-width="2"/>
+        <text x="285" y="166" class="s" text-anchor="middle">330Ω</text>
+        <path d="M250 180H232" stroke="#6fd08c" stroke-width="3" marker-end="url(#g2)" fill="none"/>
+        <path d="M410 225H340" stroke="#f0645a" stroke-width="2"/><text x="332" y="230" class="t" text-anchor="end" style="fill:#f0645a">5V</text>
+        <path d="M410 270H340" stroke="#a8a29a" stroke-width="2"/><text x="332" y="275" class="t" text-anchor="end" style="fill:#a8a29a">GND</text>
+        <path d="M410 315H384" stroke="#a8a29a" stroke-width="1" stroke-dasharray="3 3"/><text x="376" y="320" class="s" text-anchor="end">not connected</text>
+        <path d="M410 360H340" stroke="#a8a29a" stroke-width="2"/><text x="332" y="365" class="t" text-anchor="end" style="fill:#a8a29a">GND</text>
+
+        <rect class="box" x="810" y="68" width="170" height="44"/><text x="822" y="87" class="t">5V junction</text><text x="822" y="104" class="s">5V lead, 22 AWG</text>
+        <path d="M808 90H592" stroke="#f0645a" stroke-width="3" marker-end="url(#r2)" fill="none"/>
+        <path d="M590 135H660" stroke="#f0645a" stroke-width="2"/><text x="668" y="140" class="t" style="fill:#f0645a">5V</text>
+        <path d="M590 180H660" stroke="#a8a29a" stroke-width="2"/><text x="668" y="185" class="t" style="fill:#a8a29a">GND</text>
+        <path d="M590 225H616" stroke="#a8a29a" stroke-width="1" stroke-dasharray="3 3"/><text x="624" y="230" class="s">not connected</text>
+        <path d="M590 270H660" stroke="#f0645a" stroke-width="2"/><text x="668" y="275" class="t" style="fill:#f0645a">5V</text>
+        <path d="M590 315H660" stroke="#a8a29a" stroke-width="2"/><text x="668" y="320" class="t" style="fill:#a8a29a">GND</text>
+        <path d="M590 360H616" stroke="#a8a29a" stroke-width="1" stroke-dasharray="3 3"/><text x="624" y="365" class="s">not connected</text>
+
+        <rect class="box" x="790" y="250" width="190" height="72"/><text x="802" y="274" class="t">0.1 µF capacitor</text><text x="802" y="294" class="s">across pins 14 and 7,</text><text x="802" y="312" class="s">as close to the chip as fits</text>
+
+        <rect class="box" x="20" y="404" width="210" height="44"/><text x="32" y="423" class="t">Pi ground</text><text x="32" y="440" class="s">header pin 6</text>
+        <path d="M230 426H300" stroke="#a8a29a" stroke-width="2" marker-end="url(#w2)" fill="none"/><text x="308" y="431" class="t" style="fill:#a8a29a">GND</text>
+        <rect class="box" x="790" y="404" width="190" height="44"/><text x="802" y="423" class="t">Junction ground</text><text x="802" y="440" class="s">ground lead, 22 AWG</text>
+        <path d="M788 426H718" stroke="#a8a29a" stroke-width="2" marker-end="url(#w2)" fill="none"/><text x="710" y="431" class="t" text-anchor="end" style="fill:#a8a29a">GND</text>
+      </svg>
