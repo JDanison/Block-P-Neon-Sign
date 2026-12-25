@@ -228,6 +228,8 @@ def unpack(path, start, dest: Path, owner=None):
                             or m.name != "/".join(parts) or not all(PART.fullmatch(p) for p in parts)):
                         raise bad
                     to = dest.joinpath(*parts)
+                    if to.exists():                        # the same name twice, or a file where a folder is
+                        raise bad
                     to.parent.mkdir(parents=True, exist_ok=True)
                     with open(to, "xb") as out:
                         shutil.copyfileobj(tar.extractfile(m), out)
