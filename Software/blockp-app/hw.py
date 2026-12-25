@@ -457,6 +457,13 @@ def audio_dongle() -> bool:
         return False
 
 
+def microphones(dev="/dev") -> list[str]:
+    """Audio inputs a program could open. The rule in Pi Setup/no-microphone removes them all, so this
+    should be empty: playback devices end in "p", inputs in "c". The rest are the old-style ones."""
+    import glob
+    return sorted(p for pat in ("snd/pcmC*D*c", "dsp*", "adsp*", "audio*") for p in glob.glob(f"{dev}/{pat}"))
+
+
 def touch_device() -> bool:
     import glob
     return bool(glob.glob("/dev/input/by-id/*Waveshare*event*"))
@@ -477,10 +484,13 @@ async def self_check(display, lights) -> dict:
     ph = await power_and_heat()
     f = ph["flags"] or {}
     synced = await clock_synced()
+    mics = microphones()
     checks = {
         "LED strip": (lights.connected, "connected" if lights.connected
                       else "not connected: the LED helper (blockp-leds) isn't running, so lights are preview only"),
         "Audio": (audio_dongle(), "USB audio found" if audio_dongle() else "USB audio dongle not found"),
+        "Microphones": (not mics, "none: audio input is blocked" if not mics
+                        else f"an audio input is available ({', '.join(mics)}). Run deploy.py to block it"),
         "Screen brightness": (bool(display.bus), f"DDC on /dev/i2c-{display.bus}" if display.bus
                               else "no DDC bus found: brightness control won't work"),
         "Touch": (touch_device(), "touch screen found" if touch_device() else "touch screen not found (check the USB cable)"),
