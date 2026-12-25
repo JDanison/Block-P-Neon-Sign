@@ -7,7 +7,9 @@ These are the 315 mm wide parts from December 23, 2026. Don't mix them with olde
 - `Option A`: **the chosen version. Print these.** Every filename ends in `_A`.
 - `Option B`: an unused backup shape. The same 20 files, ending in `_B`.
 
-Don't mix the two. The upper shell, upper cover, upper diffuser, two bottom screen clips and body corner test piece are different shapes in A and B. The other parts are identical. The tables below use the Option A names.
+Don't mix the two.
+
+The codes below (P1 to P18) match the 3D model on the Block P Sign page. Click a part there to see its code. The printed parts themselves aren't marked. The upper shell, upper cover, upper diffuser, two bottom screen clips and body corner test piece are different shapes in A and B. The other parts are identical. The tables below use the Option A names.
 
 Drag the STL files into Bambu Studio. They're already laid flat, and each filename starts with its filament color.
 
@@ -33,27 +35,27 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 
 ## Black filament: `black`
 
-| File | Qty | What it is | Notes |
-|---|---:|---|---|
-| `BLACK_shell_upper_A.stl` | 1 | Top of the sign | Try the speaker mounts first, see above. Left nozzle only. Use a smooth plate for a smooth face |
-| `BLACK_shell_lower_A.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
-| `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Left nozzle only |
-| `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | |
-| `BLACK_speaker_mounts_A.stl` | 1 | 4 speaker feet and 4 caps, in one file | They stand upright and need no supports |
-| `BLACK_screen_clip_top_left_A.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_top_right_A.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_bottom_left_A.stl` | 1 | Screen clip | |
-| `BLACK_screen_clip_bottom_right_A.stl` | 1 | Screen clip | |
-| `BLACK_stem_splice_A.stl` | 1 | Joins the two shell sections | |
-| `BLACK_audio_strap_A.stl` | 1 | Holds the USB audio dongle | |
-| `BLACK_jack_strap_A.stl` | 1 | Holds the DC jack on the lower cover | |
-| `BLACK_pi_bracket_left_A.stl` | 1 | Pi case bracket | |
-| `BLACK_pi_bracket_low_A.stl` | 1 | Pi case bracket | |
-| `BLACK_pi_bracket_high_A.stl` | 1 | Pi case bracket | |
+| Code | File | Qty | What it is | Notes |
+|---|---|---:|---|---|
+| P1 | `BLACK_shell_upper_A.stl` | 1 | Top of the sign | Try the speaker mounts first, see above. Left nozzle only. Use a smooth plate for a smooth face |
+| P2 | `BLACK_shell_lower_A.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
+| P5 | `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Left nozzle only |
+| P6 | `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | |
+| P11, P12 | `BLACK_speaker_mounts_A.stl` | 1 | 4 speaker feet and 4 caps, in one file | They stand upright and need no supports |
+| P7 | `BLACK_screen_clip_top_left_A.stl` | 1 | Screen clip | |
+| P8 | `BLACK_screen_clip_top_right_A.stl` | 1 | Screen clip | |
+| P9 | `BLACK_screen_clip_bottom_left_A.stl` | 1 | Screen clip | |
+| P10 | `BLACK_screen_clip_bottom_right_A.stl` | 1 | Screen clip | |
+| P13 | `BLACK_stem_splice_A.stl` | 1 | Joins the two shell sections | |
+| P14 | `BLACK_audio_strap_A.stl` | 1 | Holds the USB audio dongle | |
+| P15 | `BLACK_jack_strap_A.stl` | 1 | Holds the DC jack on the lower cover | |
+| P16 | `BLACK_pi_bracket_left_A.stl` | 1 | Pi case bracket | |
+| P17 | `BLACK_pi_bracket_low_A.stl` | 1 | Pi case bracket | |
+| P18 | `BLACK_pi_bracket_high_A.stl` | 1 | Pi case bracket | |
 
 ## Translucent white filament: `white`
 
-| File | Qty | What it is | Notes |
-|---|---:|---|---|
-| `WHITE_diffuser_upper_A.stl` | 1 | Glowing outline, upper | Left nozzle only. No supports |
-| `WHITE_diffuser_lower_A.stl` | 1 | Glowing outline, lower | No supports |
+| Code | File | Qty | What it is | Notes |
+|---|---|---:|---|---|
+| P3 | `WHITE_diffuser_upper_A.stl` | 1 | Glowing outline, upper | Left nozzle only. No supports |
+| P4 | `WHITE_diffuser_lower_A.stl` | 1 | Glowing outline, lower | No supports |
