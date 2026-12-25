@@ -4,7 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const PAGES=['sign','explore','build','print','buy','wiring'];
 const OLD={render:'sign',cad:'explore',install:'wiring',steps:'build'};   // names used by links to earlier versions
-let V=null, page='', picked=null, step=0, left=false;
+let V=null, page='', picked=[], several=false, step=0, left=false;   // several: a plain click adds, for touch screens
 
 // Ticks stay in this browser only.
 const KEY='block-p-ticks';
@@ -37,36 +37,66 @@ function drawList(){
   const words=$('find').value.toLowerCase().split(/\s+/).filter(Boolean);
   const html=LIST.map(([title,ids])=>{
     const rows=ids.filter(id=>{const d=describe(id),t=`${d.code} ${d.name} ${d.job} ${d.print?d.print.file:''}`.toLowerCase();return words.every(w=>t.includes(w));});
-    return rows.length?`<h3>${title}</h3>`+rows.map(id=>{const d=describe(id);return `<button data-pick="${esc(id)}" aria-pressed="${!!same(id,picked)}">${chip(d)}<span>${esc(d.name)}</span></button>`;}).join(''):'';
+    return rows.length?`<h3>${title}</h3>`+rows.map(id=>{const d=describe(id);return `<button data-pick="${esc(id)}" aria-pressed="${picked.some(p=>same(p,id))}">${chip(d)}<span>${esc(d.name)}</span></button>`;}).join(''):'';
   }).join('');
   $('list').innerHTML=html||'<p class="note" style="padding:8px">Nothing matches. Try a shorter word, such as "clip" or "HDMI".</p>';
 }
 function drawCard(){
   const out=V&&(V.state.hidden.size||V.state.solo), back=out?'<button data-act="unhide">Show everything</button>':'';
-  if(!picked){
-    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
+  if(!picked.length){
+    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
     return;
   }
-  const d=describe(picked), p=d.print, seen=V&&V.visible(picked);
-  $('card').innerHTML=`<div class="head">${chip(d)}<h2>${esc(d.name)}</h2></div><p>${esc(d.job)}</p>`
-    +(p?`<p class="note">${p.size.includes('×')?p.size+' mm':p.size}. File: <code>${p.file}</code></p>`:'')
-    +(V&&!seen?'<p class="note">It is hidden in this view.</p>':'')
-    +`<div class="row">${V&&seen?'<button data-act="focus">Zoom to it</button>':''}${V&&!seen?'<button data-act="reveal">Show it</button>':''}${V&&seen&&!V.state.solo?'<button data-act="solo">Show alone</button>':''}${V&&seen?'<button data-act="hide">Hide</button>':''}`
-    +`${p?`<button data-act="print">See print file</button>`:d.buy?'<button data-act="buy">Buy it</button>':''}${back}<button data-act="clear">Clear</button></div>`;
+  const many=picked.length>1, it=many?'them':'it', d=describe(picked[0]), p=d.print;
+  const seen=V?picked.filter(V.visible).length:0, lost=V?picked.length-seen:0;
+  $('card').innerHTML=(many
+    ?`<h2>${picked.length} selected</h2><div class="chips" role="group" aria-label="Selected parts">${picked.map(id=>{const d=describe(id);return `<button data-drop="${esc(id)}" aria-label="Remove ${esc(d.name)}">${chip(d)}<span>${esc(d.name)}</span><span aria-hidden="true">×</span></button>`;}).join('')}</div>`
+    :`<div class="head">${chip(d)}<h2>${esc(d.name)}</h2></div><p>${esc(d.job)}</p>`+(p?`<p class="note">${p.size.includes('×')?p.size+' mm':p.size}. File: <code>${p.file}</code></p>`:''))
+    +(lost?`<p class="note">${many?lost+' hidden in this view.':'It is hidden in this view.'}</p>`:'')
+    +`<div class="row">${seen?`<button data-act="focus">Zoom to ${it}</button>`:''}${lost?`<button data-act="reveal">Show ${it}</button>`:''}${seen?`<button data-act="solo">Show alone</button><button data-act="hide">Hide</button>`:''}`
+    +`${many?'':p?'<button data-act="print">See print file</button>':d.buy?'<button data-act="buy">Buy it</button>':''}<button data-act="several" aria-pressed="${several}">Pick several</button>${back}<button data-act="clear">Clear</button></div>`;
 }
+// One label on the model for each picked part.
+let tags=[];
 function label(ids){
-  const d=ids.length===1&&describe(ids[0]);
-  $('tag').textContent=d?(d.kind==='wire'?d.name:`${d.code}  ${d.name}`):'';
+  $('tags').replaceChildren(); tags=ids.map(id=>{
+    const el=document.createElement('div'), d=id==='person'?null:describe(id);
+    el.className='tag'; el.textContent=!d?`5'10" person`:d.kind==='wire'?d.name:`${d.code}  ${d.name}`;
+    $('tags').append(el); return {id,el,w:el.offsetWidth,h:el.offsetHeight};
+  });
 }
-function figure(){const on=V.state.scene==='person';$('tag').textContent=on?`5'10" person`:'';V.pinPerson(on);}
-function pick(id,{point,reveal,quiet}={}){
+function placeTags(spots){
+  const [l,r,top,bottom]=edges(), W=$('stage').clientWidth-r, H=$('stage').clientHeight-bottom, used=[];   // clear of the controls
+  for(const t of tags){
+    const s=spots.find(s=>s.id===t.id); let show=!!s&&s.seen, x, y;
+    if(show){
+      x=Math.max(l+6,Math.min(W-t.w-6,s.x+14)); y=Math.max(top+6,Math.min(H-t.h-6,s.y-t.h-10));
+      // Slide past labels already placed: down first, then up. With no room left, the blue highlight has to do.
+      const free=y=>y>=top+6&&y+t.h<=H-6&&!used.some(u=>x<u.x+u.w+4&&u.x<x+t.w+4&&y<u.y+u.h+4&&u.y<y+t.h+4);
+      const near=[0,1,-1,2,-2,3,-3,4,-4].map(n=>y+n*(t.h+4)).find(free);
+      show=near!==undefined; y=near;
+    }
+    t.el.style.visibility=show?'visible':'hidden';
+    if(show){t.el.style.transform=`translate(${x}px,${y}px)`;used.push({x,y,w:t.w,h:t.h});}
+  }
+}
+function figure(){const on=V.state.scene==='person';label(on?['person']:[]);V.pinPerson(on);}
+// more: add this one to the others, or take it out again.
+function pick(id,{point,reveal,more}={}){
   if(id&&!id.startsWith('wire:')&&!INFO[id]) id=null;
-  picked=id;
-  if(V){if(id&&reveal)V.reveal(id);V.mark(id?[id]:[],point);syncLayers();}
-  label(id?[id]:[]);
-  qa('[data-pick]',$('list')).forEach(b=>b.setAttribute('aria-pressed',String(!!same(b.dataset.pick,id))));
+  if(!id&&more) return;   // a near miss should not lose the selection
+  const had=id&&picked.some(p=>same(p,id));
+  picked=!id?[]:!more?[id]:had?picked.filter(p=>!same(p,id)):[...picked,id];
+  if(!id) several=false;
+  const added=id&&!(more&&had);
+  if(V&&added&&reveal) V.reveal(id,more);
+  showPicked(added?point:null);
+  if(added&&point) $('panel').scrollTop=0;   // a click on the model brings its card into view
+}
+function showPicked(point){
+  label(picked); if(V){V.mark(picked,point);syncLayers();}
+  qa('[data-pick]',$('list')).forEach(b=>b.setAttribute('aria-pressed',String(picked.some(p=>same(p,b.dataset.pick)))));
   drawCard();
-  if(id&&!quiet){const b=qa('#list [aria-pressed=true]')[0];if(b&&point)b.scrollIntoView({block:'nearest'});if(point&&innerWidth<=820)$('panel').scrollTop=0;}
 }
 function syncLayers(){
   if(!V) return;
@@ -129,7 +159,7 @@ function show(name){
   if(!V) return;
   V.enter(studio?name:null,edges());
   if(was===name) return;
-  if(name==='explore'){V.mark(picked?[picked]:[]);label(picked?[picked]:[]);drawCard();}
+  if(name==='explore') showPicked();
   else if(name==='build'){V.mark(shownParts);label(shownParts);V.step(step,true);}
   else if(name==='sign'){V.mark([]);figure();}
 }
@@ -144,7 +174,7 @@ function route(){
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
 }
-function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus(id);}
+function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}
 
 // Print page.
@@ -204,17 +234,21 @@ function syncSign(){
   $('leds').setAttribute('aria-pressed',String(s.ledOn)); $('leds').textContent=s.ledOn?'LEDs lit':'LEDs off';
 }
 const ACTS={
-  focus:()=>V.focus(picked), reveal:()=>pick(picked,{reveal:true}), clear:()=>pick(null),
+  focus:()=>V.focus(picked), reveal(){picked.forEach(id=>V.reveal(id,true));showPicked();}, several(){several=!several;drawCard();}, clear:()=>pick(null),
   hide(){V.hide(picked);pick(null);}, solo(){V.solo(picked);drawCard();}, unhide(){V.unhide();drawCard();},
-  print:()=>jump('print','p-'+describe(picked).print.codes[0]),
-  buy(){left=false;drawBuys();jump('buy','b-'+describe(picked).buy.id);},
+  print:()=>jump('print','p-'+describe(picked[0]).print.codes[0]),
+  buy(){left=false;drawBuys();jump('buy','b-'+describe(picked[0]).buy.id);},
   replay(){if(V)V.step(step);},
 };
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[href^="#"]'); if(!b) return;
   const d=b.dataset;
   if(b.tagName==='A'){e.preventDefault();const h=b.hash.slice(1);setHash(h==='build'?'build-'+(step+1):h);show(h);}
-  else if(d.pick!==undefined) pick(same(d.pick,picked)?null:d.pick,{reveal:true});
+  else if(d.pick!==undefined){
+    const more=several||e.ctrlKey||e.metaKey||e.shiftKey, only=picked.length===1&&same(d.pick,picked[0]);
+    pick(only&&!more?null:d.pick,{reveal:true,more});
+  }
+  else if(d.drop) pick(d.drop,{more:true});
   else if(d.act) ACTS[d.act]();
   else if(d.view) setView(d.view);
   else if(d.zoom&&V) d.zoom==='home'?V.home():V.zoomBy(d.zoom==='in'?.8:1.25);
@@ -264,22 +298,18 @@ function start(was={}){
   if(Number.isInteger(was.step)&&was.step>=0&&was.step<STEPS.length) step=was.step;
   drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign(); press(qa('[data-view]'),b=>b.dataset.view==='front');
   if(PAGES.includes(was.page)) show(was.page); else route();
-  if(typeof was.picked==='string'&&(INFO[was.picked]||ROUTES.includes(was.picked.slice(5)))) pick(was.picked);
+  for(const id of [was.picked].flat()) if(typeof id==='string'&&(INFO[id]||id.startsWith('wire:')&&ROUTES.includes(id.slice(5)))&&!picked.some(p=>same(p,id))) pick(id,{more:true});
 }
 if(hot&&hot.ready) hot.ready(d=>start(d||{})); else start(hot&&hot.data||{});
 
 createViewer($('stage'),{
-  pick:(id,point)=>{if(page==='build'){if(id&&INFO[id]){shownParts=[id];V.mark([id],point);label([id]);press(qa('[data-show]'),b=>same(b.dataset.show,id));}else if(!id){shownParts=[];V.mark([]);label([]);press(qa('[data-show]'),()=>false);}else{shownParts=[];V.mark([id],point);label([id]);}}else pick(id,{point});},
-  tag(x,y,on){
-    const t=$('tag'); t.hidden=!on||!t.textContent; if(t.hidden) return;
-    const s=$('stage'), w=t.offsetWidth, h=t.offsetHeight;
-    t.style.transform=`translate(${Math.max(6,Math.min(s.clientWidth-w-6,x+14))}px,${Math.max(6,Math.min(s.clientHeight-h-6,y-h-10))}px)`;
-  },
+  pick:(id,point,more)=>{if(page==='build'){if(id&&INFO[id]){shownParts=[id];V.mark([id],point);label([id]);press(qa('[data-show]'),b=>same(b.dataset.show,id));}else if(!id){shownParts=[];V.mark([]);label([]);press(qa('[data-show]'),()=>false);}else{shownParts=[];V.mark([id],point);label([id]);}}else pick(id,{point,more:more||several});},
+  tags:placeTags,
 }).then(v=>{
   V=v; $('fail').remove();
   const go=page; page='';
   if(VIEWS[location.hash.slice(1)]) setView(location.hash.slice(1));
-  show(go); if(picked) pick(picked,{reveal:true}); syncSign(); syncLayers();
+  show(go); picked.forEach(id=>V.reveal(id,true)); if(page==='explore') showPicked(); syncSign(); syncLayers();
   window.blockP=v;   // for checks from the browser console
 }).catch(e=>{
   $('fail').textContent='The 3D view could not start in this browser. The part list, build steps and other pages still work.';

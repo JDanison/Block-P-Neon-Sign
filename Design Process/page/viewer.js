@@ -22,7 +22,7 @@ const PERSON_X=-600, FOOT_HEIGHT=1300;   // mm: where the 5'10" figure stands, a
 const routeOf=w=>w.name.startsWith('LED corner')?'LED corners':w.name;
 const bytes=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer;
 
-// host: the element to draw in. on: callbacks {pick(id|null), tag(x,y,visible)}.
+// host: the element to draw in. on: callbacks {pick(id|null, point, more), tags([{id,x,y,seen}])}.
 async function createViewer(host,on){
   const THREE=await import('three');
   const add='three/addons/';
@@ -139,7 +139,7 @@ async function createViewer(host,on){
         const from=step.from&&step.from[n]||[0,0,0], left=1-k;
         place(m,it.base,from[0]*left,from[1]*left,from[2]*left+(step.hold&&hold.includes(n)?-170:0));
       }else{
-        m.visible=S.shown[it.group]&&!S.hidden.has(codeOf(n))&&(!S.solo||S.solo===codeOf(n));
+        m.visible=S.shown[it.group]&&!S.hidden.has(codeOf(n))&&(!S.solo||S.solo.has(codeOf(n)));
         place(m,it.base,...it.off.map(v=>v*S.explode));
       }
     }
@@ -147,7 +147,7 @@ async function createViewer(host,on){
     for(const [route,list] of all) for(const m of list){
       const onCover=inner.includes(route);
       m.visible=build?(open.has('*')||open.has(route))&&(!step.only||onCover)
-        :!sign&&S.explode<.02&&!S.hidden.has(route)&&(S.solo?S.solo===route:S.shown.wires);
+        :!sign&&S.explode<.02&&!S.hidden.has(route)&&(S.solo?S.solo.has(route):S.shown.wires);
       m.position.z=build&&step.hold&&onCover?-170:0;
     }
     need();
@@ -218,25 +218,28 @@ async function createViewer(host,on){
 
   // Picking. The blue overlay shows through whatever is in front of it.
   const glow=new THREE.MeshBasicMaterial({color:0x2fc4ff,transparent:true,opacity:.6,depthTest:false,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:clips});
-  let marks=[], pin=null;
+  let marks=[], pins=[];
+  const keyOf=id=>id.startsWith('wire:')?id.slice(5):codeOf(id);
   const meshesOf=id=>id.startsWith('wire:')?wires[id.slice(5)]:items.filter(i=>!i.picture&&codeOf(i.name)===codeOf(id)).map(i=>i.mesh);
+  // point: where the last of the ids was clicked. Its label sits there.
   function mark(ids,point){
-    marks.forEach(m=>m.removeFromParent()); marks=[]; pin=null;
-    for(const mesh of ids.flatMap(meshesOf)){const m=new THREE.Mesh(mesh.geometry,glow);m.renderOrder=10;mesh.add(m);marks.push(m);}
-    if(marks.length&&ids.length===1){
-      const mesh=marks[0].parent;
-      if(point) pin={mesh,at:mesh.worldToLocal(point.clone())};
-      else{   // the corner nearest the part's middle, so the label always touches the part
-        mesh.geometry.computeBoundingBox();
-        const mid=mesh.geometry.boundingBox.getCenter(new V3()), pos=mesh.geometry.attributes.position, v=new V3(), best=new V3(); let near=1/0;
-        for(let i=0;i<pos.count;i++){const d=v.fromBufferAttribute(pos,i).distanceToSquared(mid);if(d<near){near=d;best.copy(v);}}
-        pin={mesh,at:best};
-      }
-    }
+    const old=pins; marks.forEach(m=>m.removeFromParent()); marks=[];
+    pins=ids.map((id,i)=>{
+      const meshes=meshesOf(id), mesh=meshes[0];
+      for(const part of meshes){const m=new THREE.Mesh(part.geometry,glow);m.renderOrder=10;part.add(m);marks.push(m);}
+      if(point&&i===ids.length-1) return {id,mesh,at:mesh.worldToLocal(point.clone())};
+      return old.find(p=>p.id===id)||{id,mesh,at:middle(mesh)};
+    });
     redraw();
   }
-  function zoomTo3d(id){
-    const box=new THREE.Box3(); meshesOf(id).forEach(m=>box.expandByObject(m));
+  function middle(mesh){   // the corner nearest the part's middle, so the label always touches the part
+    mesh.geometry.computeBoundingBox();
+    const mid=mesh.geometry.boundingBox.getCenter(new V3()), pos=mesh.geometry.attributes.position, v=new V3(), best=new V3(); let near=1/0;
+    for(let i=0;i<pos.count;i++){const d=v.fromBufferAttribute(pos,i).distanceToSquared(mid);if(d<near){near=d;best.copy(v);}}
+    return best;
+  }
+  function zoomTo3d(ids){
+    const box=new THREE.Box3(); ids.flatMap(meshesOf).filter(m=>m.visible).forEach(m=>box.expandByObject(m));
     const mid=box.getCenter(new V3()), r=box.getSize(new V3()).length()/2;
     moved=true;
     fly(camera.position.clone().sub(controls.target).toArray(),Math.max(110,r*4.2*Math.max(1,.86/free)/tall),mid.toArray());
@@ -250,9 +253,10 @@ async function createViewer(host,on){
     ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2),camera);
     const targets=[...items.map(i=>i.mesh),...Object.values(wires).flat()].filter(m=>m.visible);
     const hit=ray.intersectObjects(targets,false).find(h=>clip.distanceToPoint(h.point)>=0);   // skip what the cut hides
-    if(!hit){on.pick(null);return;}
+    const more=e.ctrlKey||e.metaKey||e.shiftKey;
+    if(!hit){on.pick(null,null,more);return;}
     const it=items.find(i=>i.mesh===hit.object);
-    on.pick(it?it.name:'wire:'+Object.keys(wires).find(k=>wires[k].includes(hit.object)),hit.point);
+    on.pick(it?it.name:'wire:'+Object.keys(wires).find(k=>wires[k].includes(hit.object)),hit.point,more);
   });
 
   const spot=new V3();
@@ -268,8 +272,10 @@ async function createViewer(host,on){
     if(!dirty) return;
     dirty=false;
     if(S.mode==='sign') composer.render(); else renderer.render(scene,camera);
-    if(pin){pin.mesh.localToWorld(spot.copy(pin.at)).project(camera);on.tag((spot.x+1)/2*host.clientWidth,(1-spot.y)/2*host.clientHeight,pin.mesh.visible&&spot.z<1);}
-    else on.tag(0,0,false);
+    on.tags(pins.map(({id,mesh,at})=>{
+      mesh.localToWorld(spot.copy(at)).project(camera);
+      return {id,x:(spot.x+1)/2*host.clientWidth,y:(1-spot.y)/2*host.clientHeight,seen:mesh.visible&&spot.z<1};
+    }));
   }
   canvas.addEventListener('webglcontextrestored',need);
 
@@ -296,18 +302,18 @@ async function createViewer(host,on){
     group(id,show){S.shown[id]=show;apply();},
     explode(v){S.explode=v;apply();},
     cut(t){S.cut=t;clip.constant=t>=.999?FAR:t*(D+2)-D/2;need();},
-    hide(id){S.hidden.add(id.startsWith('wire:')?id.slice(5):codeOf(id));apply();},
-    solo(id){S.solo=id&&(id.startsWith('wire:')?id.slice(5):codeOf(id));apply();},
+    hide(ids){ids.forEach(id=>S.hidden.add(keyOf(id)));apply();},
+    solo(ids){S.solo=new Set(ids.map(keyOf));apply();},
     unhide(){S.hidden.clear();S.solo=null;apply();},
-    reveal(id){   // make sure a part picked from a list can be seen
-      const wire=id.startsWith('wire:'), k=wire?id.slice(5):codeOf(id);
-      S.hidden.delete(k); if(S.solo&&S.solo!==k) S.solo=null;
+    reveal(id,more){   // make sure a part picked from a list can be seen, beside the others if more
+      const wire=id.startsWith('wire:'), k=keyOf(id);
+      S.hidden.delete(k); if(S.solo&&!S.solo.has(k)){if(more)S.solo.add(k);else S.solo=null;}
       if(wire){S.shown.wires=true;S.explode=0;}else S.shown[items.find(i=>i.name===id).group]=true;
       apply();
     },
     step(i,instant){S.step=i;S.t=instant||still?1:0;moved=false;apply();frame(instant);},
     visible:id=>meshesOf(id).some(m=>m.visible),
-    mark, pinPerson(on){pin=on?{mesh:person,at:new V3(60,1770,0)}:null;redraw();}, focus:zoomTo3d, zoomBy, home(){moved=false;frame();},
+    mark, pinPerson(on){pins=on?[{id:'person',mesh:person,at:new V3(60,1770,0)}]:[];redraw();}, focus:zoomTo3d, zoomBy, home(){moved=false;frame();},
     state:S, camera, settled:()=>!goal.on&&zoomTo===null&&!dirty&&S.t>=1&&S.glow>=1,
     // Small pictures of printed parts, drawn once by a renderer that is then thrown away.
     pictures(list){

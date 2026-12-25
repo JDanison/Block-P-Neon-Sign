@@ -26,7 +26,7 @@ let ledTick = 0;
 let ws, wsReady = false;
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
-  ws.onopen = () => { wsReady = true; watching = false; syncLightWatch(); setConn(); };
+  ws.onopen = () => { wsReady = true; watching = menuTold = false; syncLightWatch(); setConn(); };
   const me = ws;
   ws.onclose = () => { if (ws !== me) return; wsReady = false; setConn(); setTimeout(connect, 1500); };
   ws.binaryType = 'arraybuffer';
@@ -50,7 +50,10 @@ const cmd = (type, extra = {}) => send({ type: 'cmd', cmd: { type, ...extra } })
 // The sign's screen asks for the full preview rate ("fast") whenever no video is showing: the
 // throttling only exists to protect video frames under the menu.
 let watching = false, watchFast = null;
+let menuTold = false;
 function syncLightWatch() {
+  // The server puts off background work while someone is using the sign's menu
+  if (SCREEN && isOpen() !== menuTold) send({ type: 'menu', open: menuTold = isOpen() });
   const want = isOpen() && (app.view === 'home' || app.view === 'lights');
   const fast = !SCREEN || !videoBusy();
   if (want !== watching || (want && fast !== watchFast) || !wsReady) {
