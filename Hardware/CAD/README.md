@@ -41,7 +41,7 @@ python -m venv .venv
 .venv/Scripts/python "../../Design Process/build_combined.py"
 ```
 
-The last line rebuilds `Design Process/block-p-sign.html`, the three-tab page that holds the renders, CAD, parts list and wiring in one link. Republish it after rebuilding.
+The last line rebuilds `Design Process/block-p-sign.html`, the one page that holds the render, 3D model, build guide, print and shopping lists, and wiring. Its text is in `Design Process/page`. If a part is added or renamed, the build stops and asks for its name in `model-data.js`. Republish the page after rebuilding.
 
 ### Option B, an unused backup shape
 

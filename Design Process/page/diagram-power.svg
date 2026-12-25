@@ -1,0 +1,66 @@
+<svg viewBox="0 0 1000 540" role="img" aria-label="Wiring diagram. A 12 volt adapter feeds the DC jack in the foot and then the buck converter. The converter's 5 volt output goes to a soldered junction. From there, USB-C pigtails power the screen and the Pi, a lead powers the level shifter board, and a fused branch powers both ends of the LED strip. The Pi sends GPIO 18 and ground to the level shifter board, which sends 5 volt data to the strip's data input. The Pi connects to the screen by HDMI and touch USB, and to the audio board by USB.">
+        <defs>
+          <marker id="r" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f0645a"/></marker>
+          <marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#f2a33a"/></marker>
+          <marker id="g" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6fd08c"/></marker>
+          <marker id="b" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#5fa8f5"/></marker>
+          <marker id="w" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a8a29a"/></marker>
+        </defs>
+        <rect x="140" y="12" width="852" height="516" fill="none" stroke="#cfb991" stroke-dasharray="7 6"/>
+        <text x="156" y="36" class="t" style="fill:#cfb991">Inside the sign</text>
+        <g transform="translate(156,52)">
+          <path d="M0 8H30" stroke="#f2a33a" stroke-width="3"/><text x="38" y="13" class="s">12V</text>
+          <path d="M84 8H114" stroke="#f0645a" stroke-width="3"/><text x="122" y="13" class="s">5V</text>
+          <path d="M162 8H192" stroke="#6fd08c" stroke-width="3"/><text x="200" y="13" class="s">LED data</text>
+          <path d="M272 8H302" stroke="#5fa8f5" stroke-width="2"/><text x="310" y="13" class="s">HDMI, USB, audio</text>
+          <path d="M422 8H452" stroke="#a8a29a" stroke-width="2"/><text x="460" y="13" class="s">ground</text>
+        </g>
+        <text x="156" y="94" class="s">Every 12V and 5V line also has a matching ground wire.</text>
+        <text x="156" y="110" class="s">Those are left out for clarity.</text>
+
+        <rect class="box" x="10" y="130" width="110" height="70"/><text x="22" y="158" class="t">12V 5A</text><text x="22" y="178" class="s">wall adapter</text>
+        <rect class="box" x="160" y="130" width="120" height="70"/><text x="172" y="156" class="t">DC jack</text><text x="172" y="174" class="s">screw terminal,</text><text x="172" y="190" class="s">in the foot</text>
+        <rect class="box" x="320" y="120" width="150" height="90"/><text x="332" y="148" class="t">Buck converter</text><text x="332" y="168" class="s">12V in, 5V out</text><text x="332" y="186" class="s">10A rated</text>
+        <rect class="box" x="530" y="130" width="120" height="70"/><text x="542" y="158" class="t">5V junction</text><text x="542" y="178" class="s">soldered</text>
+        <path d="M120 165H158" stroke="#f2a33a" stroke-width="3" marker-end="url(#a)" fill="none"/>
+        <path d="M280 165H318" stroke="#f2a33a" stroke-width="3" marker-end="url(#a)" fill="none"/>
+        <path d="M470 165H528" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+
+        <rect class="box" x="700" y="60" width="100" height="56" stroke-dasharray="5 4"/><text x="712" y="84" class="t">Fuse</text><text x="712" y="102" class="s">5A, optional</text>
+        <path d="M650 150H675V88H698" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <text x="682" y="134" class="s">LED power</text>
+        <path d="M800 88H848" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <path d="M830 88V28H984V228H972" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <circle cx="830" cy="88" r="4" fill="#f0645a"/>
+        <text x="846" y="22" class="s">5V feeds both ends</text>
+
+        <rect class="box" x="850" y="40" width="120" height="132"/>
+        <text x="862" y="64" class="t">LED strip</text><text x="862" y="84" class="s">START end</text><text x="862" y="104" class="s">1000 µF cap</text><text x="862" y="122" class="s">across 5V, GND</text><text x="862" y="162" class="s">DIN (data in)</text>
+        <rect class="box" x="850" y="200" width="120" height="56"/><text x="862" y="224" class="t">LED strip</text><text x="862" y="244" class="s">FAR end</text>
+
+        <rect class="box" x="150" y="300" width="150" height="90"/><text x="162" y="326" class="t">8" screen</text><text x="162" y="346" class="s">USB-C power</text><text x="162" y="366" class="s">HDMI, touch USB</text>
+        <path d="M555 200V230H225V298" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <text x="300" y="224" class="s">USB-C pigtail</text>
+
+        <rect class="box" x="330" y="300" width="200" height="120"/>
+        <text x="342" y="326" class="t">Raspberry Pi 4B</text><text x="342" y="346" class="s">USB-C power in</text><text x="342" y="366" class="s">GPIO 18 (pin 12), data</text><text x="342" y="386" class="s">GND (pin 6)</text><text x="342" y="406" class="s">micro-HDMI 0, USB</text>
+        <path d="M590 200V252H430V298" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <text x="440" y="246" class="s">USB-C pigtail</text>
+        <path d="M330 330H302" stroke="#5fa8f5" stroke-width="2" marker-end="url(#b)" fill="none"/>
+        <path d="M330 360H302" stroke="#5fa8f5" stroke-width="2" marker-end="url(#b)" fill="none"/>
+
+        <rect class="box" x="620" y="300" width="220" height="110" style="stroke:#6fd08c"/>
+        <text x="632" y="326" class="t">Level shifter board</text><text x="632" y="346" class="s">74AHCT125 and 330Ω</text><text x="632" y="366" class="s">on perfboard, 5V powered</text><text x="632" y="390" class="s">Detail below</text>
+        <path d="M635 200V298" stroke="#f0645a" stroke-width="3" marker-end="url(#r)" fill="none"/>
+        <path d="M530 345H618" stroke="#6fd08c" stroke-width="3" marker-end="url(#g)" fill="none"/>
+        <text x="540" y="338" class="s">GPIO 18</text>
+        <path d="M530 390H618" stroke="#a8a29a" stroke-width="2" marker-end="url(#w)" fill="none"/>
+        <text x="540" y="383" class="s">ground</text>
+        <path d="M800 300V158H848" stroke="#6fd08c" stroke-width="3" marker-end="url(#g)" fill="none"/>
+        <text x="806" y="282" class="s">data</text>
+
+        <rect class="box" x="330" y="460" width="200" height="56"/><text x="342" y="484" class="t">USB audio board</text><text x="342" y="504" class="s">USB from Pi</text>
+        <rect class="box" x="580" y="460" width="150" height="56"/><text x="592" y="484" class="t">Two speakers</text><text x="592" y="504" class="s">left and right</text>
+        <path d="M430 420V458" stroke="#5fa8f5" stroke-width="2" marker-end="url(#b)" fill="none"/>
+        <path d="M530 488H578" stroke="#5fa8f5" stroke-width="2" marker-end="url(#b)" fill="none"/>
+      </svg>

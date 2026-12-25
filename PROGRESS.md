@@ -5,15 +5,10 @@ Last updated: December 23, 2026
 ## Get back to everything
 
 - **Everything in one link:** https://claude.ai/artifact/7JiZs627D4oxsy8ad2iG6d
-  - Three tabs: **Render**, **CAD & BoM** (model, build guide, print list, files, parts list) and **Wiring & install** (wiring diagram, level shifter, bring-up order, cable routes, assembly notes). Add `#cad` or `#install` to the link to open a tab directly.
-  - Rebuild it after either page below changes: `python "Design Process/build_combined.py"` writes `Design Process/block-p-sign.html`, then republish that file.
-  - The two pages below are its sources and still work on their own.
-- **Renders, wiring and parts:** https://claude.ai/artifact/UUrsDX5AFSufHLUw4droVF
-  - This page is private to your account and pinned in your claude.ai sidebar.
-  - In Claude Code, run `/artifacts` to list it. On the web, go to claude.ai/code/artifacts.
-- **Saved copy of that page:** `Design Process/Renders/block-p-renders.html`. Double-click it to open it in a browser. The 3D view needs an internet connection.
-- **CAD viewer:** https://claude.ai/artifact/BhFKYkZ5V4AmjUNsZYKAa3
-  - Saved copy: `Hardware/CAD/block_p_viewer.html`. Use **Build guide** there for the assembly order
+  - Six pages: **Sign** (the glowing render), **Explore** (click any part, layers, cutaway), **Build** (11 steps in 3D), **Print**, **Buy** and **Wiring**. Add `#print`, `#build-4` or `#part-P7` to the link to open one directly. Ticks on the lists are saved only in the browser you tick them in.
+  - Its source is `Design Process/page`. Print status, the shopping list and measurements are in `content.js`. Part names and build steps are in `model-data.js`.
+  - Rebuild it after changing those files or the CAD viewer: `python "Design Process/build_combined.py"` writes `Design Process/block-p-sign.html`, then republish that file.
+- **Older pages:** the [renders and wiring page](https://claude.ai/artifact/UUrsDX5AFSufHLUw4droVF) and [CAD viewer](https://claude.ai/artifact/BhFKYkZ5V4AmjUNsZYKAa3) still open, but their text no longer feeds the page above. Their saved copies are `Design Process/Renders/block-p-renders.html` and `Hardware/CAD/block_p_viewer.html`. The page above takes its 3D model from the second one, so keep it.
 - **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print/Option A` (John chose option A; `Option B` is an unused backup)
 - **Parts list:** `Hardware/BOM.md`
 - **This file:** `PROGRESS.md`, in the project's top folder

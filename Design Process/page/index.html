@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Block P Sign</title>
+<meta name="claude:search" content="Interactive 3D model and build book for a glowing Block P wall sign with a screen inside. Turn the finished sign around, click any part to see its name and job, follow the 11-step 3D build guide, tick off prints and purchases, and read the wiring diagrams. Black and gold night-game look. Also: CAD viewer, assembly guide, bill of materials.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+__STYLE__
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#sign">Block P</a>
+  <nav aria-label="Pages">
+    <a href="#sign">Sign</a><a href="#explore">Explore</a><a href="#build">Build</a><a href="#print">Print</a><a href="#buy">Buy</a><a href="#wiring">Wiring</a>
+  </nav>
+</header>
+<main id="main">
+
+<section id="studio" data-mode="sign" aria-label="3D model">
+  <div id="stage">
+    <div id="fail" role="status">Loading the 3D model…</div>
+    <div id="tag" hidden></div>
+    <div id="views" class="only-explore">
+      <div class="seg" role="group" aria-label="View">
+        <button data-view="front">Front</button><button data-view="back">Back</button><button data-view="inside">Inside</button><button data-view="below">Below</button><button data-view="exploded">Exploded</button>
+      </div>
+      <select id="closeups" aria-label="Close-up view">
+        <option value="">Close-ups</option>
+        <option value="speakers">Speakers</option><option value="dongle">USB dongle</option><option value="pi">Raspberry Pi</option>
+        <option value="leds">LED strip</option><option value="ledpower">LED power</option><option value="screenback">Screen wiring</option>
+      </select>
+    </div>
+    <button id="layers-open" class="only-explore" aria-expanded="false" aria-controls="layers">Layers</button>
+    <div id="layers" class="only-explore" role="group" aria-label="Layers and cutaway" hidden>
+      <div id="groups"></div>
+      <label for="explode"><span>Pull apart</span><input id="explode" type="range" min="0" max="100" value="0"></label>
+      <label for="cut"><span>Cut away the front</span><input id="cut" type="range" min="0" max="100" value="0"></label>
+      <button id="leds" class="switch" aria-pressed="true">LEDs lit</button>
+    </div>
+    <div id="zoom" role="group" aria-label="Zoom">
+      <button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="home">Reset</button>
+    </div>
+  </div>
+
+  <div id="dock" class="only-sign">
+    <div class="seg" role="group" aria-label="Scene"><button data-sign="scene:sign">Sign</button><button data-sign="scene:person">With person</button></div>
+    <div class="seg" role="group" aria-label="Angle"><button data-sign="angle:front">Front</button><button data-sign="angle:side">Side</button><button data-sign="angle:below">Below</button></div>
+    <div class="seg" id="lights" role="group" aria-label="LED color"></div>
+    <div class="seg" role="group" aria-label="Room light"><button data-sign="dim:true">Dim room</button><button data-sign="dim:false">Lit room</button></div>
+    <div class="seg" role="group" aria-label="Print color"><button data-sign="finish:black">Black print</button><button data-sign="finish:white">White print</button></div>
+  </div>
+
+  <aside id="panel">
+    <div class="only-sign" id="pane-sign">
+      <h1>Block P sign</h1>
+      <p>Four years in the Purdue All-American Marching Band, glowing on the wall at true scale.</p>
+      <dl id="facts"></dl>
+      <p class="go"><a class="button gold" href="#explore">Look inside</a><a class="button" href="#build">Build it</a></p>
+    </div>
+    <div class="only-explore" id="pane-explore">
+      <div id="card" role="status"></div>
+      <div id="finder"><label class="sr" for="find">Find a part or wire</label><input id="find" type="search" placeholder="Find a part, code or wire" autocomplete="off"></div>
+      <div id="list"></div>
+    </div>
+    <div class="only-build" id="pane-build">
+      <div id="rail" role="group" aria-label="Steps"></div>
+      <div id="step" aria-live="polite"></div>
+      <div id="stepper"><button id="prev">Back</button><label class="tick"><input type="checkbox" id="step-done"><span>Done</span></label><button id="next" class="gold">Next step</button></div>
+    </div>
+  </aside>
+</section>
+
+<section id="print" class="doc" hidden>
+  <div class="title"><h1>Print</h1><div class="meter" id="print-meter"></div></div>
+  <p class="lead">Use the Option A files in <code>Hardware/CAD/print/Option A</code>. They already lie flat, and every name ends in <code>_A</code>.</p>
+  <div id="prints"></div>
+  <h2>Measure these</h2>
+  <p>These sizes in the CAD are estimates. A ruler photo of each one is enough, and the codes show what it lets you print.</p>
+  <ul id="measure" class="ticks"></ul>
+  <div class="two">
+    <div>
+      <h2>Printing tips</h2>
+      <ul>
+        <li>The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the H2C for supports.</li>
+        <li>Print the upper shell, upper diffuser and upper cover on the left nozzle only.</li>
+        <li>For the smoothest face, print the shells face down on a smooth PEI plate.</li>
+        <li>The whole sign uses up to about 900 g of filament at full infill, so far less at normal settings.</li>
+        <li>The test pieces are in <code>print/Option A/test_pieces</code>: a body corner, a diffuser corner and the screw hole test. The screw hole test is done, and every hole is 2.8 mm.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Files</h2>
+      <p>Everything is in <code>Hardware/CAD</code> in the project folder.</p>
+      <ul>
+        <li><code>print/PRINT_LIST.md</code>: every print file, with notes</li>
+        <li><code>print/Option B</code>: the unused backup shape. Don't mix its <code>_B</code> files with option A</li>
+        <li><code>step</code>: exact CAD files for each part and the full sign</li>
+        <li><code>block_p_assembly_preview.stl</code>: the whole sign, for other 3D viewers</li>
+        <li><code>block_p.py</code>: the model itself, with every size named at the top</li>
+      </ul>
+    </div>
+  </div>
+  <details>
+    <summary>Design change log</summary>
+    <ul>
+      <li><strong>December 24, 2026, holes and gap:</strong> every screw hole is 2.8 mm, from the printed test. The diffuser's front edge sits closer to the body.</li>
+      <li><strong>December 23, 2026, snap-on diffuser:</strong> it clicks on with 26 beads and 17 keys, so there is no glue. The strip rests on the channel floor.</li>
+      <li><strong>Speaker mounts:</strong> 4 printed feet and 4 caps now hold the rear tabs, which brings the sign to 50 screws.</li>
+      <li><strong>Screen clips:</strong> now 33 × 22 × 8 mm, long enough to press on the display itself.</li>
+      <li><strong>Size:</strong> 315 mm wide, down from 322.7, because 320 mm is the most the printer fits. Each marcher is 13.94 mm instead of 14.33. The screen opening is 4.5 mm narrower and the same height.</li>
+      <li><strong>Speakers:</strong> 10 mm apart instead of 16, with new routes for their wires and the USB dongle cable. The front pads leave room for a speaker that runs slightly long.</li>
+      <li><strong>LED channel:</strong> 9 mm deep, down from 13, for the 5 mm strip at 160 LEDs per meter. That gives 200 LEDs in 12 sections, with 4 mm of bare wall at each corner for the jumper pads.</li>
+      <li><strong>DC jack:</strong> the cord's plug enters through an 11 mm hole in the bottom of the foot. The jack sits in a pocket on the lower cover under its own strap.</li>
+      <li><strong>Level shifter power:</strong> a 22 AWG 5V and ground lead runs from the junction, up over the converter, to the board.</li>
+      <li><strong>Cables:</strong> touch is straight USB-A at the Pi and side-angle USB-C at the screen. HDMI keeps straight plugs at both ends.</li>
+      <li><strong>Converter:</strong> the uxcell 5V 10A replaces the out-of-stock KNACRO. It moved 4.5 mm right to clear a screw post.</li>
+    </ul>
+  </details>
+</section>
+
+<section id="buy" class="doc" hidden>
+  <div class="title"><h1>Buy</h1><div class="meter" id="buy-meter"></div></div>
+  <p class="lead">Tick what you have. Only the screen's details come from its maker, so check each listing before you buy.</p>
+  <div class="seg" id="buy-filter" role="group" aria-label="Filter"><button data-left="false">Everything</button><button data-left="true">Still needed</button></div>
+  <div id="buys"></div>
+  <h2>Already yours</h2>
+  <p id="owned"></p>
+</section>
+
+<section id="wiring" class="doc" hidden>
+  <div class="title"><h1>Wiring</h1></div>
+  <div class="jump" role="group" aria-label="Sections">
+    <button data-to="w-power">Overview</button><button data-to="w-shifter">Level shifter</button><button data-to="w-led">LED power</button><button data-to="w-screen">Screen</button><button data-to="w-order">Bring-up</button><button data-to="w-load">Power use</button><button data-to="w-bends">Wire bends</button><button data-to="w-why">Inside the sign</button>
+  </div>
+
+  <h2 id="w-power">One cord in, five 5V branches</h2>
+  <p>The cord brings 12V into the foot. The converter makes 5V, and the 5V junction feeds the Pi, the screen, the level shifter board and both ends of the LED strip on their own wires. The LEDs never draw power through the Pi.</p>
+  <div class="diagram" tabindex="0" role="region" aria-label="Power and signal diagram, scrolls sideways">__POWER__</div>
+
+  <h2 id="w-shifter">Level shifter board</h2>
+  <p>The Pi's GPIO pins put out 3.3V, but the strip wants at least about 3.5V to read a 1 reliably. One gate of the 74AHCT125 takes the 3.3V signal in and sends the same pattern out at 5V. The 330Ω resistor on its output damps ringing on the data wire. The chip's three unused gates are switched off and their inputs grounded, so they can't pick up noise.</p>
+  <div class="diagram" tabindex="0" role="region" aria-label="Level shifter diagram, scrolls sideways">__SHIFTER__</div>
+  <table class="stack">
+    <thead><tr><th>Wire to the board</th><th>From</th><th>To on the chip</th></tr></thead>
+    <tbody>
+      <tr><td>5V</td><td>5V junction</td><td>Pin 14, and the ties on pins 4, 10 and 13</td></tr>
+      <tr><td>Ground</td><td>5V junction ground</td><td>Pin 7, and the ties on pins 1, 5, 9 and 12</td></tr>
+      <tr><td>Data in</td><td>Pi GPIO 18, header pin 12</td><td>Pin 2</td></tr>
+      <tr><td>Data reference</td><td>Pi ground, header pin 6</td><td>Board ground</td></tr>
+      <tr><td>Data out</td><td>Pin 3, then the 330Ω resistor</td><td>Strip DIN at the START end</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Pin 1 is the first gate's enable, and grounding it switches the gate on. GPIO 18 drives the strip using the Pi's PWM hardware, which also runs its 3.5 mm audio jack. That's why sound goes through the USB audio dongle.</p>
+
+  <div class="two">
+    <div>
+      <h2 id="w-led">How the LEDs get power</h2>
+      <p>Power reaches the strip at the inside corner where the stem meets the band under the screen. That corner has two 6 mm wire holes, and the bare wall there stays free of LEDs.</p>
+      <ul>
+        <li><strong>Band side, 5 mm right of the corner:</strong> 5V, ground and data go to the start of the strip, which runs right along the underside of the band.</li>
+        <li><strong>Stem side, 5 mm below the corner:</strong> 5V and ground only go to the far end, after the strip has gone all the way around.</li>
+      </ul>
+      <p class="note">Both ends get power so the far LEDs stay bright. In the 3D model, red is 5V, black is ground, green is data and orange is 12V.</p>
+      <button data-see="ledpower">See it in 3D</button>
+    </div>
+    <div>
+      <h2 id="w-screen">How the screen connects</h2>
+      <p>The panel is 194 × 119 × 5 mm, and 11 mm with its rear board. It sits rotated 180°, so its ports face down toward the Pi.</p>
+      <ul>
+        <li><strong>HDMI:</strong> flat ribbon from the Pi's micro-HDMI port beside the USB-C port (HDMI 0).</li>
+        <li><strong>Power USB-C:</strong> USB-C power lead from the 5V junction.</li>
+        <li><strong>Touch USB-C:</strong> 1 ft cable from the Pi's upper USB 2.0 port, with the side-angle plug at the screen.</li>
+      </ul>
+      <p class="note">The speaker and button headers, audio jack and backlight switch stay unused. The Pi rotates the picture and touch in software.</p>
+      <button data-see="screenback">See it in 3D</button>
+    </div>
+  </div>
+
+  <h2 id="w-order">Bring-up order</h2>
+  <p>Power things up one at a time, so a fault is easy to find.</p>
+  <ol id="bringup" class="ticks"></ol>
+
+  <h2 id="w-load">5.3 amps at 5V with gold LEDs</h2>
+  <p>That is about 2.5A from the 12V adapter, which is rated for 5A.</p>
+  <div id="load"></div>
+  <p class="note">The strip is rated 12W per meter at full white. Gold runs about two thirds of that, roughly 1.9A for 1.3 m. A 12V cord carries about half the current a 5V one would, so it loses far less voltage.</p>
+
+  <h2 id="w-bends">Wire bend check</h2>
+  <p>Every corner in the model is a true arc, built at that cable's minimum bend radius. Route ends leave their connectors straight, then turn.</p>
+  <table class="stack">
+    <thead><tr><th>Route</th><th>Cable</th><th class="n">Minimum</th><th class="n">Tightest</th><th class="n">Length</th><th>Status</th></tr></thead>
+    <tbody id="bends"></tbody>
+  </table>
+  <p class="note" id="bend-note"></p>
+
+  <h2 id="w-why">Inside the sign</h2>
+  <ul class="columns">
+    <li><strong>Power cord:</strong> it enters through the bottom of the foot and hangs straight down the wall.</li>
+    <li><strong>Wires:</strong> they run up the stem, then along a channel above the speakers, behind the screen. Each route is checked as a 3 mm bundle.</li>
+    <li><strong>Speakers:</strong> front tabs sit under pads, and printed feet and caps hold the rear tabs. The grille sits about 9 mm below the speaker face, and the 10 mm gap between the speakers gives their cables room.</li>
+    <li><strong>Raspberry Pi:</strong> the N300 case has no mounting holes underneath, so three brackets hold it from its top spacers, with corner stops around the case. Its fins face the back cover vents.</li>
+    <li><strong>USB dongle:</strong> it has no mounting holes, so a low cradle and screwed strap hold it, with its 4-pin header facing the speakers.</li>
+    <li><strong>LEDs:</strong> the strip stands on edge against the inner wall of a channel 10 mm wide and 9 mm deep, facing out. It rests on the channel floor, with 2 mm to spare in front and about 5.5 mm of air to the diffuser. Each corner keeps 4 mm of bare wall for the jumper pads, and the two power ends keep more so their wires can bend into the pads.</li>
+    <li><strong>Cooling:</strong> cool air enters low, through the bottom of the foot, the stem walls, the underside and the lower right wall. It rises past the electronics and leaves through the top wall and upper side walls, so the airflow doesn't depend on the gap behind the sign.</li>
+    <li><strong>Servicing:</strong> the covers come off with screws, so the wiring stays reachable. The diffusers snap on, and a flat screwdriver in the slot under each one pops them off.</li>
+  </ul>
+</section>
+</main>
+<div id="say" class="sr" role="status"></div>
+<script type="application/json" id="model">__MODEL__</script>
+<script type="module">
+__SCRIPT__
+</script>
+</body>
+</html>
