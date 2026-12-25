@@ -18,12 +18,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP = HERE / "blockp-app"
 CLI = HERE / "Pi Setup" / "blockp"
+SIGNERS = Path.home() / ".blockp" / "signers"
 NO_MIC = HERE / "Pi Setup" / "no-microphone"
 SKIP_DIRS = {"__pycache__", "tests", "font-src", ".pytest_cache"}
 
 REMOTE = r"""
 set -e
 cd ~/blockp
+if [ "$(systemctl show -p ActiveState --value blockp-update 2>/dev/null)" = activating ]; then echo "The sign is installing a change right now. Try again in a few minutes."; exit 1; fi
 # A restart cuts off downloads in progress, so wait for them (up to 10 minutes) unless --force
 if [ "$FORCE" != 1 ]; then
   for i in $(seq 1 120); do
@@ -56,6 +58,9 @@ if ! cmp -s app.new/requirements.txt app/requirements.txt 2>/dev/null; then
   venv/bin/pip install -q -r app.new/requirements.txt
 fi
 
+# Features switched on by a change someone sent stay on. Undoing that change would now skip past this version.
+if [ "$MODE" != rollback ] && [ -f app/change.json ]; then cp app/change.json app.new/; fi
+sudo rm -rf app.previous app.update app.incoming
 rm -rf app.old; [ -d app ] && mv app app.old; mv app.new app; rm -rf app.old
 chmod 755 app/kiosk.sh                                         # belt and braces: the screen needs it
 
@@ -69,6 +74,23 @@ done
 captive=/etc/NetworkManager/dnsmasq-shared.d/blockp.conf       # makes phones open the Wi-Fi setup page by themselves
 if ! cmp -s app/dnsmasq-setup.conf $captive; then
   sudo install -D -m 644 app/dnsmasq-setup.conf $captive && echo "Installed the Wi-Fi setup page's address file"
+fi
+# What installs changes sent as a file (updater.py): its own root-only copy, this sign's ID, and your public keys
+if [ -f app/updater.py ]; then
+  new=0
+  put() { sudo cmp -s "$1" "$2" || { sudo install -D -m "$3" "$1" "$2" && new=1; }; }
+  put app/updater.py /usr/local/lib/blockp/updater.py 755
+  for u in blockp-update.service blockp-update.path blockp-update-boot.service; do put app/$u /etc/systemd/system/$u 644; done
+  if [ ! -s /etc/blockp/sign-id ]; then
+    python3 -c 'import secrets; c="abcdefghjkmnpqrstuvwxyz23456789"; print("-".join("".join(secrets.choice(c) for _ in range(4)) for _ in range(2)))' > incoming/sign-id
+    put incoming/sign-id /etc/blockp/sign-id 644; rm incoming/sign-id
+  fi
+  if [ -f incoming/signers ]; then put incoming/signers /etc/blockp/signers 644; rm incoming/signers; fi
+  sudo install -d -m 755 /var/lib/blockp
+  if [ $new = 1 ]; then
+    sudo systemctl daemon-reload && sudo systemctl enable -q blockp-update-boot.service
+    sudo systemctl enable -q --now blockp-update.path && echo "Installed what takes changes sent as a file. Sign ID: $(cat /etc/blockp/sign-id)"
+  fi
 fi
 if [ -f app/pi-setup/blockp ] && ! cmp -s app/pi-setup/blockp /usr/local/bin/blockp; then
   sudo install -m 755 app/pi-setup/blockp /usr/local/bin/blockp && echo "Updated the blockp command"
@@ -125,19 +147,20 @@ def _add(tar, path, name):
     """Add a file with Linux permissions and line endings set here, not taken from this computer:
     Windows has no executable bit, and kiosk.sh must be executable or the screen stays blank."""
     data = path.read_bytes()
-    if name.endswith((".sh", ".service", ".conf", ".rules", ".json")) or name == "pi-setup/blockp":
+    if name.endswith((".sh", ".service", ".path", ".conf", ".rules", ".json")) or name == "pi-setup/blockp":
         data = data.replace(b"\r\n", b"\n")
     info = tarfile.TarInfo(name)
     info.size, info.mode, info.mtime = len(data), 0o755 if name in EXECUTABLE else 0o644, int(path.stat().st_mtime)
     tar.addfile(info, io.BytesIO(data))
 
 
-def archive() -> bytes:
+def archive(how="gz", keep=lambda rel: True) -> bytes:
+    """The app as a .tar.gz (or .tar.xz), with only the files `keep` says yes to (see send_change.py)."""
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+    with tarfile.open(fileobj=buf, mode=f"w:{how}") as tar:
         for p in sorted(APP.rglob("*")):
             rel = p.relative_to(APP)
-            if any(part in SKIP_DIRS for part in rel.parts) or p.suffix == ".pyc" or not p.is_file():
+            if any(part in SKIP_DIRS for part in rel.parts) or p.suffix == ".pyc" or not p.is_file() or not keep(rel.as_posix()):
                 continue
             _add(tar, p, rel.as_posix())
         _add(tar, CLI, "pi-setup/blockp")
@@ -168,6 +191,8 @@ def main():
         print(f"Copying the app to {a.host} ({len(data) // 1024} KB)...")
         if ssh(a.host, "mkdir -p ~/blockp/incoming && cat > ~/blockp/incoming/app.tgz", data) != 0:
             sys.exit("Couldn't reach the Pi. Is it on, and does 'ssh " + a.host + "' work?")
+        if SIGNERS.exists():                             # public keys only (see send_change.py)
+            ssh(a.host, "cat > ~/blockp/incoming/signers", SIGNERS.read_bytes())
     mode = "rollback" if a.rollback else "deploy"
     sys.exit(ssh(a.host, f"MODE={mode} FORCE={int(a.force)} bash -s", REMOTE.encode()))
 

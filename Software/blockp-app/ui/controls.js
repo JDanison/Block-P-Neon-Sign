@@ -188,6 +188,9 @@ function bind() {
       case 'idlePhone': app.addKind = 'qr-idle'; return go('phone');
       case 'mute': return cmd('mute');
       case 'updateDl': return cmd('update_downloader');
+      case 'undoChange':
+        if (await confirmBox('Undo the last change?', 'The sign goes back to the version from before it. Videos, photos and settings stay.', 'Undo')) cmd('undo_change');
+        return;
       case 'wake': return cmd('sleep', { on: false });
       case 'wifiRefresh': return loadWifi();
       case 'wifiOther': return startJoin(null);
@@ -289,6 +292,21 @@ function bind() {
     } catch { msg.textContent = 'Restore failed. Try again.'; }
   });
 }
+
+// A file with a change for this sign. Settings redraws parts of itself, so this listens on the whole page.
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'changeFile') return;
+  const f = e.target.files[0], say = t => { const m = $('#changeMsg'); if (m) m.textContent = t; };
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 60 * 1048576) return say('That isn’t a file made for this sign');   // the server checks too
+  say('Sending it to the sign…');
+  try {
+    const r = await (await fetch('/api/change', { method: 'POST', body: f })).json();
+    if (r.waiting) waitBox();
+    say(r.ok ? (r.waiting ? `“${r.title}”: ${r.text} Tap Allow on the sign to install it.` : 'Installing…') : r.error);
+  } catch { say('The file didn’t reach the sign. Try again.'); }
+});
 
 // ----- Shuffle: pick which kinds of performance and which seasons to mix -----
 // The picks are saved on the sign, so Shuffle at startup and scheduled shuffles use them too.
