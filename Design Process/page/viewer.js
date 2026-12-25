@@ -123,7 +123,7 @@ async function createViewer(host,on){
   composer.addPass(new RenderPass(scene,camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   // What is on screen now. Everything below reads this and nothing else.
-  const S={mode:'',view:'front',scene:'sign',angle:'front',shown:{},hidden:new Set(),solo:null,explode:0,cut:1,led:'gold',ledOn:true,dim:true,finish:'black',step:0,t:1,glow:1};
+  const S={mode:'',view:'front',scene:'sign',angle:'front',shown:{},hidden:new Set(),solo:null,explode:0,cut:1,led:'gold',ledOn:true,dim:true,step:0,t:1,glow:1};
   const place=(m,b,x=0,y=0,z=0)=>m.position.set(b[0]+x,b[1]+y,b[2]+z);
   const codeOf=n=>INFO[n]?INFO[n][0]:n;
 
@@ -162,7 +162,7 @@ async function createViewer(host,on){
     if(gold){mat.diffuser.emissive.set(0xff9a18);mat.led.emissive.set(0xffa030);}
     else for(const m of [mat.diffuser,mat.led]) m.emissive.setRGB(...rgb.map(v=>v/top));
     for(const it of items) if(it.kind==='diffuser') it.mesh.material=sign&&lit?neon:mat.diffuser;
-    mat.body.color.set(!sign?0x34343a:S.finish==='white'?0xece8e0:0x1b1a1a);
+    mat.body.color.set(sign?0x1b1a1a:0x34343a);
     ambient.intensity=S.dim?.14:1.1; lamp.intensity=S.dim?.35:1.6; bloom.strength=S.dim?.5:.25;
     scene.background=sign?(S.dim?night:evening):null;
     redraw();

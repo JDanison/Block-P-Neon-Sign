@@ -44,10 +44,10 @@ __STYLE__
     <button id="layers-open" class="only-explore" aria-expanded="false" aria-controls="layers">Layers</button>
     <div id="layers" class="only-explore" role="group" aria-label="Layers and cutaway" hidden>
       <div id="groups"></div>
-      <label for="explode"><span>Pull apart</span><input id="explode" type="range" min="0" max="100" value="0"></label>
       <label for="cut"><span>Cut away the front</span><input id="cut" type="range" min="0" max="100" value="0"></label>
       <button id="leds" class="switch" aria-pressed="true">LEDs lit</button>
     </div>
+    <label id="pull" class="only-explore" for="explode"><span>Explode</span><input id="explode" type="range" min="0" max="100" value="0"></label>
     <div id="zoom" role="group" aria-label="Zoom">
       <button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="home">Reset</button>
     </div>
@@ -58,7 +58,6 @@ __STYLE__
     <div class="seg" role="group" aria-label="Angle"><button data-sign="angle:front">Front</button><button data-sign="angle:side">Side</button><button data-sign="angle:below">Below</button></div>
     <div class="seg" id="lights" role="group" aria-label="LED color"></div>
     <div class="seg" role="group" aria-label="Room light"><button data-sign="dim:true">Dim room</button><button data-sign="dim:false">Lit room</button></div>
-    <div class="seg" role="group" aria-label="Print color"><button data-sign="finish:black">Black print</button><button data-sign="finish:white">White print</button></div>
   </div>
 
   <aside id="panel">

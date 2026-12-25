@@ -113,7 +113,7 @@ const scrolls={};
 function edges(){
   const wide=innerWidth>820;
   if(page==='sign') return wide?[$('panel').offsetWidth,0,0,$('dock').offsetHeight]:[0,0,0,0];
-  if(page==='explore') return wide?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,0]:[0,0,50,50];
+  if(page==='explore') return wide?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,56]:[0,0,50,104];
   return [0,0,0,0];
 }
 function show(name){
@@ -202,7 +202,7 @@ $('bends').innerHTML=DATA.wires.filter(w=>routeOf(w)===w.name).map(w=>`<tr><td>$
 }
 
 function syncSign(){
-  const s=V?V.state:{scene:'sign',angle:'front',dim:true,finish:'black',led:'gold',ledOn:true};
+  const s=V?V.state:{scene:'sign',angle:'front',dim:true,led:'gold',ledOn:true};
   press(qa('[data-sign]'),b=>{const [k,v]=b.dataset.sign.split(':');return String(s[k])===v;});
   press(qa('[data-led]'),b=>b.dataset.led===(s.ledOn?s.led:'off'));
   $('leds').setAttribute('aria-pressed',String(s.ledOn)); $('leds').textContent=s.ledOn?'LEDs lit':'LEDs off';
