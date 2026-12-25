@@ -91,7 +91,7 @@ python send_change.py make Sam "Game day look" "Adds a gold button."      # add 
 - **If a key is stolen,** make a new everyday key and send each sign a change signed with the spare: `--key` and `--signers`. Only the spare can change which keys a sign trusts.
 - **Keep it private:** friends' names and sign IDs stay in `.blockp`, and the files go in `Block P changes` in your user folder. None of it belongs in this repository, which is public.
 - **Still to do for gift signs:** the app's own account can change the app's folder and use `sudo`, so the root installer is only as strong as that account. Step 5 of the plan locks both.
-- **Tests:** `tests/test_updater.py` installs into real folders with the real server, and cuts the power before every step of an install and an undo. `tests/test_send_change.py` and `tests/e2e/change.e2e.js` cover making and sending a file.
+- **Tests:** `tests/test_updater.py` installs into real folders with the real server, and cuts the power before every step of an install and an undo. `tests/test_send_change.py` and `tests/e2e/change.e2e.js` cover making and sending a file. `tests/system/changes.py` tries it on a real sign with throwaway keys, including a restart partway through.
 
 ## LED strip (when it's connected)
 
