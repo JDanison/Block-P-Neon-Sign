@@ -143,11 +143,12 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 - **Everyday controls stay open** to anyone on the same Wi-Fi: playback, lights, volume, the library, restart and shutdown. So does downloading a backup or the photos.
 - **Settings only accept values that fit** (`RULES` in `settings.py`), so a garbled message or a hand-edited backup can't save something the app would crash on at every start. A new setting with a fixed set of choices needs a line there.
 - **A script on another computer** that posts to `/api/cmd` has to send an `Origin` header with the sign's address, such as `Origin: http://blockp.local`. Programs on the Pi don't.
+- **No microphone input:** the USB audio dongle has microphones, and every audio input is taken away on the Pi, so no program can record. `deploy.py` installs this; see **No microphone input** in `../Pi Setup/README.md`.
 - **Tests:** `tests/test_guard.py` and `tests/e2e/lockdown.e2e.js` attack a running server, including from a real browser.
 
 ## Health and self-check
 
-- **At startup** the server logs one line per part: LED strip, USB audio, screen brightness control, touch, clock sync, power and temperature. `blockp status` shows the same list, and so does **Settings → System**, so a loose cable after assembly shows up at once.
+- **At startup** the server logs one line per part: LED strip, USB audio, microphones (there should be none), screen brightness control, touch, clock sync, power and temperature. `blockp status` shows the same list, and so does **Settings → System**, so a loose cable after assembly shows up at once.
 - **While running** it checks the Pi's power and heat flags every 30 s. Low voltage (a weak 5V converter or thin wires) or overheating shows a warning on every screen and in the log.
 - **Night schedule after a restart:** if the sign starts inside the night window (say a power blip at 2 AM), it turns the screen back off. It waits up to 2 minutes for the clock to sync first, since the Pi has no clock battery.
 - **Settings backup:** each start keeps a copy of the last settings file that loaded cleanly (`settings.json.bak`). If `settings.json` is ever damaged, the sign moves it to `settings.json.bad` and uses the copy.
