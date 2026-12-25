@@ -9,8 +9,8 @@ ssh, which Windows 10 and later include).
     python deploy.py --host pi@192.168.1.50   if blockp.local doesn't resolve
 
 On the Pi it keeps the last 5 versions in ~/blockp/backups, installs Python packages only when
-requirements.txt changed, installs the service files and the "blockp" command when they changed,
-restarts the server (and the LED helper), checks that it answers, and reloads the screen. If the new
+requirements.txt changed, installs the service files, the "blockp" command and the microphone block
+when they changed, restarts the server (and the LED helper), checks that it answers, and reloads the screen. If the new
 version doesn't start, it puts the old one back by itself."""
 import argparse, io, subprocess, sys, tarfile
 from pathlib import Path
@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP = HERE / "blockp-app"
 CLI = HERE / "Pi Setup" / "blockp"
+NO_MIC = HERE / "Pi Setup" / "no-microphone"
 SKIP_DIRS = {"__pycache__", "tests", "font-src", ".pytest_cache"}
 
 REMOTE = r"""
@@ -73,6 +74,11 @@ if [ -f app/pi-setup/blockp ] && ! cmp -s app/pi-setup/blockp /usr/local/bin/blo
   sudo install -m 755 app/pi-setup/blockp /usr/local/bin/blockp && echo "Updated the blockp command"
 fi
 
+# No microphone input on the sign (rolling back to a version without this file leaves it in place)
+if [ -f app/pi-setup/no-microphone/install.sh ]; then
+  bash app/pi-setup/no-microphone/install.sh || echo "WARNING: the microphone block isn't fully in place. The self-check below says more."
+fi
+
 if venv/bin/python -c "import rpi_ws281x" 2>/dev/null; then
   sudo systemctl enable -q blockp-leds && sudo systemctl restart blockp-leds
 else
@@ -119,7 +125,7 @@ def _add(tar, path, name):
     """Add a file with Linux permissions and line endings set here, not taken from this computer:
     Windows has no executable bit, and kiosk.sh must be executable or the screen stays blank."""
     data = path.read_bytes()
-    if name.endswith((".sh", ".service", ".conf")) or name == "pi-setup/blockp":
+    if name.endswith((".sh", ".service", ".conf", ".rules", ".json")) or name == "pi-setup/blockp":
         data = data.replace(b"\r\n", b"\n")
     info = tarfile.TarInfo(name)
     info.size, info.mode, info.mtime = len(data), 0o755 if name in EXECUTABLE else 0o644, int(path.stat().st_mtime)
@@ -135,6 +141,8 @@ def archive() -> bytes:
                 continue
             _add(tar, p, rel.as_posix())
         _add(tar, CLI, "pi-setup/blockp")
+        for p in sorted(NO_MIC.iterdir()):
+            _add(tar, p, f"pi-setup/no-microphone/{p.name}")
     return buf.getvalue()
 
 

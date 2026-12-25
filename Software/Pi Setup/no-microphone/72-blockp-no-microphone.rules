@@ -1,0 +1,12 @@
+# Block P sign: no microphone input. Goes in /etc/udev/rules.d/ (installed by install.sh)
+#
+# Every audio input on Linux is a "capture" device, /dev/snd/pcmC<card>D<device>c. This removes each one
+# as soon as it appears, at boot or when something is plugged in, so no program can open it. Playback is a
+# separate device ending in "p" and isn't touched. It covers any sound card, not only the sign's USB one.
+#
+# The kernel creates the device as root-only, and it would only be opened up to other programs by
+# 50-udev-default.rules, after which this runs in the same step. So there is no moment when it's usable.
+# The number matters: after 70-uaccess.rules (adds the tag), before 73-seat-late.rules (acts on it).
+ACTION!="remove", SUBSYSTEM=="sound", KERNEL=="pcmC*D*c", OWNER="root", GROUP="root", MODE="0000", TAG-="uaccess", RUN+="/usr/bin/rm -f $devnode"
+# The old-style sound devices (snd-pcm-oss, normally not loaded) record and play through one file
+ACTION!="remove", SUBSYSTEM=="sound", KERNEL=="dsp*|adsp*|audio*", OWNER="root", GROUP="root", MODE="0000", TAG-="uaccess", RUN+="/usr/bin/rm -f $devnode"
