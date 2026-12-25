@@ -36,6 +36,10 @@ The software that runs the sign: playback, the touch-screen menu, lights, bright
 - **LED preview:** frames go out as 600 raw bytes, not JSON. Phones and PCs get 30 fps; the sign's own screen gets 15, with the small preview in the control center redrawn at about 4 fps. Each LED's glow is drawn once per color and reused, which halves the drawing time. Sending runs in the background, so a slow phone can't hold up the strip.
 - **Menu blur:** to keep video smooth under the menu, the blur is 28 px. The layer behind the menu has no tint. Hidden glass elements switch their blur off. Tiles sit on their own compositing layers, and the small LED preview redraws at about 4 fps. Each of these was measured. Together, video drops under 1% of frames with the menu open, and none on the Settings page.
 
+- **Lights that follow the video** (December 25, 2026, 60 s runs of a 720p30 show): Sound and Match screen dropped no frames in 8 runs. A light frame takes 0.27 ms for Sound and 0.39 ms for Match screen, against 0.20 for Solid and 1.06 for Rainbow. The server uses 4 to 7% of one core, against about 8% for Rainbow. One Solid run dropped 5 of about 1,800 frames, shortly after the USB speaker was plugged back in; 8 repeats dropped none.
+- **Video starts:** a few frames drop in the first 3 s, with or without the light maps: 2.0 on average before they were added, 2.5 after (12 starts each, ranging from 0 to 5).
+- **Making light maps:** 5 to 8 s for a show's sound and 65 to 95 s for its colors. It freezes 25 to 110 ms after a video starts and then uses no CPU. The Pi reached 63.7 °C meanwhile, with no throttling.
+
 ## Install or update on the Pi
 
 From your computer, in the `Software` folder:

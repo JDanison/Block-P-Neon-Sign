@@ -98,11 +98,12 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 
 ## Lights that follow the video (December 25, 2026)
 
-Two new light effects, tested on a computer and not yet on the Pi:
+Two new light effects, tested on a computer and measured on the Pi, but not yet seen on the real strip:
 
 - **Sound** follows the video's sound with no microphone, and **Match screen** takes the colors along the edge of the picture
 - Each video is worked out once, while no video is playing. During playback the lights only look the answers up, which costs less than the Rainbow effect
 - In a real browser, the lights changed within about 0.03 s of the picture and the sound in most checks (0.07 s at worst)
+- On the Pi, 8 one-minute runs in the two modes dropped no video frames, and both take less work than Rainbow
 
 ## Next steps
 
