@@ -1,4 +1,6 @@
 // The page around the 3D model: pages, part list, build steps and tick lists.
+// The same limits as in style.css. Small: compact controls on the model. Stacked: the model above the panel, not beside it.
+const SMALL=matchMedia('(max-width:820px),(max-height:500px)'), STACKED=matchMedia('(max-width:480px),(max-width:820px) and (min-height:501px)'), TOUCH=matchMedia('(hover:none)');
 const $=id=>document.getElementById(id), qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -44,7 +46,7 @@ function drawList(){
 function drawCard(){
   const out=V&&(V.state.hidden.size||V.state.solo), back=out?'<button data-act="unhide">Show everything</button>':'';
   if(!picked.length){
-    $('card').innerHTML=`<h2>What is that part?</h2><p>Click or tap anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll or pinch to zoom, right-drag to move.</p><div class="row">${back}</div>`;
+    $('card').innerHTML=`<h2>What is that part?</h2>${TOUCH.matches?`<p>Tap anything on the model, or pick it from the list.</p><p class="note">Drag to turn, pinch to zoom, two fingers to move.</p>`:`<p>Click anything on the model, or pick it from the list. Hold Ctrl to pick several.</p><p class="note">Drag to turn, scroll to zoom, right-drag to move.</p>`}<div class="row">${back}</div>`;
     return;
   }
   const many=picked.length>1, it=many?'them':'it', d=describe(picked[0]), p=d.print;
@@ -103,11 +105,14 @@ function syncLayers(){
   for(const [g] of GROUPS) $('g-'+g).checked=V.state.shown[g];
   $('explode').value=V.state.explode*100; $('cut').value=100-V.state.cut*100;
 }
+function showView(id){
+  press(qa('[data-view]'),b=>b.dataset.view===id);
+  $('closeups').value=[...$('closeups').options].some(o=>o.value===id)?id:'';
+}
 function setView(id){
   if(!V) return;
   V.view(id); syncLayers();
-  press(qa('[data-view]'),b=>b.dataset.view===id);
-  $('closeups').value=[...$('closeups').options].some(o=>o.value===id)?id:'';
+  showView(id);
   drawCard();
 }
 
@@ -141,9 +146,8 @@ function setHash(h){if(location.hash.slice(1)!==h)try{history.replaceState(null,
 const scrolls={};
 // The parts of the stage that floating controls cover: left, right, top, bottom.
 function edges(){
-  const wide=innerWidth>820;
-  if(page==='sign') return wide?[$('panel').offsetWidth,0,0,$('dock').offsetHeight]:[0,0,0,0];
-  if(page==='explore') return wide?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,56]:[0,0,50,104];
+  if(page==='sign') return !STACKED.matches?[$('panel').offsetWidth,0,0,$('dock').offsetHeight]:[0,0,0,0];
+  if(page==='explore') return !SMALL.matches?[0,$('layers').hidden?0:$('layers').offsetWidth+16,50,56]:STACKED.matches?[0,0,44,58]:[0,0,8,58];
   return [0,0,0,0];
 }
 function show(name){
@@ -154,7 +158,7 @@ function show(name){
   if(studio) $('studio').dataset.mode=name;
   for(const p of PAGES.slice(3)) $(p).hidden=p!==name;
   qa('nav a').forEach(a=>a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  $('main').scrollTop=scrolls[name]||0;
+  $('main').scrollTop=scrolls[name]||0; if(was!==name) $('panel').scrollTop=0;
   if(name==='print') drawPictures();
   if(!V) return;
   V.enter(studio?name:null,edges());
@@ -280,8 +284,20 @@ $('find').onkeydown=e=>{if(e.key!=='Enter')return;
   const rows=qa('#list [data-pick]'), q=e.target.value.trim().toLowerCase(), first=rows.find(b=>b.textContent.toLowerCase().includes(q))||rows[0];   // a name beats a mention
   if(first)pick(first.dataset.pick,{reveal:true});};
 function layers(open){$('layers').hidden=!open;$('layers-open').setAttribute('aria-expanded',String(open));}
-$('layers-open').onclick=()=>{layers($('layers').hidden);if(V&&innerWidth>820)V.enter('explore',edges());};
-layers(innerWidth>1100);
+$('layers-open').onclick=()=>{layers($('layers').hidden);if(V&&!SMALL.matches)V.enter('explore',edges());};
+layers(innerWidth>1100&&!SMALL.matches);
+// Full view: on a small screen the model can take the panel's room too.
+function grow(on){$('studio').classList.toggle('grown',on);$('grow').setAttribute('aria-pressed',String(on));if(V&&page==='explore')V.enter(page,edges());}
+$('grow').onclick=()=>grow(!$('studio').classList.contains('grown'));
+// On a small screen the view buttons move into the close-ups dropdown, so the model keeps their room.
+function fitViews(){
+  const list=$('closeups'); qa('.view',list).forEach(o=>o.remove());
+  if(SMALL.matches) list.options[0].after(...qa('[data-view]').map(b=>{const o=new Option(b.textContent,b.dataset.view);o.className='view';return o;}));
+  else grow(false);
+  list.setAttribute('aria-label',SMALL.matches?'View':'Close-up view');
+  showView(V?V.state.view:'front');
+}
+SMALL.addEventListener('change',fitViews); fitViews();
 document.addEventListener('keydown',e=>{
   const field=e.target.closest('input,select,textarea');
   if(e.key==='Escape'&&page==='explore'){if(e.target.id==='find'&&$('find').value)return;pick(null);}
@@ -296,7 +312,7 @@ if(hot&&hot.snapshot) hot.snapshot(()=>({page,step,picked,find:$('find').value})
 function start(was={}){
   if(typeof was.find==='string') $('find').value=was.find;
   if(Number.isInteger(was.step)&&was.step>=0&&was.step<STEPS.length) step=was.step;
-  drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign(); press(qa('[data-view]'),b=>b.dataset.view==='front');
+  drawList(); drawCard(); drawStep(); drawPrints(); drawBuys(); meters(); syncSign();
   if(PAGES.includes(was.page)) show(was.page); else route();
   for(const id of [was.picked].flat()) if(typeof id==='string'&&(INFO[id]||id.startsWith('wire:')&&ROUTES.includes(id.slice(5)))&&!picked.some(p=>same(p,id))) pick(id,{more:true});
 }
