@@ -19,7 +19,7 @@ const PRINTS=[
     {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 139 × 15'},
   ]},
   {title:'Back covers',about:'Black.',files:[
-    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 24',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
+    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 28',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
     {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Shaped around the DC jack.'},
   ]},
   {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[
@@ -59,7 +59,7 @@ const BUY=[
     {id:'converter',name:'uxcell 12V to 5V converter',url:az('B01ENT1PPM'),spec:'10A 50W, potted, 64 × 57 × 22 mm',qty:'1',why:'Turns 12V into a steady 5V beside the parts that use it. Any potted 5V 10A module up to 66 × 60 × 22 mm fits.',also:[['Aweking',az('B06WWBDW31')],['YAXIGE (add a foam pad)',az('B0G2S9VRZQ')],['DROK',az('B00CEP3A0Q')]],show:'Converter'},
     {id:'shifter',name:'SN74AHCT125N, 5 pack',url:az('B08FHD994N'),spec:'3.3V to 5V logic',qty:'1',why:'Raises the Pi data signal to the 5V the strip expects. The rest are spares.',show:'Level shifter parts'},
     {id:'perfboard',name:'PATIKIL perfboard, 24 pack',url:az('B0CBPRBRTT'),spec:'1.2 × 1.2 in',qty:'1',why:'Holds the level shifter circuit.',show:'Level shifter board'},
-    {id:'case',name:'Geekworm N300 heatsink case',url:az('B07X5Y81C6'),spec:'16 mm thick, for Pi 4',qty:'1',why:'Cools the Pi with no fan inside the closed sign.',show:'Pi case top'},
+    {id:'case',name:'Geekworm P122 armor case',url:az('B07VD568FB'),spec:'Aluminum, no fan, for Pi 4',qty:'1',why:'Cools the Pi with no fan inside the closed sign.',show:'Pi case top'},
   ]},
   {group:'Cables',items:[
     {id:'pigtail',name:'Vovucai USB-C power leads, 5 pack',url:az('B0F31YX6XX'),spec:'22 AWG, 5V 3A',qty:'2',why:'One powers the Pi and one powers the screen, straight from the 5V junction. Cut to about 30 cm.'},

@@ -116,21 +116,22 @@ SPK_CHIMNEY = 9.0                        # gap from the grille wall up to the sp
 PI_X, PI_Y = 126.0, 237.0
 PI_L, PI_W, PI_BOARD_T = 85.0, 56.0, 1.4
 PI_HOLE_X, PI_HOLE_Y = (3.5, 61.5), (3.5, 52.5)
-# Geekworm N300 case. Thickness and spacers are published, the rest is from photos.
-CASE_T = 16.0
-CASE_X0, CASE_X1, CASE_Y0, CASE_Y1 = -2.5, 88.0, -2.5, 58.5   # ASSUMED, relative to the board
-CASE_FIN = 5.0
+# Geekworm P122 armor case, which replaced the N300 when that sold out. Geekworm lists no size. The
+# 87 x 56 x 25.5 mm is from sellers of the same style of case: measure the real one before printing the cover.
+CASE_T = 25.5                                                 # ASSUMED
+CASE_X0, CASE_X1, CASE_Y0, CASE_Y1 = -1.0, 86.0, 0.0, 56.0    # ASSUMED, relative to the board
+CASE_FIN = 4.0            # ASSUMED, depth of the fins on both faces
 CASE_PCB_Z = 7.0          # ASSUMED, case bottom to the underside of the board
-CASE_TOP_T = 2.6
-SPACER_H = 5.0            # brass spacers from the kit, added above the top cover
+CASE_TOP_T = 8.0          # ASSUMED, thickness of the top half above the ports
+CASE_CLAMP = 0.3          # the bracket posts stop this far below the case top, so the brackets press on it
 CONV_X, CONV_Y = 41.7, 240.0       # clears the shell's screw post at (33.9, 295) and the Pi's post at x 112
 # 12V to 5V 10A converter. The KNACRO went out of stock, so the corner stops now fit the common
 # potted 10A/50W body (up to 66 x 60 x 22 mm), and any of those modules drops in under the same zip ties.
 # Modeled unit: uxcell 5V 10A 50W (Amazon B01ENT1PPM), 64 x 57 x 22 mm from its listing. The ordered part.
 CONV_L, CONV_W, CONV_T = 66.0, 60.0, 22.0   # pocket inside the corner stops
 CONV_BODY = (64.0, 57.0, 22.0)              # uxcell body. Wire exits are ASSUMED, check the real part
-AUDIO_X, AUDIO_Y = 277.33, 233.0          # low end, at the speaker header
-AUDIO_W, AUDIO_L, AUDIO_T = 23.5, 47.0, 14.6   # body, plus a USB plug. Confirm on yours
+AUDIO_X, AUDIO_Y = 276.83, 230.0          # low end, at the speaker header
+AUDIO_W, AUDIO_L, AUDIO_T = 24.5, 53.0, 14.6   # body, plus a USB plug. From the listing and John's ruler photos, widest reading
 AUDIO_PLUG = 13.0
 PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.5
 # DC jack: the 12V adapter's female 5.5 x 2.1 mm screw-terminal jack, held in a pocket on the
@@ -217,7 +218,7 @@ FOOT_SCREW_Y = BAND_Y + WALL + 4.3
 FOOT_CAP_T = 1.8
 SPK_FEET = [(cx + out * SPK_HOLE_L / 2, out) for cx in SPK_CENTERS for out in (-1, 1)]
 
-AUDIO_STRAP_XS = (AUDIO_X - 6.0, AUDIO_X + AUDIO_W + 5.5)
+AUDIO_STRAP_XS = (AUDIO_X - 5.5, AUDIO_X + AUDIO_W + 5.0)   # 35 mm apart, to match the printed strap
 AUDIO_STRAP_Y = AUDIO_Y + 26.0
 
 CLAMP_XS = (PANEL_X0 - 9.5, PANEL_X1 + 9.5)
@@ -236,7 +237,8 @@ SCREWS_LOWER = [(STEM_X0 + 6, 104), (STEM_X1 - 6, 104), (STEM_X0 + 6, 75), (STEM
 KEYHOLES = [(73.2, H_TOTAL - 21), (269.4, H_TOTAL - 21)]
 PI_Z0 = COVER
 PI_BOARD_Z = PI_Z0 + CASE_PCB_Z + PI_BOARD_T   # top of the board
-PI_BRACKET_Z = PI_Z0 + CASE_T + SPACER_H
+PI_BRACKET_Z = PI_Z0 + CASE_T              # the brackets rest on top of the case
+PI_POST_Z = PI_BRACKET_Z - CASE_CLAMP
 PI_BRACKET_T = 3.0
 PI_HOLES = [(PI_X + x, PI_Y + y) for x in PI_HOLE_X for y in PI_HOLE_Y]
 PI_POSTS = [(PI_X - 9, PI_Y + 3.5), (PI_X - 9, PI_Y + 52.5), (PI_X + 61.5, PI_Y - 9), (PI_X + 61.5, PI_Y + 65)]
@@ -519,7 +521,7 @@ def back_covers():
         cut.append(box(x - 2.5, x + 2.5, y - 6, y + 7, -1, COVER + 1))
         cut.append(cyl(x, y + 7, 5, -1, COVER + 1))
 
-    add += [cyl(x, y, BOSS_D, COVER, PI_BRACKET_Z) for x, y in PI_POSTS]
+    add += [cyl(x, y, BOSS_D, COVER, PI_POST_Z) for x, y in PI_POSTS]
     add.append(cradle(PI_X + CASE_X0 - 0.2, PI_X + CASE_X1 + 0.2, PI_Y + CASE_Y0 - 0.2, PI_Y + CASE_Y1 + 0.2, 4))
     add += [cyl(x, y, 8.5, COVER, COVER + 8) for x, y in PERF_POSTS]
     add.append(cradle(CONV_X, CONV_X + CONV_L, CONV_Y, CONV_Y + CONV_W, 8))
@@ -542,7 +544,7 @@ def back_covers():
 
     add += [zip_anchor(x, y, along_x) for _, x, y, along_x in ZIP_CLIPS]
 
-    cut += [cyl(x, y, PILOT_HOLE, PI_BRACKET_Z - PILOT_DEPTH, PI_BRACKET_Z + 1) for x, y in PI_POSTS]
+    cut += [cyl(x, y, PILOT_HOLE, PI_POST_Z - PILOT_DEPTH, PI_POST_Z + 1) for x, y in PI_POSTS]
     cut += [cyl(x, y, PILOT_HOLE, COVER + 8 - PILOT_DEPTH - 1, COVER + 9) for x, y in PERF_POSTS]
     cut += [cyl(x, AUDIO_STRAP_Y, PILOT_HOLE, COVER + AUDIO_T + 0.3 - PILOT_DEPTH, COVER + AUDIO_T + 1) for x in AUDIO_STRAP_XS]
     cut += [cyl(x, JACK_STRAP_Y, PILOT_HOLE, COVER + JACK_H + 0.3 - PILOT_DEPTH, COVER + JACK_H + 1) for x in JACK_STRAP_XS]
@@ -565,7 +567,7 @@ CONV_GLAND_Z = COVER + CONV_BODY[2] / 2
 
 
 def pi_brackets():
-    """The case has no mounting holes underneath, so these hold it by the top cover screw positions."""
+    """Three flat bars that screw to posts beside the case and press down on its top."""
     z0, z1 = PI_BRACKET_Z, PI_BRACKET_Z + PI_BRACKET_T
     hx0, hx1 = PI_X + PI_HOLE_X[0], PI_X + PI_HOLE_X[1]
     hy0, hy1 = PI_Y + PI_HOLE_Y[0], PI_Y + PI_HOLE_Y[1]
@@ -582,42 +584,34 @@ def pi_brackets():
 
 
 def pi_case_bottom():
+    """Lower half of the armor case: a finned plate under the board. Simplified, and ASSUMED inside."""
     x0, x1, y0, y1 = PI_X + CASE_X0, PI_X + CASE_X1, PI_Y + CASE_Y0, PI_Y + CASE_Y1
-    z0, z1 = PI_Z0, PI_Z0 + CASE_T - CASE_TOP_T
-    part = box(x0, x1, y0, y1, z0, z1)
-    part = fillet(part.edges().filter_by(Axis.Z), 3.5)
-    part -= box(x0 + 2, x1 + 1, y0 + 2, y1 - 2, z0 + CASE_FIN + 1, z1 + 1)
+    z1 = PI_Z0 + CASE_PCB_Z - 1.5
+    part = fillet(box(x0, x1, y0, y1, PI_Z0, z1).edges().filter_by(Axis.Z), 3)
     fins = []
-    x = x0 + 8
-    while x < x1 - 6:
-        fins.append(box(x, x + 2.2, y0 + 1.5, y1 - 1.5, z0 - 1, z0 + CASE_FIN - 1))
-        x += 4.6
-    y = y0 + 8
+    y = y0 + 6
     while y < y1 - 6:
-        fins.append(box(x0 + 13, x1 - 12, y, y + 2.2, z0 - 1, z0 + CASE_FIN - 1))
-        y += 5
+        fins.append(box(x0 + 10, x1 - 10, y, y + 2.2, PI_Z0 - 1, PI_Z0 + CASE_FIN - 0.5))
+        y += 4.6
     part -= union(fins)
-    # Connector window along the HDMI side, cable exits and microSD slot
-    part -= box(PI_X + 3, PI_X + 62, y0 - 1, y0 + 3, PI_BOARD_Z - 1.5, z1 + 1)
-    part -= box(x0 - 1, x0 + 3, PI_Y + 8, PI_Y + 48, PI_Z0 + CASE_PCB_Z - 3, PI_Z0 + CASE_PCB_Z + 2)
-    return part
+    return part + union([cyl(x, y, 6, z1 - 1, PI_BOARD_Z - PI_BOARD_T) for x, y in PI_HOLES])
 
 
 def pi_case_top():
+    """Upper half of the armor case: a finned block with openings for the tall ports and the pin header."""
     x0, x1, y0, y1 = PI_X + CASE_X0, PI_X + CASE_X1, PI_Y + CASE_Y0, PI_Y + CASE_Y1
     z1 = PI_Z0 + CASE_T
-    part = box(x0, x1, y0, y1, z1 - CASE_TOP_T, z1)
-    part = fillet(part.edges().filter_by(Axis.Z), 3.5)
-    for yc, half in ((9, 8.5), (27, 8.5), (45.75, 8.5)):
-        part -= box(PI_X + 65, x1 + 1, PI_Y + yc - half, PI_Y + yc + half, z1 - CASE_TOP_T - 1, z1 + 1)
-    part -= box(PI_X + 7, PI_X + 58, PI_Y + 49.8, PI_Y + 55.2, z1 - CASE_TOP_T - 1, z1 + 1)
-    part -= box(PI_X + 0.5, PI_X + 5.5, PI_Y + 14.5, PI_Y + 40.5, z1 - CASE_TOP_T - 1, z1 + 1)
-    part -= box(PI_X + 44.5, PI_X + 48.5, PI_Y + 3, PI_Y + 15.5, z1 - CASE_TOP_T - 1, z1 + 1)
-    part -= box(PI_X + 49.5, PI_X + 58.5, PI_Y + CASE_Y0 - 1, PI_Y + 13, z1 - CASE_TOP_T - 1, z1 - CASE_TOP_T + 1.2)   # audio jack relief
-    part -= cyl(PI_X + 28, PI_Y + 25, 30, z1 - 0.6, z1 + 1) - cyl(PI_X + 28, PI_Y + 25, 28, z1 - 1, z1 + 1)
-    for x, y in PI_HOLES:
-        part -= cyl(x, y, 2.9, z1 - CASE_TOP_T - 1, z1 + 1)
-    return part
+    z0 = z1 - CASE_TOP_T
+    part = fillet(box(x0, x1, y0, y1, z0, z1).edges().filter_by(Axis.Z), 3)
+    part -= box(PI_X + 65.8, x1 + 1, y0 + 2, y1 - 2, z0 - 1, z1 + 1)                    # USB and Ethernet
+    part -= box(PI_X + 6.5, PI_X + 58.5, PI_Y + 49.5, y1 + 1, z0 - 1, z1 + 1)           # pin header, open to the edge
+    fins = []
+    x = PI_X + 10
+    while x < PI_X + 55:
+        fins.append(box(x, x + 2.2, y0 + 6, PI_Y + 46, z1 - CASE_FIN, z1 + 1))
+        x += 4.6
+    part -= union(fins)
+    return part + union([cyl(x, y, 6, PI_BOARD_Z, z0 + 1) for x, y in PI_HOLES])
 
 
 def pi_board():
@@ -651,15 +645,6 @@ def pi_connectors():
     parts.append(box(x + 1, x + 5, y + 15, y + 40, t, t + 5.5))                     # display connector
     parts.append(box(x + 45, x + 48, y + 3.5, y + 15, t, t + 5.5))                  # camera connector
     parts.append(box(x + 2, x + 14, y + 22, y + 34, PI_BOARD_Z - PI_BOARD_T - 0.9, PI_BOARD_Z - PI_BOARD_T))  # microSD
-    return union(parts)
-
-
-def pi_spacers():
-    parts = []
-    for px, py in PI_HOLES:
-        parts.append(cyl(px, py, 5, PI_BOARD_Z, PI_Z0 + CASE_T - CASE_TOP_T))
-        parts.append(cyl(px, py, 5, PI_Z0 + CASE_T, PI_BRACKET_Z))
-        parts.append(cyl(px, py, 2.5, PI_Z0 + CASE_T - CASE_TOP_T, PI_Z0 + CASE_T))
     return union(parts)
 
 
@@ -1004,7 +989,6 @@ def stand_in_parts():
         "Pi case top": pi_case_top(),
         "Pi board": pi_board(),
         "Pi connectors": pi_connectors(),
-        "Pi brass spacers": pi_spacers(),
         "Cable plugs": cable_plugs(),
         "Converter": converter(),
         "USB audio dongle": audio_dongle(),
@@ -1163,7 +1147,7 @@ def wire_routes():
              end_lead=2.5, via=[(69, 218, jz), (62.5, 194, 34), (62.5, hole_b[1], led_z), hole_b, (turn_x, hole_b[1], led_z), (turn_x, pad_b[1] + 10, led_z)]),
         dict(name="LED data", colors=[GRN], od=1.6, bend=5, kind="20 AWG", lead=2,
              start=((PERF_X + 4, PERF_Y + 8, COVER + 9.6), NX, Z), end=(pad_a, NX, Z),
-             via=[(122, PERF_Y + 8, 30), (110, 245, 30), (99, 202, 24), (84, 195, 30), (hole_a[0], 188, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)], end_lead=2.5),
+             via=[(122, PERF_Y + 8, PI_BRACKET_Z + 7), (110, 245, PI_BRACKET_Z + 7), (99, 202, 24), (84, 195, 30), (hole_a[0], 188, led_z), hole_a, (hole_a[0], turn_y, led_z), (pad_a[0] - 10, turn_y, led_z)], end_lead=2.5),
         # The SN74AHCT125 runs on 5V, from the junction. It climbs over the converter's right edge,
         # because the Pi's mounting posts and brackets close the gap between the converter and the case.
         dict(name="5V to level shifter", colors=[RED, BLK], od=1.4, bend=4, kind="22 AWG", lead=2, offsets=[-0.9, 0.9],
@@ -1253,8 +1237,8 @@ MOUNTED = {("Screen", "shell_upper"), ("Screen", "screen_clip_top_left"), ("Scre
            ("Speaker left", "speaker_feet"), ("Speaker right", "speaker_feet"), ("Speaker left", "speaker_caps"), ("Speaker right", "speaker_caps"),
            ("USB audio dongle", "cover_upper"), ("USB audio dongle", "audio_strap"), ("USB audio dongle", "USB cable socket"),
            ("USB audio dongle", "Speaker plug"), ("Level shifter board", "Level shifter parts"), ("Converter", "cover_upper"), ("Level shifter board", "cover_upper"),
-           ("Power jack", "cover_lower"), ("Power jack", "jack_strap"),("Pi case bottom", "cover_upper"), ("Pi brass spacers", "pi_bracket_left"),
-           ("Pi brass spacers", "pi_bracket_low"), ("Pi brass spacers", "pi_bracket_high"), ("USB cable socket", "cover_upper")}
+           ("Power jack", "cover_lower"), ("Power jack", "jack_strap"),("Pi case bottom", "cover_upper"), ("Pi case top", "pi_bracket_left"),
+           ("Pi case top", "pi_bracket_low"), ("Pi case top", "pi_bracket_high"), ("USB cable socket", "cover_upper")}
 
 
 def front_face_check(*shells):
@@ -1269,7 +1253,7 @@ def front_face_check(*shells):
 
 
 def clearance_report(stand_ins, printed):
-    pi_group = {"Pi case bottom", "Pi case top", "Pi board", "Pi connectors", "Pi brass spacers", "Cable plugs"}
+    pi_group = {"Pi case bottom", "Pi case top", "Pi board", "Pi connectors", "Cable plugs"}
     names = list(stand_ins)
     rows = []
     for i, a in enumerate(names):

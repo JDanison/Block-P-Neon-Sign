@@ -17,6 +17,8 @@ The model still uses estimated sizes for several parts, so print the test pieces
 
 The diffuser snaps on without glue since December 23, 2026. That changed both shells, both diffusers and both corner test pieces, so print the two corners again. Older diffusers and shells don't fit the new ones.
 
+**Don't print the back covers yet.** `BLACK_cover_upper_A` changed on December 30, 2026, for the Geekworm P122 case and the real size of the USB dongle. It still uses an expected size for the case and a guess for the level shifter board's holes, so it waits for both to be measured. `BLACK_cover_lower_A` waits for the DC jack to be measured. No other part changed. Option B's upper cover was not updated.
+
 Every screw hole is 2.8 mm since December 24, 2026. That changed 6 files: `BLACK_shell_upper`, `BLACK_shell_lower`, `BLACK_cover_upper`, `BLACK_cover_lower`, `BLACK_speaker_mounts` and `BLACK_test_body_corner`. A body corner printed on December 23 with the snap-on rim is still good for testing the diffuser. All other parts are the same as before.
 
 The three white files changed again on December 24, 2026, to close the gap at the front face: `WHITE_diffuser_upper`, `WHITE_diffuser_lower` and `WHITE_test_diffuser_corner`. The black parts did not change for this.
@@ -39,8 +41,8 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 |---|---|---:|---|---|
 | P1 | `BLACK_shell_upper_A.stl` | 1 | Top of the sign | Try the speaker mounts first, see above. Left nozzle only. Use a smooth plate for a smooth face |
 | P2 | `BLACK_shell_lower_A.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
-| P5 | `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Left nozzle only |
-| P6 | `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | |
+| P5 | `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Wait for the Pi case and level shifter board. Left nozzle only |
+| P6 | `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | Wait for the DC jack |
 | P11, P12 | `BLACK_speaker_mounts_A.stl` | 1 | 4 speaker feet and 4 caps, in one file | They stand upright and need no supports |
 | P7 | `BLACK_screen_clip_top_left_A.stl` | 1 | Screen clip | |
 | P8 | `BLACK_screen_clip_top_right_A.stl` | 1 | Screen clip | |

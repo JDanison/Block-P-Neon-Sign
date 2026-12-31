@@ -169,7 +169,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
         <li>Join the shell sections with the stem splice and 4 M3 screws, and snap on the diffusers.</li>
         <li>Hook each speaker's two front tabs under the pads, drivers facing the grille, then lower it onto the two rear posts and fit 2 M3 × 10 mm screws. Run a screwdriver in along the inside with the cover off. Do this before fitting the screen.</li>
         <li>Set the screen in from behind, rotated 180° so its ports face down, and screw on the 4 corner clips. The picture is flipped back in software.</li>
-        <li>Assemble the Pi in its case, using the kit's extra brass spacers on top. Set it in its corner stops on the upper cover and fit the three brackets. Add the converter and level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
+        <li>Assemble the Pi in its case. Set it in its corner stops on the upper cover and screw the three brackets down over it. Add the converter and level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
         <li>Set the DC jack in its pocket on the lower cover and screw its strap on. Connect its screw terminals to the 12V leads, connect everything and test it.</li>
         <li>Screw on both covers. The upper cover bridges the shell joint for strength.</li>
         <li>Hang it on 2 wall screws, 196 mm apart, using the keyholes.</li>
@@ -181,7 +181,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
         <li><strong>Power cord:</strong> It enters through the bottom of the foot and hangs straight down the wall.</li>
         <li><strong>Wires:</strong> They run up the stem, then along a channel above the speakers, behind the screen. Each route is checked as a 3 mm bundle.</li>
         <li><strong>Speakers:</strong> Two rear screws and two front hooks hold each one. The grille sits about 9 mm below the speaker face, and a 10 mm gap between the speakers gives their cables room.</li>
-        <li><strong>Raspberry Pi:</strong> The N300 case has no mounting holes underneath, so three printed brackets hold it from its top spacers, with corner stops around the case. Its fins face the back cover vents.</li>
+        <li><strong>Raspberry Pi:</strong> Three printed brackets press down on the top of the P122 case, with corner stops around it. Its lower fins face the back cover vents.</li>
         <li><strong>USB dongle:</strong> It has no mounting holes, so a low cradle and screwed strap hold it, with its 4-pin header facing the speakers.</li>
         <li><strong>LEDs:</strong> 200 LEDs on a 5 mm, 160 per meter FCOB strip stand on edge against the inner wall of a channel 10 mm wide and 9 mm deep, facing out. The strip rests on the channel floor, with 2 mm to spare in front of it and about 5.5 mm of air between it and the diffuser. Each corner keeps 4 mm of bare wall for the jumper pads, and the two power ends keep more so their wires can bend into the pads.</li>
         <li><strong>Cooling:</strong> Cool air enters low, through the bottom of the foot, the stem walls, the underside and the lower right wall. It rises past the electronics and leaves through the top wall and upper side walls, so the airflow doesn't depend on the gap behind the sign.</li>
@@ -269,7 +269,7 @@ const INFO={
   stem_splice:['P13','Stem splice','A plate inside the stem that joins the upper and lower shells.'],
   audio_strap:['P14','USB audio dongle strap','A bar across the USB audio dongle that holds it in its cradle on the back cover.'],
   jack_strap:['P15','DC jack strap','A bar across the power jack. It keeps the jack in place when you plug in or pull out the cord.'],
-  pi_bracket_left:['P16','Pi bracket, left','Holds the Pi case to the back cover by two of its top screws.'],
+  pi_bracket_left:['P16','Pi bracket, left','Holds the Pi case to the back cover by its left end.'],
   pi_bracket_low:['P17','Pi bracket, low','Holds the lower right corner of the Pi case to the back cover.'],
   pi_bracket_high:['P18','Pi bracket, high','Holds the upper right corner of the Pi case to the back cover.'],
   'Screen':['E1','Touchscreen','The 8 inch Waveshare screen that shows the videos and controls.'],
@@ -281,7 +281,6 @@ const INFO={
   'Pi case top':['E7','Pi case, top','Half of the metal case that cools the Raspberry Pi without a fan.'],
   'Pi board':['E8','Raspberry Pi 4B','The small computer that runs the sign.'],
   'Pi connectors':['E9','Raspberry Pi ports','USB, network, HDMI and power ports, and the pins that send the LED signal.'],
-  'Pi brass spacers':['E10','Brass spacers','Metal posts from the case kit that the Pi brackets screw to.'],
   'Cable plugs':['E11','Raspberry Pi plugs','The ends of the USB, HDMI and power cables.'],
   'Converter':['E12','12V to 5V converter','Turns the 12V from the wall into the 5V that everything inside uses.'],
   'USB audio dongle':['E13','USB audio dongle','Turns sound from the Pi into a signal for the speakers.'],
@@ -298,7 +297,7 @@ const INFO={
 };
 const fileOf=n=>n==='speaker_feet'||n==='speaker_caps'?'BLACK_speaker_mounts_A':(n.startsWith('diffuser')?'WHITE_':'BLACK_')+n+'_A';
 const STRIPS=['LED strip','LED chips'];
-const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Pi brass spacers','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 
 function explodeOffset(p){
   const up=p.name.endsWith('upper')?18:p.name.endsWith('lower')?-18:0;
@@ -370,7 +369,7 @@ try{
     part:new THREE.MeshStandardMaterial({color:0x4d7f76,roughness:.6,side:THREE.DoubleSide,clippingPlanes:clips}),
     led:new THREE.MeshStandardMaterial({color:0xfff0c8,emissive:0xffa030,emissiveIntensity:1.2,side:THREE.DoubleSide,clippingPlanes:clips}),
   };
-  const colors={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Pi brass spacers':0xc9a24a,'Converter':0x8c7a3a,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
+  const colors={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0x8c7a3a,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
 
   const loader=new STLLoader();
   const model=new THREE.Group(); model.position.set(-W/2,-H/2,-D/2); scene.add(model);
@@ -466,7 +465,7 @@ try{
 
   let explode=0;
   const BACK=new THREE.Vector3(.12,.1,-1), FRONT=new THREE.Vector3(.25,.12,1);
-  const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Pi brass spacers','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+  const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
   const inner=['5V converter to junction','5V to Pi','5V to level shifter','Pi GPIO to shifter','USB to dongle'];
   const STEPS=[
     {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Line up the stem joint and screw on the splice with 4 M3 × 10 mm screws.',
