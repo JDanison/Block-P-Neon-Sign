@@ -27,12 +27,17 @@ Before printing the upper shell, print `BLACK_speaker_mounts_A.stl` and try a fo
 
 The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 mm. Older 33 x 16 mm clips are too short to hold the screen.
 
+**The stem seam is changing (January 1, 2027).** The seam moves up 21 mm, in line with the bottom of the P, and gets a hidden lip, a centering wedge and a sloped white overlap. Print the test joint first. **Don't print `BLACK_shell_upper`, `BLACK_shell_lower`, `BLACK_stem_splice`, `WHITE_diffuser_upper` or `WHITE_diffuser_lower` from this folder:** those files still have the old seam, and get rebuilt once the test joint fits. No other part changes.
+
 ## Print first: `test_pieces`
 
 | File | Filament |
 |---|---|
 | `BLACK_test_body_corner_A.stl` | Black. Needs supports under the ledge and the channel floor, like the shells |
 | `WHITE_test_diffuser_corner_A.stl` | Translucent white. No supports. Slide the two T-shaped keys into their slots, then press until the beads click |
+| `BLACK_test_joint_lower_A.stl`, `BLACK_test_joint_upper_A.stl` | Black. A short piece of the stem with the new joint. Supports on build plate only |
+| `BLACK_test_joint_plates_A.stl` | Black. Two joining plates, no supports. Use the square-cornered one first. The one with a clipped corner pulls harder |
+| `WHITE_test_joint_diffuser_lower_A.stl`, `WHITE_test_joint_diffuser_upper_A.stl` | Translucent white. Two strips in each file, no supports. Put the lower ones on first |
 | `BLACK_test_screw_holes_A.stl` | Black. Its three holes are 2.6, 2.7 and 2.8 mm, left to right. Done: 2.8 mm fits best, and the parts now use it. No need to print it again |
 
 ## Black filament: `black`

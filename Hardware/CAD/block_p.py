@@ -54,7 +54,21 @@ SCREW_LEN = 10.0
 CLIP_RISE = 4.0           # clip posts stand this far behind the panel, for more thread
 CLEAR_HOLE = 3.4          # free fit for the screw through the part being clamped
 COVER = 3.0
-SPLIT_SHELL = 138.6   # where the front shell splits into two sections
+SPLIT_SHELL = 159.9       # the shell and diffuser split in line with the underside of the band (BAND_Y)
+# The stem joint. The lower shell's lips slide in behind the upper shell, so a gap shows black plastic.
+# A wedge behind the upper face drops into a notch in the front lip and centers the halves left to right.
+# The plate's holes sit slightly closer together than the posts, so its screws pull the seam shut.
+LAP = 5.7                 # how far the lips reach past the seam
+LAP_T = 3.0
+LAP_FIT = 0.2             # front to back, and beside the lips
+WEDGE_TIP, WEDGE_ROOT = 6.0, 12.0  # widths at its two ends
+WEDGE_Y0, WEDGE_Y1 = 2.0, 8.0      # above the seam. The lip stays whole below it, so the seam is backed there too
+WEDGE_FIT = 0.1
+SEAM_RELIEF = 0.2         # inner walls stay this far apart, so only the visible faces touch
+SPLICE_PULL = 0.5         # total. The screws' 3.4 mm holes use up 0.4 of it
+SPLICE_PULL_FIRM = 0.9    # a second plate, in case the first leaves a gap
+# The diffuser's ends are cut at 45 degrees through the wall, so no light shines straight out
+WHITE_GAP = 0.1           # along the stem. Its keys let the halves slide closer by hand
 SPLIT_COVER = 112.0       # covers split lower so they bridge the shell joint
 
 # LED edge
@@ -231,10 +245,13 @@ AUDIO_STRAP_Y = AUDIO_Y + 26.0
 CLAMP_XS = (PANEL_X0 - 9.5, PANEL_X1 + 9.5)
 CLAMP_TOP_Y = PANEL_Y1 + 6
 CLAMP_BOTTOM_Y = PANEL_Y0 - 6
-SPLICE_XS = (47.6, 63.1)
+SPLICE_XS = (45.4, 55.0)          # left of the LED power wire, and close enough for the two posts to merge
 SPLICE_YS = (SPLIT_SHELL - 12, SPLIT_SHELL + 12)
 SPLICE_BOSS = 9.0
 SPLICE_Z1 = DEPTH - FRONT - SPLICE_BOSS
+WEDGE_X = sum(SPLICE_XS) / 2
+LAP_NOTCH = (58.5, 1.6)   # right of this x the front lip reaches only this far, to clear the LED power wire
+assert SPLIT_SHELL == BAND_Y, "the seam must line up with the underside of the band"
 
 SCREWS_UPPER = [(8, H_TOTAL - 8), (146.5, H_TOTAL - 8), (W_TOTAL - 6, H_TOTAL - 8), (8, SERIF_Y + 7),
                 (STEM_X0 + 6, 295), (STEM_X0 + 6, 233), (STEM_X0 + 6, 171), (STEM_X0 + 6, 119), (STEM_X1 - 6, 119), (STEM_X1 - 6, 152),
@@ -375,6 +392,103 @@ def front_shell():
     holes.append(Pos(STEM_X1 - LED_STEP, BAND_Y + LED_STEP - 5, LED_HOLE_Z) * Rot(0, 90, 0) * Cylinder(3, 8))
     holes += snap_pockets()
     return shell - union(holes)
+
+
+def prism_x(points, x0, x1):
+    """Extrudes a (y, z) profile along x."""
+    turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))
+    ordered = points if turn > 0 else points[::-1]          # a clockwise profile would extrude toward -x
+    return Pos(x0, 0, 0) * (Plane.YZ * extrude(Polygon(*ordered, align=None), amount=x1 - x0))
+
+
+def wedge(grow, z0, z1):
+    tip, root = WEDGE_TIP / 2 + grow, WEDGE_ROOT / 2 + grow
+    y0, y1 = SPLIT_SHELL + WEDGE_Y0 - grow, SPLIT_SHELL + WEDGE_Y1
+    return prism([(WEDGE_X - tip, y0), (WEDGE_X + tip, y0), (WEDGE_X + root, y1), (WEDGE_X - root, y1)], z0, z1)
+
+
+def split_shell(shell):
+    """Cuts the front shell in two and adds the lips, wedge and notch of the stem joint."""
+    s, f = SPLIT_SHELL, LAP_FIT
+    everything = (-10, W_TOTAL + 10)
+    lower = shell & box(*everything, -10, s, -5, DEPTH + 5)
+    upper = shell & box(*everything, s, H_TOTAL + 10, -5, DEPTH + 5)
+
+    # Front lip, between the walls of the LED channel
+    back = DEPTH - FRONT
+    x0, x1 = STEM_X0 + LED_STEP + 2 + f, STEM_X1 - LED_STEP - 2 - f
+    lip = box(x0, x1, s - 6, s + LAP, back - f - LAP_T, back - f) + box(x0, x1, s - 6, s, back - f - 0.01, back + 0.05)
+    lip -= box(LAP_NOTCH[0], x1 + 1, s + LAP_NOTCH[1], s + LAP + 1, 0, DEPTH)
+    lip -= wedge(WEDGE_FIT, 0, back - f + 0.01)
+    # Side lips. Their front ends slope, so they print without supports
+    z0, z1 = COVER + 1.5, RIM_Z - 0.1
+    side = [(s - 6, z0), (s + LAP, z0), (s + LAP, z1 - LAP), (s, z1), (s - 6, z1)]
+    left, right = STEM_X0 + WALL, STEM_X1 - WALL
+    for a, b, wall in ((left + f, left + f + LAP_T, left), (right - f - LAP_T, right - f, right)):
+        lip += prism_x(side, a, b) + box(min(wall, a) - 0.05, max(wall, b) + 0.05, s - 6, s, z0, z1)
+    lower += lip
+    upper += wedge(0, back - f - LAP_T - 1.8, back + 0.05)
+
+    # Only the outer 3 mm touch. Anything deeper could hold the visible faces apart
+    upper -= prism(inset(O, WALL), -1, back) & box(STEM_X0, STEM_X1, s - 1, s + SEAM_RELIEF, -2, DEPTH)
+    return lower, upper
+
+
+def split_diffuser(ring):
+    """Cuts the diffuser in two with a 45 degree slope through its wall. The upper half overlaps in front."""
+    s, x0, x1, reach = SPLIT_SHELL, STEM_X0, STEM_X1, 15
+
+    def above(shift):
+        front = prism_x([(s + shift - 5, DEPTH + 5), (s + 200, DEPTH + 5), (s + 200, DEPTH - reach), (s + shift + reach, DEPTH - reach)], -10, W_TOTAL + 10)
+        left = prism([(x0 - 5, s - 5 + shift), (x0 + reach, s + reach + shift), (x0 + reach, 400), (x0 - 5, 400)], -5, DEPTH + 5)
+        right = prism([(x1 - reach, s + reach + shift), (x1 + 5, s - 5 + shift), (x1 + 5, 400), (x1 - reach, 400)], -5, DEPTH + 5)
+        return front + left + right + box(x1, W_TOTAL + 10, s - 0.01, H_TOTAL + 10, -5, DEPTH + 5) + box(-10, W_TOTAL + 10, s + reach, H_TOTAL + 10, -5, DEPTH + 5)
+
+    near = box(-10, x1, -10, s + reach, -5, DEPTH + 5) + box(-10, W_TOTAL + 10, -10, s - 0.01, -5, DEPTH + 5)
+    return (ring - above(0)) & near, ring & above(WHITE_GAP)
+
+
+def joint_report(lower, upper, white_lower, white_upper):
+    """Tries the stem joint every way it could jam, and measures its play."""
+    splice = stem_splice()
+    near = box(STEM_X0 - 1, 130, SPLIT_SHELL - 25, SPLIT_SHELL + 30, -5, DEPTH + 5)
+    low, up, wl, wu = lower & near, upper & near, white_lower & near, white_upper & near
+    bad = []
+    if overlap(low, up) > 0.01:
+        bad.append("shells overlap when closed")
+    for d in (0.1, 0.3, 1, 2, 4, 6, 9):
+        if overlap(Pos(0, -d, 0) * low, up) > 0.01:
+            bad.append(f"shells jam {d} mm from closed")
+    for x in (-0.15, 0.15):                            # the halves may start off center, before the wedge seats
+        if overlap(Pos(x, -3, 0) * low, up) > 0.01:
+            bad.append("no room to start off center")
+    if overlap(splice, low) + overlap(splice, up) > 0.01:
+        bad.append("plate hits a shell")
+    if overlap(wl, wu) > 0.01:
+        bad.append("white halves overlap")
+    if overlap(wl, low) + overlap(wl, up) + overlap(wu, low) + overlap(wu, up) > 0.5:
+        bad.append("white hits black")
+    for d in (1, 3, 6, 10):                            # the upper half presses on from the front, after the lower
+        if overlap(Pos(0, 0, d) * wu, wl) > 0.01:
+            bad.append(f"white halves jam {d} mm from seated")
+
+    # Nothing may be open straight through from the front, in the black face or the white legs
+    for name, a, b, x in (("black", low, up, WEDGE_X - 9), ("black", low, up, WEDGE_X), ("black", low, up, STEM_X1 - LED_STEP - 5), ("white", wl, wu, STEM_X0 + 5), ("white", wl, wu, STEM_X1 - 5)):
+        for shift in (0, 0.5, 1.0):                    # also with the halves this far apart
+            ray = box(x, x + 0.1, SPLIT_SHELL - shift + 0.01, SPLIT_SHELL - shift + 0.06, 0, DEPTH + 1)
+            if overlap(ray, Pos(0, -shift, 0) * a) + overlap(ray, b) < 1e-5:
+                bad.append(f"see-through {name} seam at x {x:.0f}, {shift} mm apart")
+    if white_lower.bounding_box().max.Y > SPLIT_SHELL + 4:
+        bad.append("white slope reaches too far")
+
+    def play(axis, sign):
+        for i in range(1, 41):
+            if overlap(Pos(*[sign * i * 0.02 if k == axis else 0 for k in range(3)]) * low, up) > 0.01:
+                return (i - 1) * 0.02
+        return 0.8
+
+    print(f"  Play when closed: {play(0, -1):.2f} and {play(0, 1):.2f} mm left and right, {play(2, 1):.2f} mm toward the front")
+    print(f"  {len(bad)} problems" + "".join(f"\n  {b}" for b in bad))
 
 
 def wall_frame(edge, s):
@@ -914,11 +1028,15 @@ def screen_plugs():
     return union(parts)
 
 
-def stem_splice():
-    plate = box(43.1, 67.6, SPLIT_SHELL - 20, SPLIT_SHELL + 20, SPLICE_Z1 - 4, SPLICE_Z1)
+def stem_splice(pull=SPLICE_PULL):
+    """Joining plate. The firmer one has a clipped corner, so the two can be told apart."""
+    x0, x1, y0, y1 = SPLICE_XS[0] - 4.8, SPLICE_XS[1] + 4.2, SPLIT_SHELL - 20, SPLIT_SHELL + 20
+    plate = box(x0, x1, y0, y1, SPLICE_Z1 - 4, SPLICE_Z1)
     for x in SPLICE_XS:
         for y in SPLICE_YS:
-            plate -= cyl(x, y, 3.4, SPLICE_Z1 - 5, SPLICE_Z1 + 1)
+            plate -= cyl(x, y + (pull / 2 if y < SPLIT_SHELL else -pull / 2), CLEAR_HOLE, SPLICE_Z1 - 5, SPLICE_Z1 + 1)
+    if pull > SPLICE_PULL:
+        plate -= prism([(x1 - 3, y1 + 1), (x1 + 1, y1 - 3), (x1 + 1, y1 + 1)], SPLICE_Z1 - 5, SPLICE_Z1 + 1)
     return plate
 
 
@@ -1313,20 +1431,20 @@ def overlap(a, b):
 
 
 def main():
-    upper_box = box(-10, W_TOTAL + 10, SPLIT_SHELL, H_TOTAL + 10, -5, DEPTH + 5)
-    lower_box = box(-10, W_TOTAL + 10, -10, SPLIT_SHELL, -5, DEPTH + 5)
-
     print("Building shell")
     shell = front_shell()
     ring = diffuser()
+    shell_lower, shell_upper = split_shell(shell)
+    white_lower, white_upper = split_diffuser(ring)
+    joint = box(STEM_X0 - 1, 124, SPLIT_SHELL - 34, SPLIT_SHELL + 26, 20, DEPTH + 1)     # test piece: reaches a bead on all four ends
     cover_upper, cover_lower = back_covers()
     brackets = pi_brackets()
 
     parts = {
-        "shell_upper": (shell & upper_box, "print", "body", "front"),
-        "shell_lower": (shell & lower_box, "print", "body", "front"),
-        "diffuser_upper": (ring & upper_box, "print", "diffuser", "front"),
-        "diffuser_lower": (ring & lower_box, "print", "diffuser", "front"),
+        "shell_upper": (shell_upper, "print", "body", "front"),
+        "shell_lower": (shell_lower, "print", "body", "front"),
+        "diffuser_upper": (white_upper, "print", "diffuser", "front"),
+        "diffuser_lower": (white_lower, "print", "diffuser", "front"),
         "cover_upper": (cover_upper, "print", "body", "back"),
         "cover_lower": (cover_lower, "print", "body", "back"),
         "screen_clip_top_left": (screen_clip(CLAMP_XS[0], CLAMP_TOP_Y), "print", "body", "back"),
@@ -1343,6 +1461,11 @@ def main():
         "speaker_caps": (speaker_caps(), "print", "body", "back"),
         "speaker_mounts": (speaker_mount_plate(), "plate", "body", "back"),
         "test_body_corner": (shell & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "body", "front"),
+        "test_joint_upper": (shell_upper & joint, "test", "body", "front"),
+        "test_joint_lower": (shell_lower & joint, "test", "body", "front"),
+        "test_joint_plates": (Compound(children=[stem_splice(), Pos(SPLICE_XS[1] - SPLICE_XS[0] + 14, 0, 0) * stem_splice(SPLICE_PULL_FIRM)]), "test", "body", "back"),
+        "test_joint_diffuser_upper": (white_upper & joint, "test", "diffuser", "front"),
+        "test_joint_diffuser_lower": (white_lower & joint, "test", "diffuser", "front"),
         "test_screw_holes": (screw_coupon(), "test", "body", "back"),
         "test_diffuser_corner": (ring & box(W_TOTAL - 70, W_TOTAL + 1, H_TOTAL - 70, H_TOTAL + 1, -1, DEPTH + 1), "test", "diffuser", "front"),
     }
@@ -1440,6 +1563,9 @@ def main():
 
     print("\nLED channel and diffuser check")
     channel_report()
+
+    print("\nStem joint check")
+    joint_report(shell_lower, shell_upper, white_lower, white_upper)
 
     print("\nScrew joint check")
     screw_report()
