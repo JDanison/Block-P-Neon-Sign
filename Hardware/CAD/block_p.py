@@ -134,10 +134,17 @@ AUDIO_X, AUDIO_Y = 276.83, 230.0          # low end, at the speaker header
 AUDIO_W, AUDIO_L, AUDIO_T = 24.5, 53.0, 14.6   # body, plus a USB plug. From the listing and John's ruler photos, widest reading
 AUDIO_PLUG = 13.0
 PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.5
-# DC jack: the 12V adapter's female 5.5 x 2.1 mm screw-terminal jack, held in a pocket on the
-# lower back cover by a screwed strap. The cord's plug goes in through the bottom of the foot.
-JACK_L, JACK_W, JACK_H = 30.0, 14.0, 11.5   # ASSUMED body size, measure yours
-JACK_PLUG_D = 11.0        # hole for the cord's plug overmold, ASSUMED
+# DC jack: the female 5.5 x 2.1 mm screw-terminal jack that comes with the 12V adapter, held in a pocket
+# on the lower back cover by a screwed strap. The cord's plug goes in through the bottom of the foot.
+# Meiyue doesn't publish its size. Sellers of this type list 30 to 38 x 13.5 to 14 x 11.3 to 13 mm, so the
+# pocket takes all of those. The largest is drawn. Printed spacers fill the gap behind a shorter one.
+JACK_L, JACK_W, JACK_H = 38.0, 14.0, 13.0   # ASSUMED, the largest listed
+JACK_POCKET_L, JACK_POCKET_W = 38.5, 14.8
+JACK_POST_H = 12.0        # strap posts. The strap clamps a taller jack, and foam tape fills in above a shorter one
+JACK_SPACERS = (1.0, 2.0, 4.0)              # any sum from 1 to 7 mm
+JACK_STOP_W = 2.4         # end stops at each side, leaving the middle open for the wires
+JACK_PLUG_D = 12.0        # hole for the cord's plug overmold, ASSUMED. Smaller than the jack, so the wall holds it
+JACK_HOLE_Z = 6.1         # hole center above the cover, midway for jacks 11.3 to 13 mm high
 
 
 def inset(points, d):
@@ -192,7 +199,7 @@ STEM_CX = (STEM_X0 + STEM_X1) / 2
 JACK_X = FOOT_W / 2
 JACK_Y0 = WALL + 0.2                       # jack face against the inside of the foot's bottom wall
 JACK_ZC = COVER + JACK_H / 2               # the jack sits flat on the cover
-JACK_STRAP_Y = JACK_Y0 + JACK_L * 0.45
+JACK_STRAP_Y = JACK_Y0 + 13.5             # clear of the terminal screws on the shortest jack
 JACK_STRAP_XS = (JACK_X - JACK_W / 2 - 6, JACK_X + JACK_W / 2 + 6)
 O = [(0, 0), (FOOT_W, 0), (FOOT_W, FOOT_H), (STEM_X1, FOOT_H), (STEM_X1, BAND_Y), (W_TOTAL, BAND_Y), (W_TOTAL, H_TOTAL),
      (0, H_TOTAL), (0, SERIF_Y), (STEM_X0, SERIF_Y), (STEM_X0, FOOT_H), (0, FOOT_H)]
@@ -361,7 +368,7 @@ def front_shell():
     holes += vent_cuts()
 
     # The cord's plug enters through the bottom of the foot, into the jack held on the cover
-    holes.append(Pos(JACK_X, 0, JACK_ZC) * Rot(90, 0, 0) * Cylinder(JACK_PLUG_D / 2, 14))
+    holes.append(Pos(JACK_X, 0, COVER + JACK_HOLE_Z) * Rot(90, 0, 0) * Cylinder(JACK_PLUG_D / 2, 14))
 
     # LED wire holes at the strip's start and end
     holes.append(Pos(STEM_X1 - LED_STEP + 5, BAND_Y + LED_STEP, LED_HOLE_Z) * Rot(90, 0, 0) * Cylinder(3, 8))
@@ -535,19 +542,19 @@ def back_covers():
     # DC jack pocket: side rails, and corner stops at the terminal end that leave the middle open for
     # the wires. Inserting the plug pushes the jack into those stops; pulling it out pulls the jack
     # against the foot's bottom wall. The strap holds it down.
-    jx0, jx1, jy1 = JACK_X - JACK_W / 2 - 0.2, JACK_X + JACK_W / 2 + 0.2, JACK_Y0 + JACK_L + 0.2
+    jx0, jx1, jy1 = JACK_X - JACK_POCKET_W / 2, JACK_X + JACK_POCKET_W / 2, JACK_Y0 + JACK_POCKET_L
     add.append(box(jx0 - 2, jx0, JACK_Y0 + 2, jy1 + 2, COVER, COVER + 7))
     add.append(box(jx1, jx1 + 2, JACK_Y0 + 2, jy1 + 2, COVER, COVER + 7))
-    add.append(box(jx0, jx0 + 3, jy1, jy1 + 2, COVER, COVER + 7))
-    add.append(box(jx1 - 3, jx1, jy1, jy1 + 2, COVER, COVER + 7))
-    add += [cyl(x, JACK_STRAP_Y, BOSS_D, COVER, COVER + JACK_H + 0.3) for x in JACK_STRAP_XS]
+    add.append(box(jx0, jx0 + JACK_STOP_W, jy1, jy1 + 2, COVER, COVER + 7))
+    add.append(box(jx1 - JACK_STOP_W, jx1, jy1, jy1 + 2, COVER, COVER + 7))
+    add += [cyl(x, JACK_STRAP_Y, BOSS_D, COVER, COVER + JACK_POST_H) for x in JACK_STRAP_XS]
 
     add += [zip_anchor(x, y, along_x) for _, x, y, along_x in ZIP_CLIPS]
 
     cut += [cyl(x, y, PILOT_HOLE, PI_POST_Z - PILOT_DEPTH, PI_POST_Z + 1) for x, y in PI_POSTS]
     cut += [cyl(x, y, PILOT_HOLE, COVER + 8 - PILOT_DEPTH - 1, COVER + 9) for x, y in PERF_POSTS]
     cut += [cyl(x, AUDIO_STRAP_Y, PILOT_HOLE, COVER + AUDIO_T + 0.3 - PILOT_DEPTH, COVER + AUDIO_T + 1) for x in AUDIO_STRAP_XS]
-    cut += [cyl(x, JACK_STRAP_Y, PILOT_HOLE, COVER + JACK_H + 0.3 - PILOT_DEPTH, COVER + JACK_H + 1) for x in JACK_STRAP_XS]
+    cut += [cyl(x, JACK_STRAP_Y, PILOT_HOLE, COVER + JACK_POST_H - PILOT_DEPTH, COVER + JACK_POST_H + 1) for x in JACK_STRAP_XS]
     for x, y in SCREWS_UPPER + SCREWS_LOWER:
         cut.append(cyl(x, y, 3.4, -1, COVER + 1))
         cut.append(cyl(x, y, 7.6, -1, 1.8))
@@ -681,7 +688,7 @@ def audio_strap():
 
 def jack_strap():
     """Holds the DC jack in its pocket on the lower cover, like the USB dongle strap."""
-    z0 = COVER + JACK_H + 0.3
+    z0 = COVER + max(JACK_H, JACK_POST_H)
     bar = box(JACK_STRAP_XS[0] - 6, JACK_STRAP_XS[1] + 6, JACK_STRAP_Y - 6, JACK_STRAP_Y + 6, z0, z0 + 3)
     for x in JACK_STRAP_XS:
         bar -= cyl(x, JACK_STRAP_Y, CLEAR_HOLE, z0 - 1, z0 + 4)
@@ -796,7 +803,7 @@ def screw_report():
         ("Speaker tabs to feet", 4, FOOT_CAP_T + SPK_EAR_Y1 - SPK_EAR_Y0, 2 * FOOT_HALF),
         ("Speaker feet to ribs", 4, CLAMP_T, 8.0),
         ("USB dongle strap", 2, 3.0, BOSS_D),
-        ("DC jack strap", 2, 3.0, BOSS_D),
+        ("DC jack strap", 2, 3.0 + max(0, JACK_H - JACK_POST_H), BOSS_D),
         ("Pi brackets", 4, PI_BRACKET_T, BOSS_D),
         ("Level shifter board", 4, 1.6, 8.5),
     ]
@@ -933,6 +940,16 @@ def speaker_plug():
         x = xc - 3 + i * 2
         part -= box(x - 0.6, x + 0.6, y0 - 1, y0 + 4, zc - 1.2, zc + 1.2)
     return part
+
+
+def jack_spacers():
+    """U-shaped spacers that go behind a jack shorter than its pocket. The wires pass through the U.
+    They print with the lower cover, in the free corner beside the stem."""
+    w, parts = JACK_POCKET_W - 0.4, []
+    for i, t in enumerate(JACK_SPACERS):
+        y = i * 12
+        parts.append(box(0, w, y, y + 7, 0, t) - box(JACK_STOP_W, w - JACK_STOP_W, y + 1.5, y + 8, -1, t + 1))
+    return [Pos(5, FOOT_H + 4, 0) * part for part in parts]
 
 
 def power_jack():
@@ -1344,6 +1361,8 @@ def main():
               f"{'fits' if footprint[1] <= SIGN_W + 0.01 else 'TOO BIG'}  valid={ok}")
         # Print files lie on the bed: the front face down for shells, the wall face down for covers.
         placed = Rot(0, 180, 0) * shape if face == "front" else shape
+        if name == "cover_lower":
+            placed = Compound(children=[shape, *jack_spacers()])
         low = placed.bounding_box().min
         placed = Pos(-low.X, -low.Y, -low.Z) * placed
         color = "white" if material == "diffuser" else "black"

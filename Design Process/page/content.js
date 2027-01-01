@@ -20,7 +20,7 @@ const PRINTS=[
   ]},
   {title:'Back covers',about:'Black.',files:[
     {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 28',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
-    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Shaped around the DC jack.'},
+    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Comes with 3 small U-shaped spacers that go behind a short DC jack. Keep them.'},
   ]},
   {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[
     {file:'BLACK_screen_clip_top_left_A',codes:['P7'],size:'33 × 22 × 8'},
@@ -39,7 +39,7 @@ const FILES=PRINTS.flatMap(g=>g.files);
 
 // Sizes to compare with the CAD, and the printed parts each one affects.
 const MEASURE=[
-  ['DC jack and cord plug','The CAD uses a 30 × 14 × 11.5 mm jack and an 11 mm hole for the plug.',['P2','P6','P15']],
+  ['DC jack and cord plug','The pocket fits jacks 30 to 38 mm long, up to 14 mm wide and 11.3 to 13 mm high. The plug hole is 12 mm.',['P2','P6','P15']],
   ['USB audio dongle','Total length, body length, width and thickness.',['P5','P14']],
   ['Pi in its case','Length, width, thickness, and height to the top of the USB ports.',['P5']],
   ['Converter','The pocket fits up to 66 × 60 × 22 mm. Note which side its wires leave.',['P5']],
