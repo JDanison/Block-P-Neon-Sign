@@ -32,8 +32,8 @@ def with_feet(i, speaker):
 
 
 def main():
-    shell = b.front_shell()
-    ring = b.diffuser(beads=False)
+    shell = b.union(list(b.split_shell(b.front_shell())))
+    ring = b.union(list(b.split_diffuser(b.diffuser(beads=False))))
     upper, lower = b.back_covers()
     brackets = b.pi_brackets()
     parts = b.stand_in_parts()
@@ -52,8 +52,12 @@ def main():
         print(f"  {name}: {'clear' if not result else result}")
         installed[name] = part
     print(f"  Diffuser without its snap beads, from the front: {'clear' if not hits(ring, {'shell': shell}, (0, 0, 1), 30) else 'blocked'}")
+    # The halves go on one at a time, the lower one first. Its end at the seam must leave room for the upper one
+    white_lower, white_upper = b.split_diffuser(b.diffuser(beads=False))
+    for name, half, others in (("Lower", white_lower, {"shell": shell}), ("Upper", white_upper, {"shell": shell, "lower diffuser": white_lower})):
+        print(f"  {name} diffuser on its own, from the front: {hits(half, others, (0, 0, 1), 30) or 'clear'}")
     # The beads must miss the shell once seated, and catch it as soon as the diffuser lifts or shifts
-    full = b.diffuser()
+    full = b.union(list(b.split_diffuser(b.diffuser())))
     seated = b.overlap(full, shell)
     lifted = [b.overlap(Pos(0, 0, d) * full, shell) for d in (0.2, 1, 3)]
     free = b.overlap(Pos(0, 0, b.LIP) * full, shell)

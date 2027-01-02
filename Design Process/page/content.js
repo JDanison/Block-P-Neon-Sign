@@ -7,20 +7,21 @@ const FACTS=[
 ];
 
 // Everything the sign needs printed, one of each file. Keep this a lasting list: no dates or "ready now" notes.
-// codes match INFO in model-data.js.
+// codes match INFO in model-data.js. When a part's shape changes, give it a new rev and say why in changed: the page
+// then asks for it again, and still remembers that the old one was printed. wait: why it should not print yet.
 const PRINTS=[
   {title:'Front shell',about:'Black. Print face down on a smooth plate, with supports under the ledge and the channel floor.',files:[
-    {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 238 × 55',note:'Left nozzle only.'},
-    {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 139 × 55',note:"If the cord's plug doesn't fit the hole in the foot, open it up with a drill or file."},
-    {file:'BLACK_stem_splice_A',codes:['P13'],size:'25 × 40 × 4',note:'Joins the two shells. No supports.'},
+    {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 217 × 55',note:'Left nozzle only.',rev:2,changed:'New stem seam, and diffuser clips beside it.'},
+    {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 166 × 55',note:"Measure the grip on the cord's plug first. The hole in the foot is 12 mm.",rev:2,changed:'New stem seam, diffuser clips beside it, and a 12 mm plug hole.'},
+    {file:'BLACK_stem_splice_A',codes:['P13'],size:'19 × 40 × 4',note:'Joins the two shells. No supports. The square-cornered plate from the test joint is this exact part, so you can use that one.',rev:2,changed:'Smaller, with new screw positions.'},
   ]},
   {title:'Diffuser',about:'Translucent white. No supports.',files:[
-    {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 238 × 15',note:'Left nozzle only.'},
-    {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 139 × 15'},
+    {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 217 × 15',note:'Left nozzle only.',rev:2,changed:'Sloped ends, and clips beside the seam.'},
+    {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 162 × 15',note:'Goes on before the upper one.',rev:2,changed:'Sloped ends, and clips beside the seam.'},
   ]},
   {title:'Back covers',about:'Black.',files:[
-    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 24',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
-    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Shaped around the DC jack.'},
+    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 27',note:'Left nozzle only. Changed January 2, 2027, to fit the Pi case, converter and level shifter board you have. Do not print an older copy.'},
+    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Changed January 2, 2027, to fit the DC jack you have. Do not print an older copy.'},
   ]},
   {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[
     {file:'BLACK_screen_clip_top_left_A',codes:['P7'],size:'33 × 22 × 8'},
@@ -39,10 +40,8 @@ const FILES=PRINTS.flatMap(g=>g.files);
 
 // Sizes to compare with the CAD, and the printed parts each one affects.
 const MEASURE=[
-  ['DC jack and cord plug','The CAD uses a 30 × 14 × 11.5 mm jack and an 11 mm hole for the plug.',['P2','P6','P15']],
+  ['Cord plug','Measure the diameter of its plastic grip. The plug hole is 12 mm, and the jack sits about 4 mm inside it.',['P2']],
   ['USB audio dongle','Total length, body length, width and thickness.',['P5','P14']],
-  ['Pi in its case','Length, width, thickness, and height to the top of the USB ports.',['P5']],
-  ['Converter','The pocket fits up to 66 × 60 × 22 mm. Note which side its wires leave.',['P5']],
   ['Speakers','The CAD uses 100 × 45 × 21 mm with screw holes 92 × 36 mm. Note which end the cable leaves.',['P1','P11','P12']],
   ['LED strip','Spacing of the cut marks, total length and thickness. This sets the LED count and changes no printed part.',[]],
   ['Screen','Exact port positions on the rear board. The CAD has them from photos, within about 1 mm.',[]],
@@ -55,11 +54,11 @@ const BUY=[
     {id:'screen',name:'Waveshare 8DP-CAPLCD 8" screen',url:az('B0BPMCTQQ8'),spec:'1280 × 800 HDMI, touch',qty:'1',why:'Comes with HDMI, USB, a micro-HDMI adapter and spacers. Tested on the Pi.',show:'Screen',have:true},
     {id:'strip',name:'FCOB WS2812B strip, 6.56 ft',url:az('B0FL7GKGVM'),spec:'5V, 160 LEDs/m, 5 mm wide',qty:'1.3 m',why:'The glowing outline: 200 LEDs in 12 sections. Check its cut marks. If they come every 2 LEDs, the layout becomes 192.',show:'LED strip',have:true},
     {id:'adapter',name:'Meiyue 12V 5A adapter',url:az('B0BPSQ84TT'),spec:'60W, 5.5 × 2.1 mm plug',qty:'1',why:'The only cord into the sign, about 5 ft long. Check that it is center positive.'},
-    {id:'jack',name:'Female DC jack with screw terminal',spec:'5.5 × 2.1 mm, 2-way',qty:'1',why:'Often included with the adapter. Buy a pack if yours was not. It sits under a printed strap in the foot.',show:'Power jack'},
-    {id:'converter',name:'uxcell 12V to 5V converter',url:az('B01ENT1PPM'),spec:'10A 50W, potted, 64 × 57 × 22 mm',qty:'1',why:'Turns 12V into a steady 5V beside the parts that use it. Any potted 5V 10A module up to 66 × 60 × 22 mm fits.',also:[['Aweking',az('B06WWBDW31')],['YAXIGE (add a foam pad)',az('B0G2S9VRZQ')],['DROK',az('B00CEP3A0Q')]],show:'Converter'},
+    {id:'jack',name:'Female DC jack with screw terminal',spec:'5.5 × 2.1 mm, 2-way',qty:'1',why:'Often included with the adapter. Buy a pack if yours was not. It sits under a printed strap in the foot.',show:'Power jack',have:true},
+    {id:'converter',name:'uxcell 12V to 5V converter',url:az('B01ENT1PPM'),spec:'10A 50W, potted, 64 × 57 × 22 mm',qty:'1',why:'Turns 12V into a steady 5V beside the parts that use it. The back cover fits this exact one.',show:'Converter'},
     {id:'shifter',name:'SN74AHCT125N, 5 pack',url:az('B08FHD994N'),spec:'3.3V to 5V logic',qty:'1',why:'Raises the Pi data signal to the 5V the strip expects. The rest are spares.',show:'Level shifter parts'},
     {id:'perfboard',name:'PATIKIL perfboard, 24 pack',url:az('B0CBPRBRTT'),spec:'1.2 × 1.2 in',qty:'1',why:'Holds the level shifter circuit.',show:'Level shifter board'},
-    {id:'case',name:'Geekworm N300 heatsink case',url:az('B07X5Y81C6'),spec:'16 mm thick, for Pi 4',qty:'1',why:'Cools the Pi with no fan inside the closed sign.',show:'Pi case top'},
+    {id:'case',name:'Geekworm P122 armor case',url:az('B07VD568FB'),spec:'Aluminum, no fan, for Pi 4',qty:'1',why:'Cools the Pi with no fan inside the closed sign.',show:'Pi case top'},
   ]},
   {group:'Cables',items:[
     {id:'pigtail',name:'Vovucai USB-C power leads, 5 pack',url:az('B0F31YX6XX'),spec:'22 AWG, 5V 3A',qty:'2',why:'One powers the Pi and one powers the screen, straight from the 5V junction. Cut to about 30 cm.'},
@@ -73,7 +72,7 @@ const BUY=[
     {id:'wire',name:'26 and 28 AWG stranded wire',url:search('28+AWG+stranded+silicone+wire'),spec:'Short lengths',qty:'33 jumpers',why:'3 at each of 11 corners. 26 AWG carries the strip power, and 28 AWG fits the tight corner under the top-left notch.',show:'wire:LED corners'},
     {id:'wire22',name:'22 AWG wire, red and black',spec:'Short lengths',qty:'1 pair',why:'5V and ground from the junction to the level shifter.',show:'wire:5V to level shifter'},
     {id:'cap',name:'0.1 µF ceramic capacitor',url:search('0.1uF+ceramic+capacitor+through+hole'),spec:'Through-hole',qty:'1',why:'Steadies the level shifter power.',show:'Level shifter parts'},
-    {id:'ties',name:'Small zip ties',spec:'3.6 mm wide or narrower',qty:'10',why:'For the wire clips on the back cover.'},
+    {id:'ties',name:'Small zip ties',spec:'3.6 mm wide or narrower',qty:'8',why:'For the wire clips on the back cover. The converter takes one more, 10 in or longer, or two or three small ones joined.',show:'Bench zip ties'},
     {id:'wall',name:'Wall screws',spec:'Heads under 9 mm, shafts under 5 mm',qty:'2',why:'For the keyholes, 196 mm apart.'},
     {id:'foam',name:'Thin foam tape',spec:'',qty:'',why:'Goes under the USB dongle strap. The diffusers snap on, so there is no glue to buy.'},
   ]},

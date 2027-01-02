@@ -8,14 +8,17 @@ const PAGES=['sign','explore','build','print','buy','wiring'];
 const OLD={render:'sign',cad:'explore',install:'wiring',steps:'build'};   // names used by links to earlier versions
 let V=null, page='', picked=[], several=false, step=0, left=false;   // several: a plain click adds, for touch screens
 
-// Ticks stay in this browser only.
-const KEY='block-p-ticks';
+// Ticks are kept in this browser, and in the page's own database when it is there (see syncTicks), so every device shows the same.
+const KEY='block-p-ticks', UNSENT='block-p-unsent';
 let ticks={};
 try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&typeof t==='object'&&!Array.isArray(t))ticks=t;}catch{}
 const ticked=(id,start=false)=>typeof ticks[id]==='boolean'?ticks[id]:start;
-function setTick(id,v){ticks[id]=v;try{localStorage.setItem(KEY,JSON.stringify(ticks));}catch{}}
+const unsent=new Set();   // changed here, not in the database yet. Kept too, so closing the page early loses nothing
+try{const u=JSON.parse(localStorage.getItem(UNSENT));if(Array.isArray(u))u.forEach(id=>typeof ticks[id]==='boolean'&&unsent.add(id));}catch{}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(ticks));localStorage.setItem(UNSENT,JSON.stringify([...unsent]));}catch{}}
+function setTick(id,v){ticks[id]=v;unsent.add(id);keep();send(id);}
 const press=(els,fn)=>els.forEach(b=>b.setAttribute('aria-pressed',String(!!fn(b))));
-const box=(id,start,label)=>`<input type="checkbox" data-tick="${id}" ${ticked(id,start)?'checked':''} aria-label="${esc(label)}">`;
+const box=(id,start,label)=>`<input type="checkbox" data-tick="${id}" data-start="${start?1:''}" ${ticked(id,start)?'checked':''} aria-label="${esc(label)}">`;
 
 // Parts and wires, under one kind of id: a part's name, or "wire:" and its route.
 const ROUTES=[...new Set(DATA.wires.map(routeOf))];
@@ -182,14 +185,17 @@ function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore')
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}
 
 // Print page.
+const tickOf=p=>p.rev?p.file+'@'+p.rev:p.file;   // a changed part gets a fresh tick, and the old one stays
+const printed=p=>ticked(tickOf(p)), again=p=>!!p.rev&&!printed(p)&&ticked(p.file);
+const partName=p=>p.name||INFO[printParts(p)[0]][1];
 const printParts=p=>p.parts||[Object.keys(INFO).find(n=>INFO[n][0]===p.codes[0])];
 function drawPrints(){
   $('prints').innerHTML=PRINTS.map(({title,about,files})=>`<div class="group"><div class="head"><h2>${title}</h2><p>${about}</p></div><div class="grid">${files.map(p=>{
-    const n=printParts(p)[0], name=p.name||INFO[n][1];
-    return `<article class="part ${ticked(p.file)?'done':''}" id="p-${p.codes[0]}"><canvas width="320" height="240" data-pic="${p.file}" aria-hidden="true"></canvas><div>
+    const n=printParts(p)[0], name=partName(p);
+    return `<article class="part ${printed(p)?'done':''}" id="p-${p.codes[0]}"><canvas width="320" height="240" data-pic="${p.file}" aria-hidden="true"></canvas><div>
       <div class="head"><h3>${esc(name)}</h3><span class="code">${p.codes.join(', ')}</span></div>
-      <p>${p.size}${p.size.includes('×')?' mm':''}</p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}<code>${p.file}</code></div>
-      <footer><label class="tick">${box(p.file,false,name+' printed')}<span>Printed</span></label><button data-see="${esc(n)}" aria-label="See ${esc(name)} in 3D">See in 3D</button></footer></article>`;}).join('')}</div></div>`).join('');
+      <p>${p.size}${p.size.includes('×')?' mm':''}</p><p class="flag" data-flag="${p.file}"></p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}<code>${p.file}</code></div>
+      <footer><label class="tick">${box(tickOf(p),false,name+' printed')}<span>Printed</span></label><button data-see="${esc(n)}" aria-label="See ${esc(name)} in 3D">See in 3D</button></footer></article>`;}).join('')}</div></div>`).join('');
 }
 let drawn=false;
 function drawPictures(){
@@ -199,8 +205,20 @@ function drawPictures(){
 }
 const meter=(id,have,all,what)=>{$(id).innerHTML=`${have} of ${all} ${what}<span><i style="width:${have/all*100}%"></i></span>`;};
 const needed=BUY.filter(g=>g.group!=='Optional').flatMap(g=>g.items);
+// What is left to print, and why a part is asked for again.
+function flags(){
+  for(const p of FILES){
+    const el=document.querySelector(`[data-flag="${p.file}"]`);
+    el.textContent=printed(p)?'':p.wait?'Wait. '+p.wait:again(p)?'Print again. '+p.changed:p.rev?'Changed. '+p.changed:'';
+    el.hidden=!el.textContent;
+  }
+  const open=FILES.filter(p=>!printed(p)), row=(title,list)=>list.length?`<div><h3>${title}</h3><p class="chips">${list.map(p=>`<button data-to="p-${p.codes[0]}">${chip({code:p.codes[0],kind:''})}<span>${esc(partName(p))}</span></button>`).join('')}</p></div>`:'';
+  const html=row('Print now',open.filter(p=>!p.wait))+row('Wait',open.filter(p=>p.wait))||'<p>Everything is printed.</p>';
+  if($('todo').dataset.now!==html){$('todo').innerHTML=html;$('todo').dataset.now=html;}
+}
 function meters(){
-  meter('print-meter',FILES.filter(p=>ticked(p.file)).length,FILES.length,'files printed');
+  flags();
+  meter('print-meter',FILES.filter(printed).length,FILES.length,'files printed');
   meter('buy-meter',needed.filter(i=>ticked('buy-'+i.id,i.have)).length,needed.length,'in hand');
 }
 function drawBuys(){
@@ -212,6 +230,58 @@ function drawBuys(){
         <p>${esc(i.why)}${i.also?` Also: ${i.also.map(a=>link(...a)).join(', ')}.`:''}</p><div class="side"><b>${esc(i.qty)}</b>${i.show?`<button data-see="${esc(i.show)}" aria-label="See ${esc(i.name)} in 3D">3D</button>`:''}</div></div>`;}).join('')}</div></div>`:'';
   }).join('')||'<p>You have everything on the list.</p>';
   press(qa('[data-left]'),b=>b.dataset.left===String(left));
+}
+
+// Shared ticks: one document each, {key, on}. A change made here wins until it is sent. Otherwise the database wins.
+let cloud=null, live=false;
+const sending=new Set();
+const noteSaved=t=>{if($('saved').textContent!==t)$('saved').textContent=t;};
+async function send(id){
+  if(!live||sending.has(id)||!unsent.has(id)) return;
+  sending.add(id);
+  let tries=0;
+  while(unsent.has(id)){
+    const on=ticks[id];
+    try{
+      await cloud.doc(id.replace(/[^\w.@-]/g,'_')).set({key:id,on});
+      if(ticks[id]===on){unsent.delete(id);keep();}
+      tries=0;
+    }catch(e){
+      if(++tries>2){console.error(e);noteSaved('Some checkmarks are saved only in this browser for now. They sync when you open the page again.');break;}
+      await new Promise(r=>setTimeout(r,800*tries+Math.random()*400));
+    }
+  }
+  sending.delete(id);
+  if(!unsent.size) noteSaved('Checkmarks are saved with this page, on all your devices.');
+}
+function drawTicks(){
+  for(const b of qa('[data-tick]')){
+    const on=ticked(b.dataset.tick,!!b.dataset.start); if(b.checked===on) continue;
+    b.checked=on; const row=b.closest('.part,.item,li'); if(row) row.classList.toggle('done',on);
+  }
+  if(left) drawBuys();
+  qa('#rail button').forEach((b,i)=>{const on=ticked('step-'+i);b.classList.toggle('done',on);b.setAttribute('aria-label',`Step ${i+1}: ${STEPS[i].title}${on?', done':''}`);});
+  $('step-done').checked=ticked('step-'+step);
+  meters();
+}
+async function syncTicks(){
+  const db=self.claude&&self.claude.use?await self.claude.use('db'):null;
+  if(!db) return;
+  cloud=db.collection('ticks');
+  cloud.onSnapshot(snap=>{
+    const stored=new Set();
+    for(const d of snap.docs){
+      const {key,on}=d.data()||{}; if(typeof key!=='string'||typeof on!=='boolean') continue;
+      stored.add(key); if(!unsent.has(key)) ticks[key]=on;
+    }
+    if(!snap.metadata.fromCache&&!live){   // first full answer: send what only this browser knows
+      live=true;
+      for(const id in ticks) if(typeof ticks[id]==='boolean'&&!stored.has(id)) unsent.add(id);
+      if(!unsent.size) noteSaved('Checkmarks are saved with this page, on all your devices.');
+    }
+    keep(); drawTicks();
+    if(live) [...unsent].forEach(send);
+  },e=>{console.error(e);live=false;noteSaved('Checkmarks are saved only in this browser for now. Reload the page to sync them.');});
 }
 
 // Fixed lists.
@@ -317,6 +387,8 @@ function start(was={}){
   for(const id of [was.picked].flat()) if(typeof id==='string'&&(INFO[id]||id.startsWith('wire:')&&ROUTES.includes(id.slice(5)))&&!picked.some(p=>same(p,id))) pick(id,{more:true});
 }
 if(hot&&hot.ready) hot.ready(d=>start(d||{})); else start(hot&&hot.data||{});
+
+syncTicks().catch(e=>console.error(e));
 
 createViewer($('stage'),{
   pick:(id,point,more)=>{if(page==='build'){if(id&&INFO[id]){shownParts=[id];V.mark([id],point);label([id]);press(qa('[data-show]'),b=>same(b.dataset.show,id));}else if(!id){shownParts=[];V.mark([]);label([]);press(qa('[data-show]'),()=>false);}else{shownParts=[];V.mark([id],point);label([id]);}}else pick(id,{point,more:more||several});},
