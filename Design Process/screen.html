@@ -987,7 +987,10 @@ const SIGN = (() => {
   const lib = { videos: [], albums: [] };
   const idle = Object.entries(F.idle).map(([id, name]) => ({ id, name, own: false, video: id === 'formation' ? blob(MEDIA['idle.mp4']) : null,
     image: id === 'formation' ? MEDIA['idle.jpg'] : MEDIA[`idle/${id}.jpg`], thumb: MEDIA[`idle/${id}.thumb.jpg`] }));
-  const net = { current: 'Home Wi-Fi', saved: ['Home Wi-Fi', 'Family Wi-Fi'], list: [['Home Wi-Fi', 92, 1], ['Family Wi-Fi', 71, 1], ['Neighbor', 48, 1], ['Coffee shop guest', 30, 0]] };
+  // Made-up networks. Saved ones can be out of range, and "Upstairs" turns down every password
+  const net = { current: 'Home', preferred: null, saved: ['Home', 'Home 2.4', 'Grandma’s house'], turnsDown: 'Upstairs',
+    list: [['Home', 92, 'WPA2 WPA3', [5]], ['Home 2.4', 84, 'WPA2', [2.4]], ['Upstairs', 61, 'WPA2', [2.4, 5]], ['Neighbor', 48, 'WPA2', [2.4, 5]], ['Coffee shop guest', 30, '', [2.4]]] };
+  const heard = ssid => net.list.find(n => n[0] === ssid), ghz = n => `${n} GHz`;
   let sleeping = false, wifi = { status: 'idle', ssid: null, message: null }, setup = null, setupRun = 0, failed = 0;
   let updater = { status: 'idle', message: null }, power = 'on';
   const started = Date.now() - 52.4 * 3600e3;
@@ -1087,18 +1090,20 @@ const SIGN = (() => {
     '/api/system': () => ({ hostname: 'blockp', ip: null, wifi: net.current, temp_c: 51.2, uptime_h: +((Date.now() - started) / 3600e3).toFixed(1), ytdlp: 'sample',
       videos: lib.videos.length, albums: lib.albums.length, storage: storage(),
       checks: { 'LED strip': ok('connected'), Audio: ok('USB audio found'), Microphones: ok('none: audio input is blocked'), Touch: ok('touch screen found'), Clock: ok('synced'), Power: ok('no low-voltage events'), Temperature: ok('51.2 °C') } }),
-    '/api/wifi': async () => {
-      await wait(900);
-      const networks = net.list.map(([ssid, signal, secure]) => ({ ssid, signal, secure: !!secure, connected: ssid === net.current, saved: net.saved.includes(ssid) }))
+    '/api/wifi': async url => {
+      if (!/[?&]scan=0\b/.test(url)) await wait(900);
+      const networks = net.list.map(([ssid, signal, security, bands]) => ({ ssid, signal, secure: !!security, security, bands: bands.map(ghz), connected: ssid === net.current, saved: net.saved.includes(ssid) }))
         .sort((a, b) => b.connected - a.connected || b.signal - a.signal);
-      return { networks, saved: net.saved.map(s => ({ name: s, ssid: s })), current: net.current };
+      // The addresses are ones set aside for examples (RFC 5737), and no real device has this MAC
+      const link = net.current ? { ip: '192.0.2.24', router: '192.0.2.1', dns: '192.0.2.1', mac: '02:00:00:00:00:01', band: ghz(Math.max(...(heard(net.current)?.[3] || [2.4]))) } : null;
+      return { networks, saved: net.saved.map(ssid => ({ ssid, default: ssid === net.preferred })), current: net.current, link };
     },
     '/api/setup': () => ({ ssid: 'BlockP-DEMO', password: 'sample-only', page: 'http://the-sign/setup' }),
   };
   window.fetch = async url => {
     const page = pages[String(url).split('?')[0]];
     if (!page) throw new TypeError('not on this page: ' + url);
-    const body = clone(await page());
+    const body = clone(await page(String(url)));
     return { ok: true, json: async () => body };
   };
 
@@ -1257,10 +1262,10 @@ const SIGN = (() => {
     else if (t === 'delete_album') { lib.albums = lib.albums.filter(a => a.name !== c.name); return changed(); }
     else if (t === 'wifi_setup') return c.on ? setupStart() : setupStop();
     else if (t === 'wifi_connect') return joinWifi(c);
-    else if (t === 'wifi_forget') {
-      net.saved = net.saved.filter(s => s !== c.name);
-      if (net.current === c.name) net.current = null;
-      toast('Network forgotten');
+    else if (t === 'wifi_forget') return forgetWifi(c.ssid ?? c.name);
+    else if (t === 'wifi_default') {
+      if (!net.saved.includes(c.ssid)) return;
+      if (c.on) net.preferred = c.ssid; else if (net.preferred === c.ssid) net.preferred = null;
     } else if (t === 'update_downloader') {
       if (updater.status === 'running') return;
       updater = { status: 'running', message: 'Checking for a newer downloader…' }; push();
@@ -1276,11 +1281,25 @@ const SIGN = (() => {
     if (!ssid || new TextEncoder().encode(ssid).length > 32 || String(password || '').length > 128) return toast('That network name or password can’t be right');
     if (wifi.status === 'connecting') return;
     wifi = { status: 'connecting', ssid, message: null }; push();
+    const before = net.current;
     await wait(2200);
+    if (ssid === net.turnsDown) { net.current = before; wifi = { status: 'failed', ssid, message: 'Wrong password. Try again.' }; return push(); }
     net.current = ssid;
     if (!net.saved.includes(ssid)) net.saved.push(ssid);
-    if (hidden && !net.list.some(n => n[0] === ssid)) net.list.push([ssid, 60, 1]);
+    if (hidden && !net.list.some(n => n[0] === ssid)) net.list.push([ssid, 60, 'WPA2', [2.4]]);
     wifi = { status: 'connected', ssid, message: `Connected to ${ssid}` }; push(); toast(wifi.message);
+  }
+  // Without the network it was on, the sign joins another saved one it can hear: the default first, then the strongest
+  async function forgetWifi(ssid) {
+    if (!net.saved.includes(ssid)) return;
+    net.saved = net.saved.filter(s => s !== ssid);
+    if (net.preferred === ssid) net.preferred = null;
+    toast('Network forgotten');
+    if (net.current !== ssid) return push();
+    net.current = null;
+    const next = net.list.filter(n => net.saved.includes(n[0])).sort((a, b) => (b[0] === net.preferred) - (a[0] === net.preferred) || b[1] - a[1])[0];
+    if (next) await joinWifi({ ssid: next[0] });
+    else { wifi = { status: 'idle', ssid: null, message: null }; push(); }
   }
   // Setup with a phone, played through by itself: there's no phone here to scan the code
   async function setupStart() {
@@ -1291,9 +1310,9 @@ const SIGN = (() => {
     };
     sleep(false);
     if (await alive(1800, 'starting') && await alive(7000, 'ready') && await alive(2200, 'ready', { phone: 'joined' }) && await alive(3500, 'ready', { phone: 'page' })
-      && await alive(3000, 'joining', { network: 'Home Wi-Fi', stays: true })) {
-      net.current = 'Home Wi-Fi'; if (!net.saved.includes(net.current)) net.saved.push(net.current);
-      await alive(0, 'done', { network: 'Home Wi-Fi', message: 'Connected to Home Wi-Fi' });
+      && await alive(3000, 'joining', { network: 'Home', stays: true })) {
+      net.current = 'Home'; if (!net.saved.includes(net.current)) net.saved.push(net.current);
+      await alive(0, 'done', { network: 'Home', message: 'Connected to Home' });
     }
   }
   async function setupStop() {

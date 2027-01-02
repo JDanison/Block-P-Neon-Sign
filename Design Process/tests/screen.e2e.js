@@ -81,6 +81,17 @@ const errs = [], net = [];
     out('a short password is refused', await ev(() => /8 characters/.test($('#toast').textContent)));
     for (const k of 'word') await p.click(`[data-key="${k}"]`); await p.click('[data-key=join]');
     out('the keyboard joins a network', await settle(p, () => SIGN.state().wifi.ssid === 'Neighbor' && SIGN.state().wifi.status === 'connected'));
+    // The stand-in's side of the Wi-Fi page, asked directly
+    const wifi = q => ev(async q => (await fetch('/api/wifi' + q)).json(), q), ask = async (type, more, fn) => { await ev(([t, m]) => cmd(t, m), [type, more]); return settle(p, fn || (() => true)); };
+    let w = await wifi('');
+    out('networks say what they are', w.networks[0].connected && w.networks.every(n => n.ssid && n.signal > 0 && n.signal <= 100 && n.secure === !!n.security && n.bands.length) && w.link.band === '5 GHz' && w.saved.some(s => !w.networks.some(n => n.ssid === s.ssid)), JSON.stringify(w));
+    out('a quick look needs no scan', await ev(async () => { const t = performance.now(); await fetch('/api/wifi?scan=0'); return performance.now() - t < 200; }));
+    out('a wrong password is said so', await ask('wifi_connect', { ssid: 'Upstairs', password: 'wrong-one' }, () => app.state.wifi.status === 'failed' && app.state.wifi.ssid === 'Upstairs' && /Wrong password/.test(app.state.wifi.message)) && (w = await wifi('?scan=0')).current === 'Neighbor' && !w.saved.some(s => s.ssid === 'Upstairs'), JSON.stringify(w));
+    for (const ssid of ['Home', 'Home 2.4', 'Nobody', null, '__proto__']) await ask('wifi_default', { ssid, on: true }); await p.waitForTimeout(50);
+    w = await wifi('?scan=0'); out('one default at most', w.saved.filter(s => s.default).map(s => s.ssid).join() === 'Home 2.4', JSON.stringify(w.saved));
+    out('forgetting the network in use joins the default', await ask('wifi_forget', { ssid: 'Neighbor' }, () => app.state.wifi.status === 'connected' && app.state.wifi.ssid === 'Home 2.4') && (w = await wifi('?scan=0')).current === 'Home 2.4' && !w.saved.some(s => s.ssid === 'Neighbor'), JSON.stringify(w));
+    for (const s of w.saved.filter(s => s.ssid !== 'Home 2.4')) await ask('wifi_forget', { ssid: s.ssid });
+    await ask('wifi_forget', { ssid: 'Home 2.4' }, () => app.state.wifi.status === 'idle'); w = await wifi('?scan=0'); out('with none left it is on no network', w.current === null && w.link === null && !w.saved.length, JSON.stringify(w));
     await ev(() => { go('library'); app.lib.videos.forEach(v => cmd('delete_video', { id: v.id })); app.lib.albums.forEach(a => cmd('delete_album', { name: a.name })); });
     out('an emptied library goes idle', await settle(p, () => !app.lib.videos.length && !app.lib.albums.length && app.state.player.mode === 'idle' && /No videos yet/.test($('#sheet').innerText)));
     await ev(() => cmd('play_videos')); out('and says there is nothing to play', await settle(p, () => $('#toast').textContent === 'Nothing to play yet'));
