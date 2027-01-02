@@ -11,12 +11,12 @@ Only the screen's details come from the maker. Other details are seller listings
 | [Waveshare 8DP-CAPLCD 8" screen](https://www.amazon.com/dp/B0BPMCTQQ8) | 1280 x 800 HDMI | Includes HDMI, USB, micro-HDMI adapter and spacers |
 | [Meiyue 12V 5A adapter](https://www.amazon.com/dp/B0BPSQ84TT) | 60W, 5.5 x 2.1 mm plug | About 5 ft cord. Check it is center positive |
 | Female DC jack with screw terminal | 5.5 x 2.1 mm, 2-way screw terminal | Often included with 12V adapters; buy a pack if yours wasn't. It sits in a pocket on the lower cover under a printed strap, and the cord plugs in through the bottom of the foot. The pocket fits the jack John has, measured from photos on January 2, 2027: 38 mm long, 14.5 mm wide and 12.3 mm high, with a round 9.9 mm nose |
-| [uxcell 12V to 5V converter, 10A 50W](https://www.amazon.com/dp/B01ENT1PPM) | 12V/24V in, fixed 5V 10A out, potted, 64 x 57 x 22 mm | Replaces the KNACRO, which went out of stock. Fits the CAD pocket as is. Backups that also fit, all on Amazon: [Aweking B06WWBDW31](https://www.amazon.com/dp/B06WWBDW31) (57 x 64 x 22 mm, turned sideways), [YAXIGE B0G2S9VRZQ](https://www.amazon.com/dp/B0G2S9VRZQ) (58 x 40 x 22 mm, add a foam pad) and [DROK B00CEP3A0Q](https://www.amazon.com/dp/B00CEP3A0Q) (65 x 58 x 22 mm). The pocket fits any potted 5V 10A module up to 66 x 60 x 22 mm. Assume no reverse-polarity protection, so confirm the adapter is center positive before connecting |
+| [uxcell 12V to 5V converter, 10A 50W](https://www.amazon.com/dp/B01ENT1PPM) | 12V/24V in, fixed 5V 10A out, potted, 64 x 57 x 22 mm | John has it: 63.95 x 57.89 x 21.73 mm by calipers. The back cover fits this exact one. Its red wire is 12V in and its yellow wire is 5V out. Assume no reverse-polarity protection, so confirm the adapter is center positive before connecting |
 | [Vovucai USB-C power leads, 5 pack](https://www.amazon.com/dp/B0F31YX6XX) | 22 AWG, 5V 3A | Uses 2. Cut to about 30 cm |
 | [SN74AHCT125N, 5 pack](https://www.amazon.com/dp/B08FHD994N) | 3.3V to 5V level shifter | Skip if you have one |
 | [chenyang flat HDMI to micro-HDMI cable](https://www.amazon.com/dp/B01367WEI4) | 0.2 m, straight plugs at both ends | The CAD uses straight plugs at both ends. If the listing offers angled versions, pick the straight one |
 | USB-A to side-angle USB-C cable | About 1 ft, straight USB-A, side-angle USB-C, must carry data | For touch. A side-angle plug turns the cable flat along the screen board. The CAD route is 259 mm between the plugs, so 6 in is too short |
-| [Geekworm P122 armor case](https://www.amazon.com/dp/B07VD568FB) | Aluminum, no fan, for Pi 4. About 87 x 56 x 25.5 mm | Cools the Pi with no fan. Replaces the N300, which sold out. Geekworm lists no size, so measure it before printing the upper back cover. A metal case can weaken Wi-Fi, so test it before closing the sign |
+| [Geekworm P122 armor case](https://www.amazon.com/dp/B07VD568FB) | Aluminum, no fan, for Pi 4. 56.49 mm wide and 23.97 mm thick by calipers | Cools the Pi with no fan. Its own 4 screws hold it together, and the printed brackets hold it to the back cover. A metal case can weaken Wi-Fi, so test it before closing the sign |
 | [Glvaner M3 x 10 mm self-tapping screws, 100 pack](https://www.amazon.com/dp/B09NPL4P9W) | 304 stainless steel, pan washer head | Uses 50 |
 | [PATIKIL perfboard, 24 pack](https://www.amazon.com/dp/B0CBPRBRTT) | 1.2 x 1.2 in | Holds the level shifter |
 | [eSUN Lithophane White PLA+, 1 kg](https://www.amazon.com/dp/B0D7PZS1VV) | LED diffuser | Translucent white. Test with your strip first |
@@ -33,7 +33,8 @@ Only the screen's details come from the maker. Other details are seller listings
 
 Needed for the current CAD model, if you don't already have them.
 
-- 10 small zip ties, 3.6 mm wide or narrower
+- 8 small zip ties, 3.6 mm wide or narrower, for the wire clips
+- 1 zip tie for the converter, 10 in or longer and up to 4.8 mm wide, or two or three small ones joined
 - 2 wall screws with heads under 9 mm and shafts under 5 mm
 - 4 stick-on rubber bumpers, about 8 mm tall
 - Thin foam tape. The diffuser snaps on, so it needs no glue

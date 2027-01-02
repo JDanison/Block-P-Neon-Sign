@@ -32,6 +32,8 @@ const INFO={
   'Pi connectors':['E9','Raspberry Pi ports','USB, network, HDMI and power ports, and the pins that send the LED signal.'],
   'Cable plugs':['E11','Raspberry Pi plugs','The ends of the USB, HDMI and power cables.'],
   'Converter':['E12','12V to 5V converter','Turns the 12V from the wall into the 5V that everything inside uses.'],
+  'Converter leads':['E12','Converter wires','Left to right with the wires pointing down: red is 12V in, black is ground in, black is ground out, yellow is 5V out. Check the tags before you connect them.'],
+  'Converter zip tie':['H1','Converter zip tie','Holds the converter down. It runs under the converter in a groove, through a printed bridge at each end, and over the middle. Use one tie 10 in or longer, or join two or three small ones.'],
   'USB audio dongle':['E13','USB audio dongle','Turns sound from the Pi into a signal for the speakers.'],
   'Speaker plug':['E14','Speaker plug','Connects both speakers to the USB audio dongle.'],
   'USB cable socket':['E15','USB cable end','The short cable that connects the USB audio dongle to the Pi.'],
@@ -45,10 +47,10 @@ const INFO={
   'LED chips':['E22','LED strip','The strip behind the glowing outline, in 12 pieces joined at the corners.'],
 };
 
-const COLORS={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0x8c7a3a,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
+const COLORS={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0xb4b7ba,'Converter leads':0x26272b,'Converter zip tie':0xf2f2ee,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
 
 const STRIPS=['LED strip','LED chips'];
-const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 
 function explodeOffset(p){
   const up=p.name.endsWith('upper')?18:p.name.endsWith('lower')?-18:0;
@@ -69,7 +71,7 @@ function explodeOffset(p){
 
 const BACK=[.12,.1,-1], FRONT=[.25,.12,1];
 // Parts that ride on the back cover, and the wires that stay with it.
-const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 const inner=['5V converter to junction','5V to Pi','5V to level shifter','Pi GPIO to shifter','USB to dongle'];
 const STEPS=[
   {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Slide the lips on the lower section in behind the upper one, until the wedge drops into its notch and the seam closes. Start all 4 M3 × 10 mm screws in the splice, then tighten them a little at a time.',
@@ -93,7 +95,7 @@ const STEPS=[
    tips:['The screen ports get covered later, so this is the only time they are easy to reach.','The back view shows the screen upside down. That is correct.']},
   {title:'Build up the back cover on your bench',text:'With the cover on the bench, mount the Pi in its case, the converter, the 5V junction, the level shifter and the USB dongle. Wire everything that stays on the cover.',
    add:hold,hold:true,only:true,from:Object.fromEntries(hold.map(n=>[n,[0,0,110]])),wires:inner,dir:[.2,.15,1],dist:.75,focus:[191,265,-170],
-   tips:['The three brackets rest on top of the Pi case and screw to the posts beside it.','The USB dongle has no mounting holes. Set it in its cradle and screw the strap over it.','Route the wires through the clips and zip-tie them.','Fit the microSD card before the Pi goes in its case, or check that you can still reach its slot.','Finish every solder joint and tie down these wires now.']},
+   tips:['The three brackets rest on top of the Pi case and screw to the posts beside it. Use the larger holes. Brackets printed before January 2, 2027 have a second, smaller hole that stays empty.','Lay the converter in its corner stops with its flat side down and its wires facing the stem. One zip tie holds it: pass it under both printed bridges and the converter, in the groove, then up over the middle between two low fins.','The converter\'s own wires use other colors: red is 12V in and yellow is 5V out. Go by the tags on them.','The USB dongle has no mounting holes. Set it in its cradle and screw the strap over it.','Route the wires through the clips and zip-tie them.','Fit the microSD card before the Pi goes in its case, or check that you can still reach its slot.','Finish every solder joint and tie down these wires now.']},
   {title:'Connect the cover to the shell',text:'Stand the cover on its long bottom edge right behind the shell, close enough for the shortest cables to reach. Connect the cables between the two halves.',
    add:[],hold:true,dir:[1,.3,.1],dist:1.25,focus:[166,226,-60],
    tips:['1. HDMI ribbon into the Pi. Connect this first, because it is the shortest.','2. Screen power and the touch cable (straight USB-A end into the Pi).','3. Speaker plug into the dongle.','4. LED 5V at both ends and LED data. The 12V leads from the jack connect at the last step, when the lower cover goes on.','The model shows solid parts, so it cannot show how the loose cables flex here. Try this step on the bench before printing the full sign.']},
