@@ -20,7 +20,7 @@ const PRINTS=[
   ]},
   {title:'Back covers',about:'Black.',files:[
     {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 28',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
-    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Comes with 3 small U-shaped spacers that go behind a short DC jack. Keep them.'},
+    {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Changed January 2, 2027, to fit the DC jack you have. Do not print an older copy.'},
   ]},
   {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[
     {file:'BLACK_screen_clip_top_left_A',codes:['P7'],size:'33 × 22 × 8'},
@@ -39,7 +39,7 @@ const FILES=PRINTS.flatMap(g=>g.files);
 
 // Sizes to compare with the CAD, and the printed parts each one affects.
 const MEASURE=[
-  ['DC jack and cord plug','The pocket fits jacks 30 to 38 mm long, up to 14 mm wide and 11.3 to 13 mm high. The plug hole is 12 mm.',['P2','P6','P15']],
+  ['Cord plug','Measure the diameter of its plastic grip. The plug hole is 12 mm, and the jack sits about 4 mm inside it.',['P2']],
   ['USB audio dongle','Total length, body length, width and thickness.',['P5','P14']],
   ['Pi in its case','Length, width, thickness, and height to the top of the USB ports.',['P5']],
   ['Converter','The pocket fits up to 66 × 60 × 22 mm. Note which side its wires leave.',['P5']],
@@ -55,7 +55,7 @@ const BUY=[
     {id:'screen',name:'Waveshare 8DP-CAPLCD 8" screen',url:az('B0BPMCTQQ8'),spec:'1280 × 800 HDMI, touch',qty:'1',why:'Comes with HDMI, USB, a micro-HDMI adapter and spacers. Tested on the Pi.',show:'Screen',have:true},
     {id:'strip',name:'FCOB WS2812B strip, 6.56 ft',url:az('B0FL7GKGVM'),spec:'5V, 160 LEDs/m, 5 mm wide',qty:'1.3 m',why:'The glowing outline: 200 LEDs in 12 sections. Check its cut marks. If they come every 2 LEDs, the layout becomes 192.',show:'LED strip',have:true},
     {id:'adapter',name:'Meiyue 12V 5A adapter',url:az('B0BPSQ84TT'),spec:'60W, 5.5 × 2.1 mm plug',qty:'1',why:'The only cord into the sign, about 5 ft long. Check that it is center positive.'},
-    {id:'jack',name:'Female DC jack with screw terminal',spec:'5.5 × 2.1 mm, 2-way',qty:'1',why:'Often included with the adapter. Buy a pack if yours was not. It sits under a printed strap in the foot.',show:'Power jack'},
+    {id:'jack',name:'Female DC jack with screw terminal',spec:'5.5 × 2.1 mm, 2-way',qty:'1',why:'Often included with the adapter. Buy a pack if yours was not. It sits under a printed strap in the foot.',show:'Power jack',have:true},
     {id:'converter',name:'uxcell 12V to 5V converter',url:az('B01ENT1PPM'),spec:'10A 50W, potted, 64 × 57 × 22 mm',qty:'1',why:'Turns 12V into a steady 5V beside the parts that use it. Any potted 5V 10A module up to 66 × 60 × 22 mm fits.',also:[['Aweking',az('B06WWBDW31')],['YAXIGE (add a foam pad)',az('B0G2S9VRZQ')],['DROK',az('B00CEP3A0Q')]],show:'Converter'},
     {id:'shifter',name:'SN74AHCT125N, 5 pack',url:az('B08FHD994N'),spec:'3.3V to 5V logic',qty:'1',why:'Raises the Pi data signal to the 5V the strip expects. The rest are spares.',show:'Level shifter parts'},
     {id:'perfboard',name:'PATIKIL perfboard, 24 pack',url:az('B0CBPRBRTT'),spec:'1.2 × 1.2 in',qty:'1',why:'Holds the level shifter circuit.',show:'Level shifter board'},
