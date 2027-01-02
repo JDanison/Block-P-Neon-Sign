@@ -5,9 +5,10 @@ Last updated: December 23, 2026
 ## Get back to everything
 
 - **Everything in one link:** https://claude.ai/artifact/7JiZs627D4oxsy8ad2iG6d
-  - Six pages: **Sign** (the glowing render), **Explore** (click any part, layers, cutaway), **Build** (11 steps in 3D), **Print**, **Buy** and **Wiring**. Add `#print`, `#build-4` or `#part-P7` to the link to open one directly. Ticks on the lists are saved with the page, so every device shows the same ones.
+  - Seven pages: **Sign** (the glowing render), **Screen** (the sign's own touchscreen app, with sample shows and the light outline following it), **Explore** (click any part, layers, cutaway), **Build** (11 steps in 3D), **Print**, **Buy** and **Wiring**. Add `#screen`, `#screen-wifi`, `#print`, `#build-4` or `#part-P7` to the link to open one directly. Ticks on the lists are saved with the page, so every device shows the same ones.
   - Its source is `Design Process/page`. The print list, shopping list and sizes to check are in `content.js`. Part names and build steps are in `model-data.js`.
-  - Rebuild it after changing those files or the CAD viewer: `python "Design Process/build_combined.py"` writes `Design Process/block-p-sign.html`, then republish that file. Keep the page's database setting when you do, because the ticks are stored in its `ticks` collection. When a part's shape changes, raise its `rev` in `content.js` so the page asks for it again.
+  - Rebuild it after changing those files or the CAD viewer: `python "Design Process/build_combined.py"` writes `Design Process/block-p-sign.html` and `Design Process/screen.html`. Republish both together, as `index.html` and `screen.html`. Keep the page's database setting when you do, because the ticks are stored in its `ticks` collection. When a part's shape changes, raise its `rev` in `content.js` so the page asks for it again.
+  - The Screen page is the real app from `Software/blockp-app/ui`, put together by `Design Process/build_screen.py` with a stand-in for the sign from `Design Process/page/screen`. Rebuild after changing the app, too. Everything in it is a sample: no real videos, photos, Wi-Fi names or addresses. Check it with `python -m pytest "Design Process/tests"`.
 - **Older pages:** the [renders and wiring page](https://claude.ai/artifact/UUrsDX5AFSufHLUw4droVF) and [CAD viewer](https://claude.ai/artifact/BhFKYkZ5V4AmjUNsZYKAa3) still open, but their text no longer feeds the page above. Their saved copies are `Design Process/Renders/block-p-renders.html` and `Hardware/CAD/block_p_viewer.html`. The page above takes its 3D model from the second one, so keep it.
 - **CAD files:** `Hardware/CAD`, with print files in `Hardware/CAD/print/Option A` (John chose option A; `Option B` is an unused backup)
 - **Parts list:** `Hardware/BOM.md`
@@ -86,6 +87,7 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 - Five built-in idle screens to pick from, on the sign or a phone
 - Upload your own photo or a video of up to 30 seconds from a phone or computer
 - Broken, huge or fake files are turned away, and the band formation always stays as the fallback
+- January 2, 2027: Animated, Still and Off sit right on the Settings page, and **Choose picture** replaces **Change**. Still works for your own videos too. Installed and tested on the Pi the same night: Off and Still use 2 to 3% of one core for the screen, Animated 37%
 
 ## Wi-Fi setup by phone (December 23, 2026)
 
@@ -95,6 +97,14 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 - The sign's temporary Wi-Fi has a new password each time, closes after 10 minutes and opens only the setup page
 - A sign with no saved Wi-Fi offers it by itself
 - Goes back to 5 GHz after setup, since the sign has to join on 2.4 GHz to keep the phone connected. Tested on the Pi December 24, 2026: back on 5 GHz in about 5 seconds, also when setup is started again right away
+
+## Wi-Fi page (January 2, 2027)
+
+A clearer Wi-Fi page, laid out like a phone's. Tested on a computer with a pretend NetworkManager, and the default network's commands on a real one; not on the Pi yet:
+
+- The current network, saved ones and others nearby are apart, each with a details page
+- A saved network can be the default: the sign prefers it after a restart, and goes back to it if it ended up on another one by itself
+- Forgetting a network says what will happen and asks first
 
 ## Changes sent as a file: put away (January 1, 2027)
 

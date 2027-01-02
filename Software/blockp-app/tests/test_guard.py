@@ -139,7 +139,7 @@ def test_big_actions_from_a_phone_wait_for_the_sign(sign, phone, monkeypatch, ho
             o = {"Origin": base}
             async with http.ws_connect(base + "/api/ws", headers=o) as ws:
                 cmds = {"wifi": {"type": "wifi_connect", "ssid": "Home", "password": "hunter2secret"},
-                        "forget": {"type": "wifi_forget", "name": "Home"}, "update": {"type": "update_downloader"}}
+                        "forget": {"type": "wifi_forget", "ssid": "Home"}, "update": {"type": "update_downloader"}}
                 done = lambda: bool(sign.joined) or sign.settings["name"] == "Restored"
                 if what == "restore":
                     async with http.post(base + "/api/restore", headers=o, json=BACKUP) as r:
@@ -225,7 +225,7 @@ JUNK = [None, True, -1, 0, 10 ** 30, 1.5, "", "x", "../../settings", "\x00", "a"
 TYPES = ["play_video", "play_videos", "play_album", "next", "prev", "ended", "pause", "seek", "stop", "progress", "brightness", "volume",
          "mute", "lights", "settings", "led_test", "preset_save", "preset_apply", "preset_rename", "preset_delete", "event_save",
          "event_enable", "event_delete", "sleep", "edit_video", "delete_video", "video_rotation", "delete_photo", "delete_album",
-         "rename_album", "rename_photo", "create_album", "wifi_connect", "wifi_forget", "clear_download", "approve", "nonsense", None, 5, []]
+         "rename_album", "rename_photo", "create_album", "wifi_connect", "wifi_forget", "wifi_default", "clear_download", "approve", "nonsense", None, 5, []]
 FIELDS = ["id", "name", "new", "value", "on", "t", "patch", "event", "title", "year", "kind", "kinds", "seasons", "index", "photo", "ok",
           "position", "duration", "mode", "color", "speed", "brightness", "ssid", "password", "test", "lights"]
 

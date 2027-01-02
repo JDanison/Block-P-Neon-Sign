@@ -135,6 +135,8 @@ class Setup:
             await hw.hotspot_stop()
             if before and not joined and await hw.wifi_active() != before:
                 await hw.wifi_up(before)
+            if joined:
+                self.sign.wifi_picked = await hw.wifi_active()
             if faster:
                 self._faster = asyncio.create_task(self._go_faster())
         await self._show(*end)

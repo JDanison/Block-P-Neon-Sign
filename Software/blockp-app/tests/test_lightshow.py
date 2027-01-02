@@ -444,6 +444,14 @@ def test_the_lights_get_the_right_map(live_sign, videos, tmp_path, monkeypatch):
         W.map_file("v2", "sound").unlink()                          # deleted by hand while the sign runs
         s._show_key = None
         assert await settle() == (None, None, None) and s.maker._next() == ("v2", "sound")
+        s.settings["lights"]["mode"] = "screen"
+        s.player.update(mode="idle", queue=[], serial=s.player["serial"] + 1)
+        s.settings["playback"]["idle_screen"] = "neon_p"
+        assert (await settle())[2]
+        s.settings["playback"]["idle_on"] = False                   # a black screen: the lights rest
+        assert await settle() == (None, None, None) and s._show_key is None
+        s.settings["playback"]["idle_on"] = True
+        assert (await settle())[2]
         play(s, "photo", "../../secret")
         s.settings["lights"]["mode"] = "screen"
         assert await settle() == (None, None, None)

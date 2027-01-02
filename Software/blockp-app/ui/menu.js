@@ -67,9 +67,10 @@ function frost() {
   if (!SCREEN) return;
   const photo = photos.find(p => p.classList.contains('show'));
   const src = vid.classList.contains('show') ? vid : photo?._img ? photo._img
-    : idleVid.classList.contains('show') ? idleVid : idleImg;
+    : idleVid.classList.contains('show') ? idleVid : idleImg.classList.contains('show') ? idleImg : null;
   for (const [id, filter] of Object.entries(FROST)) {
     const c = $('#' + id), ctx = c.getContext('2d');
+    if (!src) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height); continue; }   // the idle screen is off
     ctx.filter = filter;
     // drawn 4 px past each edge, so the blur doesn't fade the edges to black
     try { ctx.drawImage(src, -4, -4, c.width + 8, c.height + 8); } catch { /* nothing loaded yet */ }
@@ -99,7 +100,7 @@ function go(view) {
   app.view = view;
   setFullPage(view !== 'home');
   if (view === 'settings' || view === 'phone' || view === 'wifi') loadSystem();
-  if (view === 'wifi' && !app.wifiLoading) loadWifi();
+  if (view === 'wifi' && !app.wifiLoading) loadWifi(true).then(() => { if (app.view === 'wifi') loadWifi(); });
   render();
   bumpAuto();
   syncLightWatch();
@@ -140,12 +141,12 @@ async function loadSystem() {
 
 // ---------- rendering ----------
 const TITLES = { library: 'Library', lights: 'Lights', settings: 'Settings', phone: 'Use your phone', add: 'Add',
-  wifi: 'Wi-Fi', join: 'Join a network', album: 'Album', schedule: 'Schedule', event: 'Event',
-  idle: 'Idle screen' };
+  wifi: 'Wi-Fi', join: 'Join a network', net: 'Network details', album: 'Album', schedule: 'Schedule', event: 'Event',
+  idle: 'Choose a picture' };
 // Phones, tablets and computers: a header with the sign's name, a live connection badge and tabs
 // (bottom tab bar on phones, top tabs on wider screens). Sub-pages keep a back button.
 const TABS = [['home', 'house', 'Home'], ['library', 'film', 'Library'], ['lights', 'lightbulb', 'Lights'], ['settings', 'settings', 'Settings']];
-const TAB_OF = { home: 'home', library: 'library', add: 'library', lights: 'lights', settings: 'settings', wifi: 'settings', join: 'settings', phone: 'settings', album: 'library',
+const TAB_OF = { home: 'home', library: 'library', add: 'library', lights: 'lights', settings: 'settings', wifi: 'settings', join: 'settings', net: 'settings', phone: 'settings', album: 'library',
   schedule: 'settings', event: 'settings', idle: 'settings' };
 function remoteHeader() {
   const tab = TAB_OF[app.view];
@@ -188,7 +189,7 @@ function render() {
   if (!SCREEN && app.shown !== app.view) document.body.scrollTop = 0;
   app.shown = app.view;
   const views = { home: homeView, library: libraryView, lights: lightsView, settings: settingsView, phone: phoneView, add: addView,
-    wifi: wifiView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };
+    wifi: wifiView, net: netView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };
   sheet.classList.toggle('full', app.view !== 'home' && SCREEN);
   const key = CACHED[app.view]?.();
   let body = key === undefined ? null : viewCache.get(app.view);
@@ -202,6 +203,7 @@ function render() {
   if (app.view === 'lights') app.lightsKey = lightsKey();
   if (app.view === 'schedule') app.schedKey = schedKey();
   if (app.view === 'idle') app.idleKey = idleKeyOf();
+  if (app.view === 'wifi' || app.view === 'net') wifiShown = (app.view === 'wifi' ? wifiView : netView)();
   sheetIn.innerHTML = header();
   sheetIn.append(body);
   sheetIn.insertAdjacentHTML('beforeend', '<div class="handle"></div>');
@@ -219,6 +221,6 @@ function update(fromRender = false) {
   else if (app.view === 'idle') { if (!fromRender && idleKeyOf() !== app.idleKey) render(); else updateIdle(); }
   else if (app.view === 'settings') updateSettings();
   else if (app.view === 'library' || app.view === 'album') { if (!fromRender) updateLibrary(); }
-  else if (app.view === 'wifi') { if (!fromRender) render(); }
+  else if (app.view === 'wifi' || app.view === 'net') { if (!fromRender) wifiChanged(); }
   else if (app.view === 'album') { if (!fromRender) render(); }
 }

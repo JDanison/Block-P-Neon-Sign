@@ -4,7 +4,7 @@ const SMALL=matchMedia('(max-width:820px),(max-height:500px)'), STACKED=matchMed
 const $=id=>document.getElementById(id), qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const PAGES=['sign','explore','build','print','buy','wiring'];
+const PAGES=['sign','explore','build','print','buy','wiring','screen'];
 const OLD={render:'sign',cad:'explore',install:'wiring',steps:'build'};   // names used by links to earlier versions
 let V=null, page='', picked=[], several=false, step=0, left=false;   // several: a plain click adds, for touch screens
 
@@ -163,6 +163,7 @@ function show(name){
   qa('nav a').forEach(a=>a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   $('main').scrollTop=scrolls[name]||0; if(was!==name) $('panel').scrollTop=0;
   if(name==='print') drawPictures();
+  screenPage(name==='screen');
   if(!V) return;
   V.enter(studio?name:null,edges());
   if(was===name) return;
@@ -180,6 +181,7 @@ function route(){
   if(name==='build'){if(n)goStep(n-1,true);show('build');return;}
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
+  if(name==='screen'&&rest[0]) screenPage.open(rest[0]);   // #screen-wifi opens the app on that page
 }
 function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}

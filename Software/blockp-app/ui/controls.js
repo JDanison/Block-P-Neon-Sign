@@ -55,7 +55,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-netinfo],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle],[data-idlemode]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { app.libEdit = false; return go(d.go); }
@@ -86,21 +86,17 @@ function bind() {
       return;
     }
     if (d.idle) {
-      setSetting('playback.idle_screen', d.idle);
+      setIdle({ idle_screen: d.idle, idle_on: true });      // picking one turns a switched-off idle screen back on
       return currentItem() ? toast('Saved. It shows when nothing is playing') : undefined;
     }
+    if (d.idlemode) return setIdle(d.idlemode === 'off' ? { idle_on: false }
+      : idleNow().video ? { idle_on: true, idle_style: d.idlemode } : { idle_on: true });    // one that can't move leaves the style alone
     if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
-    if (d.net) {
-      const n = app.wifiData?.networks.find(x => x.ssid === d.net);
-      if (n && !n.connected && app.state.wifi.status !== 'connecting') startJoin(n);
-      return;
-    }
-    if (d.forget) {
-      if (await confirmBox('Forget this network?', 'The sign won’t join it on its own anymore.', 'Forget', true)) {
-        cmd('wifi_forget', { name: d.forget });
-        setTimeout(loadWifi, 800);
-      }
-      return;
+    if (d.net || d.netinfo) {
+      const n = wifiNet(d.net || d.netinfo);
+      if (!n) return;
+      if (d.netinfo || n.connected || !n.near) { app.net = n.ssid; return go('net'); }
+      return app.state.wifi.status === 'connecting' ? undefined : startJoin(n);
     }
     if (d.field) { app.join.field = d.field; return refreshJoin(); }
     if (d.more) { e.stopPropagation(); return videoMenu(d.more); }
@@ -133,7 +129,7 @@ function bind() {
     switch (d.act) {
       case 'close': return closeSheet();
       case 'back': app.libEdit = false; app.presetEdit = false;
-        return go({ add: 'library', join: 'wifi', wifi: 'settings', album: 'library', event: 'schedule', idle: 'settings',
+        return go({ add: 'library', join: 'wifi', net: 'wifi', wifi: 'settings', album: 'library', event: 'schedule', idle: 'settings',
           phone: app.addKind === 'qr-idle' ? 'idle' : 'home',
           schedule: app.schedFrom || 'settings' }[app.view] || 'home');
       // ----- presets -----
@@ -190,6 +186,22 @@ function bind() {
       case 'updateDl': return cmd('update_downloader');
       case 'wake': return cmd('sleep', { on: false });
       case 'wifiRefresh': return loadWifi();
+      case 'wifiRetry': {
+        const w = app.state.wifi, n = wifiNet(w.ssid);
+        return startJoin(n?.near ? n : null, /^Wrong password/.test(w.message), w.ssid);
+      }
+      case 'netJoin': return startJoin(wifiNet(app.net));
+      case 'netPassword': return startJoin(wifiNet(app.net), true);
+      case 'netForget': return forgetNet();
+      case 'netDefault': {
+        const on = !wifiNet(app.net)?.isDefault;
+        if (SCREEN) {                                 // slides at once; from a phone, the sign is asked first
+          t.classList.toggle('on', on);
+          app.wifiData.saved.forEach(s => { s.default = s.ssid === app.net ? on : s.default && !on; });
+          holdWifi(300);
+        }
+        return cmd('wifi_default', { ssid: app.net, on });
+      }
       case 'wifiOther': return startJoin(null);
       case 'wifiPhone': closeSheet(); return cmd('wifi_setup', { on: true });
       case 'wifiJoin': return joinWifi();

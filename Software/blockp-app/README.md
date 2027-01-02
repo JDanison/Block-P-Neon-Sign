@@ -95,7 +95,13 @@ Two effects on the Lights page follow what's playing. There's no microphone, and
 
 ## Wi-Fi
 
-To change networks, go to **Settings**, then **Wi-Fi**, then **Change network**. It lists nearby networks, and you type the password on the on-screen keyboard. Saved networks rejoin with no typing, hidden networks are under **Other network**, and **Forget** removes old ones. The sign uses NetworkManager through `nmcli`, which needs `../Pi Setup/50-blockp-network.rules` installed.
+Go to **Settings**, then **Wi-Fi**. The page shows the current network, then saved ones, then others nearby. Tap a network to join it, or the **i** beside it for its signal, band, security and, for the current one, its addresses. New passwords are typed on the on-screen keyboard, and hidden networks are under **Other network**. **Forget this network** is on the details page and asks first. The sign uses NetworkManager through `nmcli`, which needs `../Pi Setup/50-blockp-network.rules` installed.
+
+**The default network** is a switch on a saved network's details page. Without one, the sign joins whichever it used last.
+
+- **It wins whenever the sign has to choose**, such as after a restart. NetworkManager stores it as `connection.autoconnect-priority` 100, so there's no second copy to go stale.
+- **The sign goes back to it** if it ended up on another network by itself (`keep_default` in `server.py`). It looks after 3 minutes, then less and less often, up to once an hour. It doesn't do this during a download, if the signal is under 35%, or for a default that hides its name.
+- **A network someone picks by hand stays** until it drops out or the sign restarts. Choosing a default never moves the sign by itself.
 
 **Set up with a phone** (on the same page, only on the sign's screen) saves typing the password on the sign:
 
@@ -125,7 +131,10 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 
 ## Idle screens
 
-**Settings → Idle screen → Change** picks what shows when nothing is playing: the band formation (animated or still), four other built-in pictures, or your own.
+**Settings → Idle screen** sets what shows when nothing is playing:
+
+- **Animated, Still or Off.** Off is plain black, with the time if **Show the time** is on, and the **Match screen** lights rest in their own color. Animated is grayed out for a picture with no moving version.
+- **Choose picture** picks the band formation, four other built-in pictures, or your own. Picking or adding one turns the idle screen back on if it was off.
 
 - **Add your own** from a phone or computer: a JPEG, PNG or WebP photo up to 60 MB, or an MP4, MOV, WebM or MKV video up to 500 MB. The sign keeps 12.
 - **Photos** fill the screen if that hides no more than a quarter of them. Otherwise the whole photo shows over a dim, blurred copy.
@@ -138,7 +147,7 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 ## Security
 
 - **Only the sign's own page can control it.** Every request must be addressed to the sign (its IP, `blockp.local`, or that name with a router's ending such as `.lan`), and commands must come from the sign's own page. A website open on a phone at home can't send commands, read settings or show the sign inside its own page. The checks are in `guard.py`.
-- **Big actions need a tap on the sign.** Changing or forgetting Wi-Fi, restoring a backup and updating the downloader from a phone or computer put a question on the sign's screen, with **Allow** and **Don't allow**. It goes away after 2 minutes. Done on the sign itself, they happen at once.
+- **Big actions need a tap on the sign.** Changing or forgetting Wi-Fi, choosing the default network, restoring a backup and updating the downloader from a phone or computer put a question on the sign's screen, with **Allow** and **Don't allow**. It goes away after 2 minutes. Done on the sign itself, they happen at once.
 - **"The sign itself" means a connection from inside the Pi** (127.0.0.1): the touch screen, or the `blockp` command over SSH. Opening `/?screen=1` elsewhere shows the layout but can't allow anything.
 - **Everyday controls stay open** to anyone on the same Wi-Fi: playback, lights, volume, the library, restart and shutdown. So does downloading a backup or the photos.
 - **Settings only accept values that fit** (`RULES` in `settings.py`), so a garbled message or a hand-edited backup can't save something the app would crash on at every start. A new setting with a fixed set of choices needs a line there.

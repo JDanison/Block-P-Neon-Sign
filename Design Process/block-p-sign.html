@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Block P Sign</title>
-<meta name="claude:search" content="Interactive 3D model and build book for a glowing Block P wall sign with a screen inside. Turn the finished sign around, click any part to see its name and job, follow the 11-step 3D build guide, tick off prints and purchases, and read the wiring diagrams. Black and gold night-game look. Also: CAD viewer, assembly guide, bill of materials.">
+<meta name="claude:search" content="Interactive 3D model and build book for a glowing Block P wall sign with a screen inside. Turn the finished sign around, try the sign's touchscreen app and lights, click any part to see its name and job, follow the 11-step 3D build guide, tick off prints and purchases, and read the wiring diagrams. Black and gold night-game look. Also: CAD viewer, assembly guide, bill of materials.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Source+Sans+3:wght@400;600&display=swap">
 <style>
@@ -17,7 +17,7 @@
   --l:max(16px,env(safe-area-inset-left,0px)); --r:max(16px,env(safe-area-inset-right,0px));
   color-scheme:dark;
 }
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg)}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;color:var(--fg);font:17px/1.5 var(--body)}
@@ -131,6 +131,43 @@ dt{color:var(--gold)} dd{margin:0}
 #stepper{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px 12px var(--l);background:var(--panel);border-top:1px solid var(--line)}
 .tick{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 
+/* The Screen page: the sign's app in a drawing of the sign (screen.js). */
+#screen{--side:clamp(200px,18vw,290px);position:relative;height:100%;overflow:hidden;background:#09090a}
+#sc-stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(75% 70% at 50% 42%,#1b1a1b,#09090a)}
+#sc-slot{position:absolute;inset:26px var(--side) 88px;pointer-events:none}
+#sc-stage canvas{position:absolute;pointer-events:none} #sc-world,#sc-hold{position:absolute;left:0;top:0;transform-origin:0 0}
+#sc-world{pointer-events:none} #sc-halo{opacity:.5}
+#sc-hold{width:1280px;height:800px;background:#000;border-radius:8px}
+#sc-hold::before{content:"";position:absolute;inset:-26px;border-radius:32px;background:linear-gradient(160deg,#171617,#050505 40%);box-shadow:0 0 0 1.5px #ffffff26,0 50px 110px -20px #000}
+#sc-hold iframe{position:absolute;inset:0;width:1280px;height:800px;border:0;border-radius:8px;background:#000;opacity:0;transition:opacity .7s}
+#screen.live #sc-hold iframe{opacity:1}
+#sc-hold i{position:absolute;inset:0;pointer-events:none;border-radius:8px} #sc-dim{background:#000;opacity:0} #sc-glass{background:linear-gradient(118deg,#ffffff12,#ffffff05 26%,#fff0 26.2%)}
+#screen[data-view=near] #sc-world,#screen[data-view=far] #sc-halo{opacity:0;visibility:hidden} #screen[data-view=far] #sc-hold::before,#screen.full #sc-hold::before,#screen.full #sc-glass{opacity:0}
+#screen.glide :is(#sc-world,#sc-hold){transition:transform .75s cubic-bezier(.32,.72,.16,1),opacity .4s,visibility .4s} #screen.glide #sc-halo{transition:opacity .5s,visibility .5s} #screen.glide #sc-hold::before{transition:opacity .35s}
+#sc-note{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;font-size:18px;color:#ffffffb3}
+#sc-note button{pointer-events:auto}
+#screen button{font-family:var(--body);border-radius:999px;touch-action:manipulation;-webkit-user-select:none;user-select:none} #screen button:active{opacity:.65} #screen :is(#sc-bar,#sc-note,#sc-exit) button,#sc-exit{background:#ffffff12;border:0;color:#fffc}
+#sc-bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:#1a191bf2;box-shadow:0 0 0 1px #ffffff14,0 14px 40px #0009;z-index:1}
+#screen #sc-bar button{min-height:40px;padding:0 15px;gap:8px;font-size:15px;color:#ffffffa6;background:none;transition:color .2s,background .2s} #screen #sc-bar button:hover{color:#fff;background:#ffffff0f}
+#screen #sc-bar .seg{background:#ffffff0d;border:0;border-radius:999px} #screen #sc-bar .seg button[aria-pressed=true]{background:#f3efe8;color:#141314} #screen #sc-bar #sc-sound[aria-pressed=true]{color:var(--gold)}
+#sc-bar svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round} #sc-sound[aria-pressed=false] svg{opacity:.55}
+#sc-side{position:absolute;left:0;top:0;bottom:0;width:var(--side);overflow-y:auto;display:flex;flex-direction:column;padding:24px 20px 24px max(26px,var(--l))} #sc-side::before,#sc-side::after{content:"";flex:1}
+#sc-side h1{font:600 27px/1.15 var(--body);letter-spacing:-.01em;text-transform:none;color:#fff;margin-bottom:10px} #sc-side p{color:#ffffff99;font-size:15px;line-height:1.45}
+#sc-tours{display:grid;margin:14px 0 18px} #screen #sc-tours button{position:relative;justify-content:flex-start;white-space:normal;text-align:left;min-height:40px;margin-left:-12px;padding:6px 12px 6px 28px;border:0;background:none;color:#ffffffc7;font-size:16px;font-weight:400;transition:color .2s,background .2s}
+#sc-tours button::before{content:"";position:absolute;left:12px;width:6px;height:6px;border-radius:50%;background:#ffffff40;transition:background .2s}
+#screen #sc-tours button:hover{color:#fff;background:#ffffff0d} #screen #sc-tours button[aria-pressed=true]{color:var(--gold);font-weight:600} #sc-tours button[aria-pressed=true]::before{background:var(--bright);animation:sc-on 1.1s ease-in-out infinite alternate}
+@keyframes sc-on{to{opacity:.3}}
+#screen #sc-side .fine{font-size:13px;color:#ffffff80}
+#screen #sc-live{position:absolute;right:0;top:50%;width:var(--side);transform:translateY(calc(-50% - 31px));display:grid;justify-items:center;gap:10px;padding:16px 20px;border:0;border-radius:20px;background:none;color:#ffffff8c;font-size:14px;font-weight:400} #screen #sc-live:hover{color:#fff}
+#sc-mini{width:min(150px,76%);aspect-ratio:331/393} #screen[data-view=far] #sc-live{visibility:hidden}
+#sc-exit{display:none}
+#screen.full{position:fixed;inset:0;z-index:20;display:block;background:#000;height:auto}
+#screen.full :is(#sc-side,#sc-bar,#sc-live,#sc-world,#sc-halo){display:none} #screen.full #sc-stage{position:absolute;height:auto;background:#000;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)} #screen.full #sc-slot{inset:0}
+#screen.full #sc-exit{display:inline-flex;position:absolute;left:50%;bottom:5px;transform:translateX(-50%);min-height:42px;z-index:2;white-space:pre}
+#screen.full.beside #sc-exit{left:auto;right:4px;bottom:50%;transform:translateY(50%);padding:0 8px;min-width:54px} #screen.full.beside #sc-exit span{display:none}
+@media(max-width:1180px){#sc-bar>button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(prefers-reduced-motion:reduce){#sc-tours button::before{animation:none!important}}
+
 /* The reading pages. */
 .doc{max-width:1160px;margin:0 auto;padding:36px var(--r) 72px var(--l);display:grid;gap:18px}
 .doc>*{min-width:0} .doc h2{margin-top:30px;scroll-margin-top:20px} .doc>div h2:first-child{margin-top:22px} .doc>.seg,.doc button[data-see]{justify-self:start}
@@ -185,6 +222,11 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
   #studio[data-mode=sign]{height:auto;min-height:100%;grid-template:min(56dvh,520px) auto auto/minmax(0,1fr)}
   #studio[data-mode=sign] #stage{grid-column:1} #dock{grid-area:2/1;padding:12px var(--r) 4px var(--l)} #studio[data-mode=sign] #panel{grid-area:3/1;align-self:start}
   #pane-sign{padding:14px var(--r) 28px var(--l)} #pane-sign h1{font-size:44px} #dock .seg button{padding:0 9px;font-size:14px}
+  #screen{overflow-y:auto} #sc-stage{position:sticky;top:0;inset-inline:auto;height:calc(62.5vw + 26px);z-index:2} #screen[data-view=far] #sc-stage{height:54dvh} #sc-slot{inset:14px 12px} #sc-stage::after{content:"";position:absolute;inset:auto 0 0;height:22px;background:linear-gradient(#09090a00,#09090a);pointer-events:none}
+  #screen.full #sc-stage::after{display:none}
+  #sc-bar{position:relative;left:auto;bottom:auto;transform:none;width:max-content;max-width:calc(100% - 16px);margin:10px auto 0} #screen #sc-bar button{min-height:44px;padding:0 14px} #screen #sc-bar>button{min-width:44px;padding:0 11px}
+  #sc-side{position:static;width:auto;overflow:visible;padding:20px var(--r) 0 var(--l)} #sc-side::before,#sc-side::after{display:none} #sc-tours{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));column-gap:20px} #screen #sc-tours button{min-height:46px}
+  #screen #sc-live{position:static;width:100%;transform:none;padding:16px 16px 28px} #screen[data-view=far] #sc-live{display:none}
 }
 /* A phone on its side: the panel beside the model, with slimmer bars. */
 @media(min-width:481px) and (max-height:500px){
@@ -192,13 +234,15 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
   #facts,#pane-sign>p:not(.go){display:none} #pane-sign{padding-bottom:24px} #pane-sign h1{font-size:44px}
   #dock{gap:6px;padding:0 62px 10px 8px} #dock .seg button{min-height:36px;padding:0 9px;font-size:14px} #dock #lights button{gap:4px}
   #zoom{padding-right:env(safe-area-inset-right,0px)} #studio[data-mode=sign] #zoom{grid-auto-flow:row}
+  #sc-slot{inset:10px max(12px,env(safe-area-inset-right,0px)) 58px calc(250px + env(safe-area-inset-left,0px))} #screen #sc-live{display:none} #sc-side{width:calc(244px + env(safe-area-inset-left,0px));padding:14px 8px 14px var(--l)} #sc-side h1{font-size:22px}
+  #sc-bar{left:calc(50% + 119px);bottom:6px;padding:3px} #screen #sc-bar button{min-height:38px;padding:0 11px;font-size:14px}
   #stepper{padding-block:6px} .doc{padding-top:20px}
 }
 @media(max-width:600px){
   body{font-size:16px} .brand{display:none}
   #top{order:2;border:0;border-top:1px solid var(--line);padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px))}
   main{padding-top:env(safe-area-inset-top,0px)}
-  nav{flex:1} nav a{flex:1;justify-content:center;padding:0 2px 3px;font-size:15px;border-bottom:0;border-top:3px solid transparent}
+  nav{flex:1} nav a{flex:auto;justify-content:center;padding:0 1px 3px;font-size:clamp(13px,3.7vw,15px);border-bottom:0;border-top:3px solid transparent}
   .part{grid-template:auto auto/104px minmax(0,1fr)} .part canvas{width:104px;height:100%;aspect-ratio:auto;grid-row:1/3} .part>div{padding:10px 12px 4px} .part footer{padding:0 12px 8px}
   .item{grid-template-columns:22px minmax(0,1fr) 66px} .item p{grid-column:2/4} .item .side{grid-row:1;grid-column:3}
   .load{grid-template-columns:112px 1fr}
@@ -218,7 +262,7 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
 <header id="top">
   <a class="brand" href="#sign">Block P</a>
   <nav aria-label="Pages">
-    <a href="#sign">Sign</a><a href="#explore">Explore</a><a href="#build">Build</a><a href="#print">Print</a><a href="#buy">Buy</a><a href="#wiring">Wiring</a>
+    <a href="#sign">Sign</a><a href="#screen">Screen</a><a href="#explore">Explore</a><a href="#build">Build</a><a href="#print">Print</a><a href="#buy">Buy</a><a href="#wiring">Wiring</a>
   </nav>
 </header>
 <main id="main">
@@ -275,6 +319,31 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
       <div id="stepper"><button id="prev">Back</button><label class="tick"><input type="checkbox" id="step-done"><span>Done</span></label><button id="next" class="gold">Next step</button></div>
     </div>
   </aside>
+</section>
+
+<section id="screen" aria-label="The sign's touchscreen" hidden>
+  <div id="sc-stage">
+    <canvas id="sc-halo" aria-hidden="true"></canvas>
+    <div id="sc-world" aria-hidden="true"><canvas id="sc-glow"></canvas><canvas id="sc-body"></canvas></div>
+    <div id="sc-hold"><i id="sc-dim"></i><i id="sc-glass"></i></div>
+    <div id="sc-slot"><div id="sc-note" role="status" hidden></div></div>
+    <button id="sc-exit">Exit<span> full screen</span></button>
+  </div>
+  <div id="sc-bar">
+    <div class="seg" role="group" aria-label="View"><button data-sc-view="near">Up close</button><button data-sc-view="far">Whole sign</button></div>
+    <button id="sc-sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg><span>Sound off</span></button>
+    <button id="sc-full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full screen</span></button>
+    <button id="sc-again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8h3.5"/></svg><span>Start over</span></button>
+  </div>
+  <div id="sc-side">
+    <h1>Touch the screen</h1>
+    <p>This is the sign's own app, so it works just like the one on the wall. Or pick something to watch:</p>
+    <div id="sc-tours" role="group" aria-label="Demos">
+      <button data-tour="menu">Open the menu</button><button data-tour="show">Play a halftime show</button><button data-tour="sound">Lights follow the drums</button><button data-tour="screen">Lights match the picture</button><button data-tour="photos">Play the photos</button><button data-tour="idle">Change the idle screen</button><button data-tour="night">Night mode and wake</button><button data-tour="networks">Look at a Wi-Fi network</button><button data-tour="wifi">Set up Wi-Fi by phone</button>
+    </div>
+    <p class="fine">Videos, photos and networks are samples. Nothing here changes your real sign.</p>
+  </div>
+  <button id="sc-live" data-sc-view="far"><canvas id="sc-mini" role="img" aria-label="The whole sign, with its lights as they are now"></canvas><span>See the whole sign</span></button>
 </section>
 
 <section id="print" class="doc" hidden>
@@ -1096,13 +1165,216 @@ async function createViewer(host,on){
   return api;
 }
 
+// The Screen page: the sign's real touchscreen app (screen.html, from build_screen.py) shown up close or set into a
+// drawing of the sign, whose lights follow the app. Sizes are in mm, from the sign's top left corner, y down.
+// Nothing here runs on a timer: a light is drawn only when it changes, and every glide is one the graphics chip does.
+const screenPage=(()=>{
+  const el=id=>document.getElementById(id), W=1280, H=800, MM=315, EDGE=10, PICTURE=172.2, PICTURE_H=107.6, BEZEL=26;
+  const stage=el('sc-stage'), slot=el('sc-slot'), world=el('sc-world'), hold=el('sc-hold'), dim=el('sc-dim'), body=el('sc-body'), glow=el('sc-glow'), halo=el('sc-halo'), mini=el('sc-mini'), root=el('screen'), note=el('sc-note');
+  const still=matchMedia('(prefers-reduced-motion:reduce)');
+  let frame=null, layout=null, cols=12, rows=8, leds=null, grid=null, info=null, on=false, view='near', sound=false, late=0, ready=false, tour=null, want=null, due=false, big=null, small=null;
+  const tell=m=>{if(frame&&frame.contentWindow) frame.contentWindow.postMessage(m,'*');};
+
+  function load(){
+    leds=grid=info=null; ready=false; root.classList.remove('live'); say('Starting the sign…');
+    const f=document.createElement('iframe');
+    f.title='The sign’s touchscreen'; f.setAttribute('sandbox','allow-scripts'); f.src='screen.html'; f.width=W; f.height=H;
+    if(frame) frame.remove(); hold.prepend(f); frame=f; setTour(null);
+    clearTimeout(late); late=setTimeout(()=>{if(!ready) say('The screen did not load here.','Try again');},15000);
+  }
+  // A line over the screen, with a button if there is something to do
+  function say(text,button){note.hidden=!text; note.replaceChildren(); if(!text) return;
+    const p=document.createElement('p'); p.textContent=text; note.append(p);
+    if(button){const b=document.createElement('button'); b.textContent=button; b.onclick=()=>button==='Try again'?load():tell({plugIn:true}); note.append(b);}
+  }
+  addEventListener('message',e=>{
+    if(!frame||e.source!==frame.contentWindow||!e.data) return;
+    const m=e.data;
+    if(m.blockP==='hello'){if(!layout){layout=shape(m.layout);cols=m.cols;rows=m.rows;} arrange(); tell({show:on&&!document.hidden});}
+    else if(m.blockP==='ready'){ready=true;clearTimeout(late);say('');root.classList.add('live');if(want)tell({open:want});want=null;}
+    else if(m.blockP==='lights'){if(m.frame)leds=m.frame;if(m.grid)grid=m.grid;redraw();}
+    else if(m.blockP==='info'){
+      info=m.info; const off=info.power==='off'; if(ready||off) say(off?'The sign is off.':'',off?'Plug it back in':'');
+      frame.style.transform=info.rotation===0?'rotate(180deg)':''; dim.style.opacity=(.75*(1-info.brightness/100)).toFixed(3);
+    }
+    else if(m.blockP==='drums') m.hits.forEach(h=>drum(...h));
+    else if(m.blockP==='tour') setTour(m.name);
+  });
+  function setTour(name){tour=name; for(const b of root.querySelectorAll('[data-tour]')) b.setAttribute('aria-pressed',String(b.dataset.tour===name));}
+
+  // ---------- the sign's shape ----------
+  const far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  function shape(l){
+    const tall=MM/l.aspect, at=([x,y])=>[x*MM,y*tall], out=l.outline.map(at), n=out.length;
+    const turn=out.reduce((a,[x,y],i)=>{const [u,v]=out[(i+1)%n];return a+x*v-u*y;},0)>0?1:-1;
+    const normal=(a,b)=>{const d=far(a,b);return [-(b[1]-a[1])/d*turn,(b[0]-a[0])/d*turn];};
+    const inner=out.map((p,i)=>{const a=normal(out[(i+n-1)%n],p),b=normal(p,out[(i+1)%n]);return [p[0]+EDGE*(a[0]+b[0]),p[1]+EDGE*(a[1]+b[1])];});
+    const s=[l.screen[0]*MM,l.screen[1]*tall,l.screen[2]*MM,l.screen[3]*tall];
+    // The tube runs down the middle of the white edge: each LED sits at the nearest point of that line
+    const mid=out.map(([x,y],i)=>[(x+inner[i][0])/2,(y+inner[i][1])/2]);
+    const onto=p=>mid.map((a,i)=>{const b=mid[(i+1)%n],u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*u+(p[1]-a[1])*v)/(u*u+v*v)));return [a[0]+u*t,a[1]+v*t];}).reduce((a,b)=>far(b,p)<far(a,p)?b:a);
+    const tube=l.positions.map(at).map(onto), m=tube.length;
+    // Every stretch of the tube runs straight across or straight down, so each LED's part is two rectangles
+    const nearest=mid.map(c=>tube.reduce((q,p,i)=>far(p,c)<far(tube[q],c)?i:q,0));
+    const parts=w=>mid.map(([x,y],i)=>[nearest[i],x-w/2,y-w/2,w,w]).concat(tube.flatMap((b,i)=>[tube[(i+m-1)%m],tube[(i+1)%m]].map(a=>{
+      const straight=Math.abs(a[0]-b[0])<.5||Math.abs(a[1]-b[1])<.5, h=[(a[0]+b[0])/2,(a[1]+b[1])/2], e=straight?h:mid.reduce((q,o)=>far(o,h)<far(q,h)?o:q);
+      const end=straight?.3:w/2, across=Math.abs(e[0]-b[0])>=Math.abs(e[1]-b[1]), x=across?end:w/2, y=across?w/2:end;
+      return [i,Math.min(e[0],b[0])-x,Math.min(e[1],b[1])-y,Math.abs(e[0]-b[0])+2*x,Math.abs(e[1]-b[1])+2*y];
+    })));
+    // Light on the wall, worked out from every third LED on a coarse grid that the browser then smooths out
+    const some=[]; for(let i=0;i<m;i+=3) some.push(tube[Math.min(i+1,m-1)]);
+    const box=[PICTURE+9,PICTURE_H+9], round=some.map(([x,y])=>{const u=x/MM-.5,v=y/tall-.5,k=.5/Math.max(Math.abs(u),Math.abs(v),.01);return [(u*k+.5)*box[0],(v*k+.5)*box[1]];});
+    return {tall,out,inner,leds:m,parts:[parts(EDGE),parts(EDGE*.62),parts(EDGE*.3)],hole:s,pic:[s[0]+(s[2]-PICTURE)/2,s[1]+(s[3]-PICTURE_H)/2],wall:spread(some,MM,tall,100,9,24),around:spread(round,...box,75,8,30)};
+  }
+  function spread(from,w,h,margin,cell,reach){
+    const c=Math.ceil((w+2*margin)/cell), r=Math.ceil((h+2*margin)/cell), n=from.length, by=new Float32Array(c*r*n); let top=0;
+    for(let i=0;i<c*r;i++){
+      const x=(i%c+.5)*cell-margin,y=(Math.floor(i/c)+.5)*cell-margin,e=Math.min(1,(Math.min(i%c,c-1-i%c)*cell)/(margin*.8),(Math.min(Math.floor(i/c),r-1-Math.floor(i/c))*cell)/(margin*.8)),soft=e*e*(3-2*e);
+      let all=0; for(let k=0;k<n;k++) all+=by[i*n+k]=soft/(1+(far([x,y],from[k])/reach)**2)**1.7; top=Math.max(top,all);
+    }
+    for(let i=0;i<by.length;i++) by[i]/=top;
+    return {c,r,n,by,x:-margin,y:-margin,w:c*cell,h:r*cell};
+  }
+
+  // ---------- the drawing ----------
+  // An LED's numbers are how long each colour is lit, which eyes don't see evenly: 255, 85, 0 looks gold, not orange
+  const SEEN=Array.from({length:256},(_,i)=>(i/255)**(1/2.2));
+  function colours(){
+    const n=layout.leds, raw=new Float32Array(3*n), css=new Float32Array(3*n);
+    if(leds) for(let i=0;i<3*n;i+=3){const r=leds[i],g=leds[i+1],b=leds[i+2],top=Math.max(r,g,b); if(top) for(let k=0;k<3;k++) raw[i+k]=top*SEEN[Math.round(leds[i+k]*255/top)];}
+    for(let i=0;i<3*n;i++) css[i]=.5*raw[i]+.25*raw[(i+3*n-3)%(3*n)]+.25*raw[(i+3)%(3*n)];     // the white cover spreads each LED into its neighbours
+    return css;
+  }
+  function wall(c,f,css){
+    if(c.width!==f.c||c.height!==f.r){c.width=f.c;c.height=f.r;}
+    const g=c.getContext('2d'), d=g.createImageData(f.c,f.r), px=d.data, from=new Float32Array(3*f.n);
+    for(let k=0;k<f.n;k++) for(let j=0;j<3;j++) for(let q=0;q<3;q++) from[3*k+q]+=css[3*((3*k+j)%(css.length/3))+q]/3;
+    for(let i=0,w=0;i<f.c*f.r;i++){
+      let R=0,G=0,B=0; for(let k=0;k<3*f.n;k+=3,w++){const v=f.by[w];R+=from[k]*v;G+=from[k+1]*v;B+=from[k+2]*v;}
+      const top=Math.max(R,G,B); if(top<.5) continue; const u=255/top;
+      px[4*i]=R*u;px[4*i+1]=G*u;px[4*i+2]=B*u;px[4*i+3]=Math.min(255,top);
+    }
+    g.putImageData(d,0,0);
+  }
+  const trace=(g,p)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();};
+  // A canvas with the sign on it at s pixels a mm. What never changes is drawn once and kept
+  function drawing(canvas,s,pad=0){
+    canvas.width=Math.round((MM+2*pad)*s); canvas.height=Math.round((layout.tall+2*pad)*s);
+    const face=document.createElement('canvas'), f=face.getContext('2d'); face.width=canvas.width; face.height=canvas.height; f.setTransform(s,0,0,s,pad*s,pad*s);
+    trace(f,layout.inner); const sheen=f.createLinearGradient(0,0,MM*.7,layout.tall); sheen.addColorStop(0,'#201f20'); sheen.addColorStop(.5,'#131213'); sheen.addColorStop(1,'#0b0a0b'); f.fillStyle=sheen; f.fill();
+    f.save(); f.clip(); f.lineWidth=5; f.strokeStyle='#0005'; f.stroke(); f.lineWidth=1; f.strokeStyle='#ffffff1c'; f.stroke(); f.restore();
+    const [x,y,w,h]=layout.hole; f.fillStyle='#020202'; f.fillRect(x,y,w,h); f.lineWidth=.5; f.strokeStyle='#ffffff14'; f.strokeRect(x,y,w,h);
+    return {s,pad,face,g:canvas.getContext('2d')};
+  }
+  const OFF=[57,54,50], DIM=[.8,1,1], WHITE=[0,.12,.42];
+  function drawSign(d,css,withPicture){
+    const g=d.g; g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,g.canvas.width,g.canvas.height); g.setTransform(d.s,0,0,d.s,d.pad*d.s,d.pad*d.s);
+    layout.parts.forEach((list,l)=>{ let was='';
+      for(const [i,x,y,w,h] of list){
+        const top=Math.max(css[3*i],css[3*i+1],css[3*i+2])/255, c=k=>{const v=css[3*i+k]*DIM[l]+(1-top)**2*OFF[k];return v+(255-v)*WHITE[l]*top|0;}, now=`rgb(${c(0)},${c(1)},${c(2)})`;
+        if(now!==was) g.fillStyle=was=now; g.fillRect(x,y,w,h);
+      }});
+    g.setTransform(1,0,0,1,0,0); g.drawImage(d.face,0,0);
+    if(withPicture&&grid){
+      const t=drawSign.tiny??=document.createElement('canvas'),q=t.getContext('2d'); t.width=cols;t.height=rows;
+      const m=q.createImageData(cols,rows); for(let i=0;i<cols*rows;i++){for(let k=0;k<3;k++)m.data[4*i+k]=grid[3*i+k];m.data[4*i+3]=255;} q.putImageData(m,0,0);
+      g.setTransform(d.s,0,0,d.s,d.pad*d.s,d.pad*d.s); g.imageSmoothingEnabled=true; g.drawImage(t,...layout.pic,PICTURE,PICTURE_H);
+    }
+  }
+  function redraw(){if(due||!on)return;due=true;requestAnimationFrame(()=>{due=false;if(on&&layout)draw();});}
+  function draw(){
+    const css=colours();
+    if(small) drawSign(small,css,true);
+    if(!big||full()) return;
+    if(view==='far'){drawSign(big,css);wall(glow,layout.wall,css);} else wall(halo,layout.around,css);
+  }
+
+  // ---------- where everything goes ----------
+  const full=()=>root.classList.contains('full');
+  const put=(e,x,y,w,h)=>Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  function arrange(glide){
+    const w=stage.clientWidth,h=stage.clientHeight; if(!on||!layout||!w||!h) return;
+    root.classList.toggle('glide',!!glide&&!still.matches);
+    const sx=slot.offsetLeft,sy=slot.offsetTop,sw=slot.offsetWidth,sh=slot.offsetHeight, dpr=Math.min(2,devicePixelRatio||1);
+    if(full()){
+      root.classList.remove('beside');
+      if(h>w){const k=Math.min((h-104)/W,w/H); hold.style.transform=`translate(${(w+H*k)/2}px,${(h-W*k)/2}px) rotate(90deg) scale(${k})`;}
+      else{   // the Exit button gets a strip of its own, beside the screen or below it, whichever leaves more
+        const beside=Math.min((w-128)/W,h/H), below=Math.min(w/W,(h-104)/H), k=Math.max(beside,below); root.classList.toggle('beside',beside>below);
+        hold.style.transform=`translate(${(w-W*k)/2}px,${(h-H*k)/2}px) rotate(0deg) scale(${k})`;
+      }
+      return;
+    }
+    const far=Math.min(sw*.96/MM,sh*.98/layout.tall), fx=sx+(sw-MM*far)/2, fy=sy+(sh-layout.tall*far)/2, [px,py]=layout.pic;
+    const k=Math.min(sw/(W+2*BEZEL),sh/(H+2*BEZEL)), x=sx+(sw-W*k)/2, y=sy+(sh-H*k)/2, near=W*k/PICTURE;
+    if(!big||Math.abs(big.s-far*dpr)>.001){
+      big=drawing(body,far*dpr); put(body,0,0,MM*far,layout.tall*far); const q=layout.wall; put(glow,q.x*far,q.y*far,q.w*far,q.h*far);
+    }
+    const q=layout.around; put(halo,x+(q.x-4.5)*near,y+(q.y-4.5)*near,q.w*near,q.h*near);
+    hold.style.transform=view==='near'?`translate(${x}px,${y}px) rotate(0deg) scale(${k})`:`translate(${fx+px*far}px,${fy+py*far}px) rotate(0deg) scale(${PICTURE*far/W})`;
+    world.style.transform=view==='near'?`translate(${x-px*near}px,${y-py*near}px) scale(${near/far})`:`translate(${fx}px,${fy}px) scale(1)`;
+    const mw=mini.clientWidth, ms=mw/(MM+16)*dpr; if(!mw) small=null; else if(!small||Math.abs(small.s-ms)>.001) small=drawing(mini,ms,8);
+    draw();
+  }
+  new ResizeObserver(()=>arrange()).observe(slot);
+
+  // ---------- drums ----------
+  let air=null, noise=null, loud=null;
+  function setSound(want){
+    sound=want;
+    if(want&&!air){try{
+      air=new (self.AudioContext||self.webkitAudioContext)(); loud=air.createGain(); loud.connect(air.destination);
+      noise=air.createBuffer(1,air.sampleRate,air.sampleRate); const d=noise.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }catch{air=null;sound=false;}}
+    if(air&&want) air.resume().catch(()=>{});
+    if(loud&&!want) loud.gain.value=0;
+    el('sc-sound').setAttribute('aria-pressed',String(sound)); el('sc-sound').lastElementChild.textContent=sound?'Sound on':'Sound off';
+  }
+  function drum(after,what,hard){
+    if(!sound||!air||air.state!=='running'||!on||document.hidden||!info||!info.volume) return;
+    loud.gain.value=(info.volume/100)**1.2*1.4;
+    const t=air.currentTime+Math.max(0,Math.min(.5,after)), g=air.createGain(), long={bass:.34,snare:.13,cymbal:.9}[what]; if(!long) return;
+    g.connect(loud); g.gain.setValueAtTime(hard*(what==='bass'?1:.5),t); g.gain.exponentialRampToValueAtTime(.001,t+long);
+    let s;
+    if(what==='bass'){s=air.createOscillator();s.frequency.setValueAtTime(115,t);s.frequency.exponentialRampToValueAtTime(46,t+.16);s.connect(g);}
+    else{s=air.createBufferSource();s.buffer=noise;const f=air.createBiquadFilter();f.type='highpass';f.frequency.value=what==='snare'?1400:5200;s.connect(f);f.connect(g);}
+    s.start(t); s.stop(t+long);
+  }
+
+  // ---------- controls ----------
+  function setView(v){view=v; for(const b of root.querySelectorAll('.seg [data-sc-view]')) b.setAttribute('aria-pressed',String(b.dataset.scView===v)); root.dataset.view=v; arrange(true);}
+  function setFull(want){if(want===full())return;root.classList.toggle('full',want); arrange(); (want?el('sc-exit'):el('sc-full')).focus({preventScroll:true});}
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.scView) setView(b.dataset.scView);
+    else if(b.dataset.tour&&ready){if(b.dataset.tour!==tour){setTour(b.dataset.tour);tell({tour:b.dataset.tour});}}
+    else if(b.id==='sc-sound') setSound(!sound);
+    else if(b.id==='sc-full') setFull(true);
+    else if(b.id==='sc-exit') setFull(false);
+    else if(b.id==='sc-again') load();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&full())setFull(false);});
+  document.addEventListener('visibilitychange',()=>{if(frame)tell({show:on&&!document.hidden});});
+  setView('near');
+
+  const page=show=>{
+    if(show===on) return;
+    on=show;
+    if(!on){setFull(false);tell({show:false});return;}
+    if(!frame) load(); else tell({show:true});
+    arrange();
+  };
+  page.open=name=>{if(ready)tell({open:name});else want=name;};
+  return page;
+})();
+
 // The page around the 3D model: pages, part list, build steps and tick lists.
 // The same limits as in style.css. Small: compact controls on the model. Stacked: the model above the panel, not beside it.
 const SMALL=matchMedia('(max-width:820px),(max-height:500px)'), STACKED=matchMedia('(max-width:480px),(max-width:820px) and (min-height:501px)'), TOUCH=matchMedia('(hover:none)');
 const $=id=>document.getElementById(id), qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const PAGES=['sign','explore','build','print','buy','wiring'];
+const PAGES=['sign','explore','build','print','buy','wiring','screen'];
 const OLD={render:'sign',cad:'explore',install:'wiring',steps:'build'};   // names used by links to earlier versions
 let V=null, page='', picked=[], several=false, step=0, left=false;   // several: a plain click adds, for touch screens
 
@@ -1261,6 +1533,7 @@ function show(name){
   qa('nav a').forEach(a=>a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   $('main').scrollTop=scrolls[name]||0; if(was!==name) $('panel').scrollTop=0;
   if(name==='print') drawPictures();
+  screenPage(name==='screen');
   if(!V) return;
   V.enter(studio?name:null,edges());
   if(was===name) return;
@@ -1278,6 +1551,7 @@ function route(){
   if(name==='build'){if(n)goStep(n-1,true);show('build');return;}
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
+  if(name==='screen'&&rest[0]) screenPage.open(rest[0]);   // #screen-wifi opens the app on that page
 }
 function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}
