@@ -36,22 +36,24 @@ function load(item) {
   }
 }
 
-// Which idle screen to show, and the file for it. One that was deleted or won't play falls back to the
-// band formation, and that to its still picture, so there's always something on the screen.
+// Which idle screen to show, and the file for it: none when it's turned off. One that was deleted or won't
+// play falls back to the band formation, and that to its still picture, so there's always something to show.
 const idleBroken = new Set();                    // files that wouldn't load; tried again when the sign's server restarts
 function idleWanted() {
   const all = app.state.idle_screens, pb = S().playback;
-  const ok = s => s && !idleBroken.has(s.video || s.image);
+  if (!pb.idle_on) return { key: 'off', url: null, video: false };
+  const file = s => (pb.idle_style === 'animated' && s.video) || s.image;
   const main = all[0], pick = all.find(s => s.id === pb.idle_screen);
-  const s = ok(pick) ? pick : main;
-  const video = s.video && !idleBroken.has(s.video) && (s !== main || pb.idle_style === 'animated');
-  const url = video ? s.video : s.image;
-  return { key: url, url, video };
+  const s = pick && !idleBroken.has(file(pick)) ? pick : main;
+  const url = idleBroken.has(file(s)) ? s.image : file(s);
+  return { key: url, url, video: url === s.video };
 }
 function showIdle() {
   const w = idleWanted();
   idleKey = w.key;
-  if (w.video) {
+  if (!w.url) {
+    idleVid.classList.remove('show'); idleImg.classList.remove('show'); idleVid.pause();
+  } else if (w.video) {
     if (idleVid.getAttribute('src') !== w.url || idleVid.error) idleVid.src = w.url;
     if (!app.state.sleeping) idleVid.play().catch(() => {});
     idleVid.classList.add('show'); idleImg.classList.remove('show');

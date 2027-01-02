@@ -73,7 +73,7 @@ def refused(sign, data, *statuses):
 @pytest.mark.parametrize("data", [picture(), picture(fmt="PNG"), picture(fmt="WEBP"), picture(mode="L", colour=9), picture(mode="CMYK", colour=(1, 2, 3, 4)),
                                   picture(fmt="PNG", mode="RGBA", colour=(255, 0, 0, 90)), picture(fmt="PNG", mode="P", colour=3),
                                   picture(fmt="PNG", mode="I;16", colour=900), picture(fmt="PNG", mode="1", colour=1),
-                                  picture(size=(1, 1), fmt="PNG"), picture(size=(3000, 1)), picture(size=(1, 3000)), picture(size=(8000, 6000), quality=20)])
+                                  picture(size=(1, 1), fmt="PNG"), picture(size=(3000, 1)), picture(size=(1, 3000)), picture(size=(8000, 6000), quality=20)], ids=range(13))    # short names: pytest hands them to picture.py, which has a limit
 def test_photos_become_screen_sized_jpegs(sign, data):
     status, body, own = send(data)
     assert status == 200 and body["ok"] and len(own) == 1 and own[0]["video"] is None
@@ -285,6 +285,37 @@ def test_limit_delete_and_fallback(sign, monkeypatch):
 def test_idle_screen_setting(value, ok):
     out = S.patch(S.DEFAULTS, {"playback": {"idle_screen": value}})
     assert (out["playback"]["idle_screen"] == value) is ok
+
+
+@pytest.mark.parametrize("value,kept", [(False, False), (True, True), (0, True), (1, True), ("off", True), ("", True), (None, True), ([], True), ({}, True)])
+def test_idle_on_setting(value, kept):
+    assert S.patch(S.DEFAULTS, {"playback": {"idle_on": value}})["playback"]["idle_on"] is kept
+
+
+def test_settings_saved_before_idle_on_still_load(tmp_path, monkeypatch):
+    """An older file has no idle_on: the picture stays on, and everything it did say is kept."""
+    monkeypatch.setattr(S, "DATA", tmp_path)
+    monkeypatch.setattr(S, "FILE", tmp_path / "settings.json")
+    monkeypatch.setattr(S, "BACKUP", tmp_path / "settings.json.bak")
+    (tmp_path / "settings.json").write_text('{"playback": {"idle_screen": "neon_p", "idle_style": "still", "idle_clock": true}, "name": "Ours"}')
+    s = S.load()
+    assert s["name"] == "Ours" and s["playback"] == {**S.DEFAULTS["playback"], "idle_screen": "neon_p", "idle_style": "still", "idle_clock": True}
+    s["playback"]["idle_on"] = False
+    S.save(s)
+    assert S.load()["playback"]["idle_on"] is False
+
+
+def test_adding_a_photo_turns_the_idle_screen_on(sign):
+    sign.settings["playback"].update(idle_on=False, idle_style="still")
+    status, body, own = send(picture())
+    pb = sign.settings["playback"]
+    assert pb["idle_screen"] == own[0]["id"] and pb["idle_on"] and pb["idle_style"] == "still"
+
+
+def test_a_broken_upload_leaves_the_idle_screen_off(sign):
+    sign.settings["playback"]["idle_on"] = False
+    send(picture()[:200])
+    assert sign.settings["playback"]["idle_on"] is False
 
 
 def test_built_in_screens_are_all_there():
