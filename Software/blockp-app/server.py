@@ -33,6 +33,8 @@ class Sign:
         self.idle_job = None                     # an idle screen being added, or why the last one failed
         self._idle_task = None
         self.setup = wifi_setup.Setup(self)
+        self.wifi_picked = None                  # the connection someone chose themselves (see keep_default)
+        self._scan = None
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
@@ -569,6 +571,7 @@ class Sign:
         await self.push_state()
         try:
             ok, msg = await hw.wifi_connect(ssid, password, hidden)
+            self.wifi_picked = await hw.wifi_active() if ok else None
         except Exception as e:
             ok, msg = False, "Couldn’t connect. Try again."
             print("wifi connect error:", type(e).__name__, flush=True)
@@ -580,6 +583,63 @@ class Sign:
             if self.wifi["status"] == "failed":
                 self.wifi = {"status": "idle", "ssid": None, "message": None}
                 await self.push_state()
+
+    async def scan_wifi(self, rescan=True):
+        """Everyone who asks during a scan gets that one's answer: scans take the radio off the network for a moment."""
+        if not rescan:
+            return await hw.wifi_scan(rescan=False)
+        if not self._scan or self._scan.done():
+            self._scan = asyncio.create_task(hw.wifi_scan())
+        return await asyncio.shield(self._scan)
+
+    def wifi_busy(self):
+        return self.wifi["status"] == "connecting" or self.setup.active()
+
+    DEFAULT_FIRST, DEFAULT_MOST, DEFAULT_SIGNAL = 3, 60, 35     # minutes, minutes, percent
+
+    async def keep_default(self):
+        """Go back to the default network after the sign ended up on another one by itself, for example because
+        it started faster than the router did. NetworkManager prefers the default whenever it has to choose, but
+        never leaves a network that works. A network someone picked is left alone until it drops out."""
+        wait = self.DEFAULT_FIRST
+        while True:
+            await asyncio.sleep(wait * 60)
+            try:
+                wait = min(wait * 2, self.DEFAULT_MOST) if await self.try_default() else self.DEFAULT_FIRST
+            except Exception as e:
+                print("default network check failed:", type(e).__name__, flush=True)
+
+    async def try_default(self) -> bool:
+        """True if the sign isn't on its default network, and should look again later and later."""
+        if self.wifi_busy() or any(d["status"] != "failed" for d in self.downloads.values()):
+            return False
+        now = await hw.wifi_active()
+        if now and now == self.wifi_picked:
+            return False
+        self.wifi_picked = None
+        if not now:                                  # with no network at all, NetworkManager is already looking
+            return False
+        saved = await hw.wifi_saved()
+        best = next((s for s in saved if s["default"]), None)
+        if not best or any(s["uuid"] == now and s["default"] for s in saved):
+            return False
+        near = (await self.scan_wifi())["networks"]
+        if not any(n["ssid"] == best["ssid"] and n["signal"] >= self.DEFAULT_SIGNAL for n in near):
+            return True
+        if self.wifi_busy() or await hw.wifi_active() != now:    # someone changed it during the scan
+            return False
+        self.wifi = {"status": "connecting", "ssid": best["ssid"], "message": None}
+        await self.push_state()
+        try:
+            await hw.wifi_up(best["uuid"])
+            there = await hw.wifi_active()
+            if not there:                            # it didn't work: back to the one that did
+                await hw.wifi_up(now)
+        finally:
+            self.wifi = {"status": "idle", "ssid": None, "message": None}
+            await self.push_state()
+        print("default network:", "back on it" if there == best["uuid"] else "couldn't join", flush=True)
+        return there != best["uuid"]
 
     # ---------- big actions need a tap on the sign ----------
     APPROVAL_SECONDS, APPROVAL_QUIET = 120, 20
@@ -788,32 +848,39 @@ class Sign:
             if not local:
                 return await self.toast("Start this on the sign itself")
             if c.get("on"):
+                if self.wifi["status"] == "connecting":
+                    return await self.toast(WIFI_BUSY)
                 await self.set_sleep(False)
                 await self.setup.start()
             else:
                 asyncio.create_task(self.setup.stop())
             return
-        elif t in ("wifi_connect", "wifi_forget") and self.setup.active():
-            return await self.toast("Finish the Wi-Fi setup on the sign first")
-        elif t == "wifi_connect":
-            ssid, password, hidden = str(c.get("ssid") or "").strip(), str(c.get("password") or ""), bool(c.get("hidden"))
-            if not ssid or len(ssid.encode()) > 32 or len(password) > 128:       # 32 bytes is Wi-Fi's own limit
+        elif t in ("wifi_connect", "wifi_forget", "wifi_default"):
+            ssid, password = str(c.get("ssid") or ""), str(c.get("password") or "")
+            hidden, on = bool(c.get("hidden")), c.get("on") is True
+            if not ssid.strip() or len(ssid.encode(errors="replace")) > 32 or len(password) > 128:       # 32 bytes is Wi-Fi's own limit
                 return await self.toast("That network name or password can’t be right")
+            if self.setup.active():
+                return await self.toast("Finish the Wi-Fi setup on the sign first")
 
-            async def join():
-                if self.wifi["status"] != "connecting":
+            async def change():
+                if self.wifi_busy():                 # checked now: a phone's question can wait for minutes
+                    await self.toast(WIFI_BUSY)
+                    await self.send({"type": "wifi"})            # puts back a switch that already moved
+                elif t == "wifi_connect":
+                    self.wifi = {"status": "connecting", "ssid": ssid, "message": None}
                     asyncio.create_task(self.join_wifi(ssid, password, hidden))
-            await self.ask(local, "Change the Wi-Fi?", f"A phone or computer wants the sign to join “{ssid}”.", join, ws)
-            return
-        elif t == "wifi_forget":
-            name = str(c.get("name") or "")
-
-            async def forget():
-                await hw.wifi_forget(name)
-                await self.toast("Network forgotten")
-            if name:
-                await self.ask(local, "Forget a Wi-Fi network?",
-                               f"A phone or computer wants the sign to forget “{name[:60]}”.", forget, ws)
+                elif t == "wifi_forget":
+                    await self.toast(f"Forgot {ssid}" if await hw.wifi_forget(ssid) else f"Couldn’t forget {ssid}. Try again.")
+                    await self.send({"type": "wifi"})
+                else:
+                    ok = await hw.wifi_default(ssid, on)
+                    self.wifi_picked = await hw.wifi_active()    # a setting never moves the sign by itself
+                    await self.toast("That didn’t work. Try again." if not ok else f"{ssid} is now the default" if on else "No default network now")
+                    await self.send({"type": "wifi"})
+            title, what = {"wifi_connect": ("Change the Wi-Fi?", f"join “{ssid}”"), "wifi_forget": ("Forget a Wi-Fi network?", f"forget “{ssid}”"),
+                           "wifi_default": ("Change the default Wi-Fi?", f"{'prefer' if on else 'stop preferring'} “{ssid}”")}[t]
+            await self.ask(local, title, f"A phone or computer wants the sign to {what}.", change, ws)
             return
         elif t == "update_downloader":
             async def update():
@@ -1028,10 +1095,13 @@ async def api_setup_join(request):
     return web.json_response({"ok": True, "stays": (sign.setup.state or {}).get("stays")})
 
 
+WIFI_BUSY = "The sign is changing networks. Try again in a moment"
+
+
 async def api_wifi(request):
     if sign.setup.active():                              # a scan now could drop the phone that's setting it up
-        return web.json_response({"networks": sign.setup.networks, "saved": [], "current": None})
-    return web.json_response(await hw.wifi_scan())
+        return web.json_response({"networks": sign.setup.networks, "saved": [], "current": None, "link": None})
+    return web.json_response(await sign.scan_wifi(request.query.get("scan") != "0"))
 
 
 async def api_qr(request):
@@ -1142,6 +1212,7 @@ async def on_startup(app):
     asyncio.create_task(sign.lights.run(lambda: sign.sleeping))
     asyncio.create_task(sign.schedule_loop())
     asyncio.create_task(sign.setup.at_startup())
+    asyncio.create_task(sign.keep_default())
     asyncio.create_task(sign.health_loop())
     asyncio.create_task(sign.backfill_dates())
     asyncio.get_running_loop().call_later(MAPS_AFTER, sign.maker.start)

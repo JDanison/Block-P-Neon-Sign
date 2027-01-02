@@ -381,11 +381,11 @@ def test_the_hotspot_is_never_saved_and_never_forwards(nmcli):
     assert sum("up" in c for c in calls) == 2 and any("wifi-sec.pmf" in c for c in calls)
 
 
-@pytest.mark.parametrize("dev,con,want", [("wifi:disconnected\nethernet:unavailable\n", "", True), ("wifi:disconnected\n", "Home:802-11-wireless\n", False),
+@pytest.mark.parametrize("dev,con,want", [("wifi:disconnected\nethernet:unavailable\n", "", True), ("wifi:disconnected\n", "Home:old:802-11-wireless:0\n", False),
                                           ("wifi:connected\n", "", False), ("wifi:disconnected\nethernet:connected\n", "", False), ("wifi:unavailable\n", "", False),
-                                          ("", "", False), ("wifi:disconnected\n", "blockp-setup:802-11-wireless\nlo:loopback\n", True)])
+                                          ("", "", False), ("wifi:disconnected\n", "blockp-setup:x:802-11-wireless:0\nlo:y:loopback:0\n", True)])
 def test_only_a_sign_without_wifi_starts_by_itself(nmcli, dev, con, want):
-    nmcli[1].update({"TYPE,STATE": dev, "NAME,TYPE": con})
+    nmcli[1].update({"TYPE,STATE": dev, "NAME,UUID,TYPE": con})
     assert asyncio.run(hw.wifi_needs_setup()) is want
 
 
@@ -408,7 +408,7 @@ def test_the_hotspot_gets_its_own_interface(nmcli):
 
 def test_joining_on_one_channel_leaves_the_network_unpinned(nmcli):
     calls, answers = nmcli
-    answers.update({"NAME,TYPE": "Home:802-11-wireless\n", "ssid con show": "Home\n", "con up": "successfully activated", "wifi connect": "successfully activated"})
+    answers.update({"NAME,UUID,TYPE": "Home:old:802-11-wireless:0\n", "ssid con show": "Home\n", "con up": "successfully activated", "wifi connect": "successfully activated"})
     assert asyncio.run(hw.wifi_connect("Home", "some password", spot=11))[0]
     pin, save = [c for c in calls if "modify" in c]
     assert pin[-4:] == ("802-11-wireless.band", "bg", "802-11-wireless.channel", "11") and "--temporary" in pin
@@ -419,14 +419,14 @@ def test_joining_on_one_channel_leaves_the_network_unpinned(nmcli):
     assert add[add.index("save") + 1] == "no" and ("ssid", "New", "wifi-sec.key-mgmt", "wpa-psk") == add[-4:]
     pin, save = [c for c in calls if "modify" in c]
     assert pin[-1] == "11" and save[-4:] == ("802-11-wireless.channel", "", "802-11-wireless.band", "") and not any("connect" in c for c in calls)
-    assert not any("uuid" in c for c in calls)                                           # nothing old to remove
+    assert not any("delete" in c and "uuid" in c for c in calls)                     # nothing old to remove
     calls.clear()
     assert asyncio.run(hw.wifi_connect("Cafe", "", spot=11))[0]
     assert not any("wifi-sec" in x for c in calls for x in c)
     calls.clear()
     answers["con up"] = "Error: Passwords or encryption keys are required to access the wireless network"
     assert asyncio.run(hw.wifi_connect("New", "wrong password", spot=11)) == (False, "Wrong password. Try again.")
-    assert ("nmcli", "con", "delete", "id", hw.TRIAL) in calls[-2:] and not any("--temporary" not in c for c in calls if "modify" in c)
+    assert ("nmcli", "con", "delete", "id", hw.TRIAL) in calls and not any("--temporary" not in c for c in calls if "modify" in c)
 
 
 def test_scan_finds_each_networks_channels(nmcli):
@@ -447,7 +447,7 @@ def test_a_hotspot_left_by_a_crash_is_removed(sign, nmcli, monkeypatch):
     assert ("nmcli", "--wait", "10", "con", "delete", "id", "blockp-setup") in calls and not sign.setup.active()
     assert not any("connect" in c for c in calls)                                        # nothing saved to go back to
     calls.clear()
-    answers["NAME,TYPE con show"] = "Home:802-11-wireless\nblockp-setup:802-11-wireless\n"
+    answers["NAME,UUID,TYPE"] = "Home:old:802-11-wireless:0\nblockp-setup:x:802-11-wireless:0\n"
     asyncio.run(sign.setup.at_startup())
     assert ("nmcli", "--wait", "40", "dev", "connect", "wlan0") in calls and not sign.setup.active()
 
@@ -459,8 +459,7 @@ def test_guard_still_checks_the_setup_page_address():
 @pytest.mark.parametrize("up,ok", [("Error: Connection activation failed: Secrets were required, but not provided", False), ("Connection successfully activated", True)])
 def test_a_wrong_password_never_replaces_the_saved_one(nmcli, up, ok):
     calls, answers = nmcli
-    answers.update({"NAME,TYPE": "My Home:802-11-wireless\n", "802-11-wireless.ssid": "Home\n", "con up": up,
-                    "UUID,TYPE,NAME,ACTIVE": "old:802-11-wireless:My Home:no\nnew:802-11-wireless:Home:yes\n"})
+    answers.update({"NAME,UUID,TYPE": "My Home:old:802-11-wireless:0\n", "802-11-wireless.ssid": "Home\n", "con up": up})
     got, message = asyncio.run(hw.wifi_connect("Home", "some password"))
     assert got is ok and (ok or message.startswith("Wrong password"))
     changed = [c for c in calls if "modify" in c or "delete" in c]

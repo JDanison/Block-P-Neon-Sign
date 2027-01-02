@@ -97,6 +97,14 @@ Step 3 of the plan for signs given as gifts. Tested on a computer with a pretend
 - A sign with no saved Wi-Fi offers it by itself
 - Goes back to 5 GHz after setup, since the sign has to join on 2.4 GHz to keep the phone connected. Tested on the Pi December 24, 2026: back on 5 GHz in about 5 seconds, also when setup is started again right away
 
+## Wi-Fi page (January 2, 2027)
+
+A clearer Wi-Fi page, laid out like a phone's. Tested on a computer with a pretend NetworkManager, and the default network's commands on a real one; not on the Pi yet:
+
+- The current network, saved ones and others nearby are apart, each with a details page
+- A saved network can be the default: the sign prefers it after a restart, and goes back to it if it ended up on another one by itself
+- Forgetting a network says what will happen and asks first
+
 ## Changes sent as a file: put away (January 1, 2027)
 
 Step 4 of the plan for signs given as gifts: a signed file that changes a friend's sign after it's been given away. It was built and passed its tests on the Pi, then taken out because no sign is being given away yet. Gift mode (step 5) waits too. To bring it back, revert the commit that removed it; the finished version is in the history at `4669d83` (PR 24).

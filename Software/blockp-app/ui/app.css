@@ -305,11 +305,43 @@ input[type=text], input[type=url], input[type=number] { width: 100%; padding: 14
 /* Wi-Fi */
 .net { width: 100%; text-align: left; }
 .net .ic { font-size: 24px; }
-.net .tag { color: var(--text-2); font-size: 14px; font-weight: 600; }
-.net .ok { color: #34c759; }
-.wstat { background: var(--tile); border-radius: 20px; padding: 18px 22px; display: flex; gap: 16px; align-items: center; font-size: 18px; }
-.wstat .ic { font-size: 28px; }
+.net > .ic:last-child { color: var(--text-3); font-size: 20px; }
+.net .tag { color: var(--text-2); }
+.net .tag .ic { font-size: 18px; }
+.net .tick { width: 24px; flex: none; color: var(--gold-hi); }
+.net.danger .k { color: #ff6b6b; }
+.net .k { min-width: 0; }
+.net .v { max-width: 50%; }
+.net .name, .net .v { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok { color: #34c759; }
+.wrow { padding: 0 10px 0 0; gap: 4px; flex-wrap: nowrap; }
+.wrow .net { flex: 1; min-width: 0; min-height: 64px; padding: 10px 6px 10px 20px; display: flex; align-items: center; gap: 14px; }
+/* A pressed row lights up across its whole width at once, then fades out, as on a phone */
+.item.net, .wrow { transition: background .35s ease-out; }
+.item.net:active, .wrow:has(:active) { background: var(--tile-hi); transition-duration: 0s; }
+.wrow .info:active { transform: none; }
+.wrow.away .name, .wrow.away .bars { opacity: .55; }
+.wrow .info { background: none; color: var(--gold-hi); flex: none; }
+.whead { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 10px; min-height: 42px; }
+.whead h3 { margin: 0; }
+.whead:first-child { margin-top: 0; }
+/* The Wi-Fi sign's own arcs show the strength: dot, then small to large */
+.bars path { opacity: .25; }
+.bars path:nth-child(1), .bars[data-n="1"] path:nth-child(4), .bars[data-n="2"] path:nth-child(n+3), .bars[data-n="3"] path { opacity: 1; }
+.bars[data-n="0"] path { opacity: .25; }
+.netTop { display: flex; align-items: center; gap: 18px; padding: 6px 6px 22px; }
+.netTop .bars .ic { font-size: 44px; }
+.netTop > div { flex: 1; min-width: 0; }
+.netTop b { display: block; font-size: 26px; overflow-wrap: anywhere; }
+.netTop span { color: var(--text-2); font-size: 16px; }
+.netTop .ok { color: #34c759; }
+.wstat { background: var(--tile); border-radius: 20px; padding: 14px 20px; display: flex; gap: 16px; align-items: center; font-size: 17px; margin-bottom: 18px; }
+.wstat .k { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .wstat.bad { color: #ff8a80; }
+.wstat .btn { color: var(--text); flex: none; }
+/* A quick second tap can't land on Delete or Forget the moment its question appears */
+.dialog .btn.danger { animation: unarmed .4s; }
+@keyframes unarmed { from, to { pointer-events: none; } }
 .spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff;
   animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -75,7 +75,7 @@ function onMessage(m) {
     const first = !app.state;
     const wasConnecting = app.state?.wifi?.status === 'connecting';
     if (m.type === 'state') { app.state = m.state; idleBroken.clear(); } else mergePatch(m.state);
-    if (wasConnecting && app.state.wifi.status !== 'connecting') { loadSystem(); if (app.view === 'wifi') loadWifi(); }
+    if (wasConnecting && app.state.wifi.status !== 'connecting') { loadSystem(); if (['wifi', 'net'].includes(app.view)) loadWifi(true); }
     applyPlayback();
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
     if (first) render(); else stateChanged();
@@ -93,18 +93,22 @@ function onMessage(m) {
     onFrame(m.f);
   } else if (m.type === 'asked') {
     waitBox();
+  } else if (m.type === 'wifi') {                     // a network was forgotten, or the default changed
+    const again = () => ['wifi', 'net'].includes(app.view) && !app.wifiLoading && loadWifi(true);
+    loadSystem(); again();
+    setTimeout(again, 4000); setTimeout(again, 12000);   // forgetting the one in use: by then the sign is on another
   } else if (m.type === 'toast') {
     toast(m.text);
   }
 }
 
-// On the sign, pages that redraw in full on every change (Wi-Fi, an album) would redraw about 11
+// On the sign, pages that redraw in full on every change (an album) would redraw about 11
 // times a second while someone drags a slider on a phone, costing video frames under the menu.
 // There they redraw at most every 300 ms, always ending on the latest state. Everywhere else,
 // changes apply at once (those views only patch values; Settings does too now).
 let updateTimer = null, updateLast = 0;
 function stateChanged() {
-  const full = SCREEN && ['wifi', 'album'].includes(app.view);
+  const full = SCREEN && app.view === 'album';
   if (!full) return update();
   const wait = updateLast + 300 - performance.now();
   if (wait <= 0) { updateLast = performance.now(); return update(); }
@@ -226,7 +230,7 @@ function syncApproval() {
   if (askShown === (a?.id ?? null)) return;
   askShown = a?.id ?? null;
   $$(a ? '.dialog.approve' : '.dialog.approve, .dialog.waiting').forEach(d => d.remove());
-  if (!a) { if (app.view === 'wifi') setTimeout(loadWifi, 1000); return; }
+  if (!a) return;
   if (!SCREEN) return;
   const d = document.createElement('div'), born = performance.now();
   d.className = 'dialog approve';
