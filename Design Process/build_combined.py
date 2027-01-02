@@ -8,7 +8,11 @@
           content.js       print list, shopping list, measurements and other lists
           model-data.js    what each 3D part is, and the build guide's steps
           viewer.js        the 3D model
+          screen.js        the Screen page: the sign around its touchscreen app
           app.js           everything around it
+
+        The touchscreen app itself is a second file, screen.html (see build_screen.py). The
+        two belong side by side: publish both.
 
         The model's meshes are repacked on the way in: each corner is stored once, as
         whole numbers, which makes the page about a quarter of its old size. The build
@@ -25,6 +29,8 @@ import pathlib
 import re
 import struct
 import sys
+
+import build_screen
 
 HERE = pathlib.Path(__file__).resolve().parent
 PAGE = HERE / "page"
@@ -70,7 +76,7 @@ def main():
     cad = CAD.read_text(encoding="utf-8")
     data, models = constant(cad, "DATA"), constant(cad, "MODELS")
     source = {name: (PAGE / name).read_text(encoding="utf-8").strip()
-              for name in ("index.html", "style.css", "model-data.js", "content.js", "viewer.js", "app.js",
+              for name in ("index.html", "style.css", "model-data.js", "content.js", "viewer.js", "screen.js", "app.js",
                            "diagram-power.svg", "diagram-shifter.svg")}
 
     named = source["model-data.js"].split("const COLORS")[0]
@@ -83,7 +89,7 @@ def main():
     model = {"data": data, "photo": constant(cad, "PHOTO"),
              "meshes": {p["name"]: pack(base64.b64decode(models[p["file"]])) for p in data["parts"]}}
     script = "\n\n".join(['const {data:DATA,photo:PHOTO,meshes:MESHES}=JSON.parse(document.getElementById("model").textContent);']
-                         + [source[name] for name in ("model-data.js", "content.js", "viewer.js", "app.js")])
+                         + [source[name] for name in ("model-data.js", "content.js", "viewer.js", "screen.js", "app.js")])
     if "</script" in script.lower():
         raise SystemExit("A script file contains a closing script tag, which would end the page's code early.")
 
@@ -96,6 +102,7 @@ def main():
         page = page.replace(mark, value)
     OUT.write_text(page + "\n", encoding="utf-8", newline="\n")
     print(f"{OUT.name}: {len(page) // 1024} KB, {len(data['parts'])} parts")
+    build_screen.main()
 
 
 if __name__ == "__main__":
