@@ -112,7 +112,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
         <tr><td>Stem side, 5 mm below the corner</td><td>5V and ground only</td><td>Far end of the strip, after it has gone all the way around</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Both ends get power so the far LEDs stay bright. The data wire connects only at the start. In the viewer, red is 5V, black is ground, green is data and orange is 12V.</p>
+    <p class="note">Both ends get power so the far LEDs stay bright. The data wire connects only at the start. In the viewer, red is 5V, black is ground, green is data and orange is 12V. The converter's own wires use other colors: red is 12V in and yellow is 5V out. Go by the tags on them.</p>
   </section>
 
   <section class="stack">
@@ -169,7 +169,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
         <li>Join the shell sections with the stem splice and 4 M3 screws, and snap on the diffusers, the lower one first.</li>
         <li>Hook each speaker's two front tabs under the pads, drivers facing the grille, then lower it onto the two rear posts and fit 2 M3 × 10 mm screws. Run a screwdriver in along the inside with the cover off. Do this before fitting the screen.</li>
         <li>Set the screen in from behind, rotated 180° so its ports face down, and screw on the 4 corner clips. The picture is flipped back in software.</li>
-        <li>Assemble the Pi in its case. Set it in its corner stops on the upper cover and screw the three brackets down over it. Add the converter and level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
+        <li>Assemble the Pi in its case. Set it in its corner stops on the upper cover and screw the three brackets down over it. Lay the converter in its corner stops with its flat side down and its wires facing the stem. One zip tie holds it: pass it under both printed bridges and the converter, in the groove, then up over the middle between two low fins. Add the level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
         <li>Set the DC jack in its pocket on the lower cover and screw its strap on. Connect its screw terminals to the 12V leads, connect everything and test it.</li>
         <li>Screw on both covers. The upper cover bridges the shell joint for strength.</li>
         <li>Hang it on 2 wall screws, 196 mm apart, using the keyholes.</li>
@@ -196,7 +196,6 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
       <ul>
         <li>Screen: exact port positions on the rear board. They're scaled from a photo</li>
         <li>Speakers, which you already have: the body is set at 100 × 45 × 21 mm with 92 × 36 mm holes, from the listings. Still needed: how far the tabs sit from the face, and which end the cable leaves</li>
-        <li>Converter: that the body fits the 66 × 60 × 22 mm pocket (the uxcell is listed at 64 × 57 × 22 mm), and which side its wires leave</li>
         <li>USB dongle, which you already have: total length, body length, width and thickness</li>
         <li>The cord's plug: the diameter of its plastic grip (the foot hole is 12 mm, and the jack sits about 4 mm inside it)</li>
         <li>LED strip: spacing of the cut marks, total length and thickness</li>
@@ -207,7 +206,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
       <h2>Small hardware</h2>
       <ul>
         <li>50 M3 × 10 mm self-tapping screws, the only screw size in the sign</li>
-        <li>10 small zip ties, 3.6 mm wide or narrower, for the 10 clips on the back cover</li>
+        <li>8 small zip ties, 3.6 mm wide or narrower, for the wire clips, and one 10 in or longer for the converter (or two or three small ones joined)</li>
         <li>2 wall screws with heads under 9 mm, shafts under 5 mm</li>
         <li>Wire for 33 corner jumpers, 3 at each of 11 corners. Use stranded 26 AWG, because the strip's power passes through these jumpers, and 28 AWG at the tight corner under the top-left notch</li>
         <li>22 AWG red and black for the level shifter's 5V and ground from the junction</li>
@@ -283,6 +282,8 @@ const INFO={
   'Pi connectors':['E9','Raspberry Pi ports','USB, network, HDMI and power ports, and the pins that send the LED signal.'],
   'Cable plugs':['E11','Raspberry Pi plugs','The ends of the USB, HDMI and power cables.'],
   'Converter':['E12','12V to 5V converter','Turns the 12V from the wall into the 5V that everything inside uses.'],
+  'Converter leads':['E12','Converter wires','Left to right with the wires pointing down: red is 12V in, black is ground in, black is ground out, yellow is 5V out. Check the tags before you connect them.'],
+  'Converter zip tie':['H1','Converter zip tie','Holds the converter down. It runs under the converter in a groove, through a printed bridge at each end, and over the middle. Use one tie 10 in or longer, or join two or three small ones.'],
   'USB audio dongle':['E13','USB audio dongle','Turns sound from the Pi into a signal for the speakers.'],
   'Speaker plug':['E14','Speaker plug','Connects both speakers to the USB audio dongle.'],
   'USB cable socket':['E15','USB cable end','The short cable that connects the USB audio dongle to the Pi.'],
@@ -297,7 +298,7 @@ const INFO={
 };
 const fileOf=n=>n==='speaker_feet'||n==='speaker_caps'?'BLACK_speaker_mounts_A':(n.startsWith('diffuser')?'WHITE_':'BLACK_')+n+'_A';
 const STRIPS=['LED strip','LED chips'];
-const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 
 function explodeOffset(p){
   const up=p.name.endsWith('upper')?18:p.name.endsWith('lower')?-18:0;
@@ -369,7 +370,7 @@ try{
     part:new THREE.MeshStandardMaterial({color:0x4d7f76,roughness:.6,side:THREE.DoubleSide,clippingPlanes:clips}),
     led:new THREE.MeshStandardMaterial({color:0xfff0c8,emissive:0xffa030,emissiveIntensity:1.2,side:THREE.DoubleSide,clippingPlanes:clips}),
   };
-  const colors={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0x8c7a3a,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
+  const colors={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0xb4b7ba,'Converter leads':0x26272b,'Converter zip tie':0xf2f2ee,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
 
   const loader=new STLLoader();
   const model=new THREE.Group(); model.position.set(-W/2,-H/2,-D/2); scene.add(model);
@@ -465,7 +466,7 @@ try{
 
   let explode=0;
   const BACK=new THREE.Vector3(.12,.1,-1), FRONT=new THREE.Vector3(.25,.12,1);
-  const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+  const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
   const inner=['5V converter to junction','5V to Pi','5V to level shifter','Pi GPIO to shifter','USB to dongle'];
   const STEPS=[
     {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Slide the lips on the lower section in behind the upper one, until the wedge drops into its notch and the seam closes. Start all 4 M3 × 10 mm screws in the splice, then tighten them a little at a time.',

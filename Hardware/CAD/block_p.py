@@ -130,24 +130,41 @@ SPK_CHIMNEY = 9.0                        # gap from the grille wall up to the sp
 PI_X, PI_Y = 126.0, 237.0
 PI_L, PI_W, PI_BOARD_T = 85.0, 56.0, 1.4
 PI_HOLE_X, PI_HOLE_Y = (3.5, 61.5), (3.5, 52.5)
-# Geekworm P122 armor case, which replaced the N300 when that sold out. Geekworm lists no size. The
-# 87 x 56 x 25.5 mm is from sellers of the same style of case: measure the real one before printing the cover.
-CASE_T = 25.5                                                 # ASSUMED
-CASE_X0, CASE_X1, CASE_Y0, CASE_Y1 = -1.0, 86.0, 0.0, 56.0    # ASSUMED, relative to the board
+# Geekworm P122 armor case. John's calipers, January 2, 2027: 56.49 wide, 23.97 thick, and 88.16 from its
+# left end to the end of the Ethernet port. The plate's own length was read from photos, scaled from the Pi's
+# mounting holes, so the corner stops leave room along x. The thickness was taken across one of the 4 screw
+# heads underneath, so the height is right whether the case stands on its fins or on those heads.
+CASE_T = 24.0
+CASE_X0, CASE_X1, CASE_Y0, CASE_Y1 = -1.0, 86.3, -0.25, 56.25    # relative to the board
+CASE_FIT = 0.3            # gap between the case and its corner stops
 CASE_FIN = 4.0            # ASSUMED, depth of the fins on both faces
-CASE_PCB_Z = 7.0          # ASSUMED, case bottom to the underside of the board
+CASE_PCB_Z = 6.6          # case bottom to the underside of the board: the USB ports end level with the case top
 CASE_TOP_T = 8.0          # ASSUMED, thickness of the top half above the ports
-CASE_CLAMP = 0.3          # the bracket posts stop this far below the case top, so the brackets press on it
+CASE_CLAMP = 0.5          # the bracket posts stop this far below the case top, so the brackets press on it
 CONV_X, CONV_Y = 41.7, 240.0       # clears the shell's screw post at (33.9, 295) and the Pi's post at x 112
-# 12V to 5V 10A converter. The KNACRO went out of stock, so the corner stops now fit the common
-# potted 10A/50W body (up to 66 x 60 x 22 mm), and any of those modules drops in under the same zip ties.
-# Modeled unit: uxcell 5V 10A 50W (Amazon B01ENT1PPM), 64 x 57 x 22 mm from its listing. The ordered part.
-CONV_L, CONV_W, CONV_T = 66.0, 60.0, 22.0   # pocket inside the corner stops
-CONV_BODY = (64.0, 57.0, 22.0)              # uxcell body. Wire exits are ASSUMED, check the real part
+# 12V to 5V 10A converter: the uxcell John has. Its corners are cut off, so the stops reach in to its fins.
+CONV_L, CONV_W, CONV_STOP = 65.4, 59.0, 15.0   # pocket inside the corner stops, and how far each stop reaches
+CONV_BODY = (64.0, 57.9, 21.75)             # uxcell body, from John's calipers
+# The rest of the converter is read from the same photos, good to about 1 mm. v runs up from the wire side.
+CONV_CORE = (12.0, 52.0, 17.5)              # the solid middle, left and right edges and height
+CONV_FLANGE, CONV_RING = 2.0, 3.8           # thickness of the base plate, and of the rings around the ear holes
+CONV_EAR_X, CONV_EAR_HOLE = (5.0, 59.0), 5.6
+CONV_FINS = (0.8, 8.0, 14.8, 43.1, 49.9, 57.1)     # v of the tall fins. The first and last are 50 mm wide
+CONV_LOW_FINS, CONV_LOW_FIN_Z = (22.0, 28.95, 35.9), 20.0
+CONV_PADS = ((19.5, 8.0), (44.5, 8.0), (32.0, 28.95), (19.5, 49.9), (44.5, 49.9))   # round pads on the fins
+CONV_WIRES = (24.2, 28.7, 33.2, 37.7)       # red in+, black in-, black out-, yellow out+, from the left end
+CONV_WIRE_Z = 10.0
+# One tie holds it: under the converter in a groove, through a bridge at each end, and over the solid middle,
+# lying between two of the low fins so it can't slide.
+CONV_TIE_Y = CONV_Y + CONV_W / 2 + 3.7
+CONV_GROOVE, CONV_GROOVE_W = 1.5, 6.0
+CONV_BRIDGE_W = 5.0
 AUDIO_X, AUDIO_Y = 276.83, 230.0          # low end, at the speaker header
 AUDIO_W, AUDIO_L, AUDIO_T = 24.5, 53.0, 14.6   # body, plus a USB plug. From the listing and John's ruler photos, widest reading
 AUDIO_PLUG = 13.0
-PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.5
+AUDIO_POST_H = AUDIO_T - 0.4               # strap posts, a little low so the strap presses on the dongle
+PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.2     # level shifter board, 30.20 x 29.95 from John's calipers
+PERF_HOLE_S = 25.0        # hole centers: 27.98 across their outer edges, less a 3.0 hole. Photos agree
 # DC jack: the female 5.5 x 2.1 mm screw-terminal jack John's dad had, measured from photos against a ruler.
 # The camera was close, so the widths are scaled from the terminal block's standard 5.08 mm screw spacing.
 # A round nose points at the hole in the foot, then come a ribbed taper, a square body and the green terminal block.
@@ -270,7 +287,8 @@ PI_POST_Z = PI_BRACKET_Z - CASE_CLAMP
 PI_BRACKET_T = 3.0
 PI_HOLES = [(PI_X + x, PI_Y + y) for x in PI_HOLE_X for y in PI_HOLE_Y]
 PI_POSTS = [(PI_X - 9, PI_Y + 3.5), (PI_X - 9, PI_Y + 52.5), (PI_X + 61.5, PI_Y - 9), (PI_X + 61.5, PI_Y + 65)]
-PERF_POSTS = [(PERF_X + dx, PERF_Y + dy) for dx in (3, PERF_S - 3) for dy in (3, PERF_S - 3)]
+PERF_INSET = ((PERF_S - PERF_HOLE_S) / 2, (PERF_S + PERF_HOLE_S) / 2)
+PERF_POSTS = [(PERF_X + dx, PERF_Y + dy) for dx in PERF_INSET for dy in PERF_INSET]
 
 
 # Natural airflow: cool air in low, warm air out high. Slots stay clear of the LED channel.
@@ -619,8 +637,6 @@ def diffuser(beads=True):
 # Every zip-tie clip: what it holds, position, and whether the tie passes along x.
 # A tie crosses its wire, so wires running along y use along_x=True.
 ZIP_CLIPS = [
-    ("Converter, lower tie", CONV_X + CONV_L / 2, CONV_Y - 7, False),
-    ("Converter, upper tie", CONV_X + CONV_L / 2, CONV_Y + CONV_W + 7, False),
     ("12V in, stem top", STEM_CX, 186, True),
     ("12V in, stem middle", STEM_CX, 125, True),
     ("12V in, stem bottom", STEM_CX, 80, True),
@@ -638,13 +654,13 @@ def zip_anchor(x, y, along_x=True):
     return block - slot
 
 
-def cradle(x0, x1, y0, y1, height):
+def cradle(x0, x1, y0, y1, height, reach=8):
     """Corner stops that locate a part, which a zip tie then holds down."""
     parts = []
     for cx, sx in ((x0, -1), (x1, 1)):
         for cy, sy in ((y0, -1), (y1, 1)):
-            parts.append(box(min(cx, cx + 2 * sx), max(cx, cx + 2 * sx), min(cy, cy - 8 * sy), max(cy, cy - 8 * sy) + 0, COVER, COVER + height))
-            parts.append(box(min(cx, cx - 8 * sx), max(cx, cx - 8 * sx), min(cy, cy + 2 * sy), max(cy, cy + 2 * sy), COVER, COVER + height))
+            parts.append(box(min(cx, cx + 2 * sx), max(cx, cx + 2 * sx), min(cy, cy - reach * sy), max(cy, cy - reach * sy) + 0, COVER, COVER + height))
+            parts.append(box(min(cx, cx - reach * sx), max(cx, cx - reach * sx), min(cy, cy + 2 * sy), max(cy, cy + 2 * sy), COVER, COVER + height))
     return union(parts)
 
 
@@ -661,16 +677,24 @@ def back_covers():
         cut.append(cyl(x, y + 7, 5, -1, COVER + 1))
 
     add += [cyl(x, y, BOSS_D, COVER, PI_POST_Z) for x, y in PI_POSTS]
-    add.append(cradle(PI_X + CASE_X0 - 0.2, PI_X + CASE_X1 + 0.2, PI_Y + CASE_Y0 - 0.2, PI_Y + CASE_Y1 + 0.2, 4))
+    add.append(cradle(PI_X + CASE_X0 - CASE_FIT, PI_X + CASE_X1 + CASE_FIT, PI_Y + CASE_Y0 - CASE_FIT, PI_Y + CASE_Y1 + CASE_FIT, 4))
     add += [cyl(x, y, 8.5, COVER, COVER + 8) for x, y in PERF_POSTS]
-    add.append(cradle(CONV_X, CONV_X + CONV_L, CONV_Y, CONV_Y + CONV_W, 8))
+    add.append(cradle(CONV_X, CONV_X + CONV_L, CONV_Y, CONV_Y + CONV_W, 8, CONV_STOP))
+    # Converter tie: a bridge beside each ear, and a groove that runs under both bridges and the converter
+    bx0, bx1 = CONV_X - 0.5 - CONV_BRIDGE_W, CONV_X + CONV_L + 0.5 + CONV_BRIDGE_W
+    for x0 in (bx0, bx1 - CONV_BRIDGE_W):
+        add.append(box(x0, x0 + CONV_BRIDGE_W, CONV_TIE_Y - 7, CONV_TIE_Y + 7, COVER, COVER + 5))
+    cut.append(box(bx0 - 6, bx1 + 6, CONV_TIE_Y - CONV_GROOVE_W / 2, CONV_TIE_Y + CONV_GROOVE_W / 2, COVER - CONV_GROOVE, COVER + 1.5))
     # USB audio dongle: a low cradle, with a screwed strap across the top
     ax0, ax1, ay1 = AUDIO_X - 0.2, AUDIO_X + AUDIO_W + 0.2, AUDIO_Y + AUDIO_L
     add.append(box(ax0 - 2, ax0, AUDIO_Y + 4, ay1 + 2, COVER, COVER + 8))
     add.append(box(ax1, ax1 + 2, AUDIO_Y + 4, ay1 + 2, COVER, COVER + 8))
+    # Corner stops under it carry its weight, clear of the speaker plug in the middle
+    add.append(box(ax0 - 2, AUDIO_X + 3, AUDIO_Y - 2.5, AUDIO_Y - 0.5, COVER, COVER + 6))
+    add.append(box(AUDIO_X + AUDIO_W - 3, ax1 + 2, AUDIO_Y - 2.5, AUDIO_Y - 0.5, COVER, COVER + 6))
     add.append(box(ax0, AUDIO_X + 5, ay1 + 0.2, ay1 + 2, COVER, COVER + 8))
     add.append(box(AUDIO_X + AUDIO_W - 5, ax1, ay1 + 0.2, ay1 + 2, COVER, COVER + 8))
-    add += [cyl(x, AUDIO_STRAP_Y, BOSS_D, COVER, COVER + AUDIO_T + 0.3) for x in AUDIO_STRAP_XS]
+    add += [cyl(x, AUDIO_STRAP_Y, BOSS_D, COVER, COVER + AUDIO_POST_H) for x in AUDIO_STRAP_XS]
     # DC jack pocket: side rails, stops behind the square body that leave the terminal block and wires
     # clear, and the yoke. Inserting the plug pushes the jack into the stops.
     jx0, jx1 = JACK_X - JACK_POCKET_W / 2, JACK_X + JACK_POCKET_W / 2
@@ -687,7 +711,7 @@ def back_covers():
 
     cut += [cyl(x, y, PILOT_HOLE, PI_POST_Z - PILOT_DEPTH, PI_POST_Z + 1) for x, y in PI_POSTS]
     cut += [cyl(x, y, PILOT_HOLE, COVER + 8 - PILOT_DEPTH - 1, COVER + 9) for x, y in PERF_POSTS]
-    cut += [cyl(x, AUDIO_STRAP_Y, PILOT_HOLE, COVER + AUDIO_T + 0.3 - PILOT_DEPTH, COVER + AUDIO_T + 1) for x in AUDIO_STRAP_XS]
+    cut += [cyl(x, AUDIO_STRAP_Y, PILOT_HOLE, COVER + AUDIO_POST_H - PILOT_DEPTH, COVER + AUDIO_T + 1) for x in AUDIO_STRAP_XS]
     cut += [cyl(x, JACK_STRAP_Y, PILOT_HOLE, COVER + JACK_POST_H - PILOT_DEPTH, COVER + JACK_POST_H + 1) for x in JACK_STRAP_XS]
     for x, y in SCREWS_UPPER + SCREWS_LOWER:
         cut.append(cyl(x, y, 3.4, -1, COVER + 1))
@@ -703,24 +727,26 @@ def back_covers():
 
 
 JUNCTION = (109.0, 125.0, 216.0, 226.0)
-CONV_GLANDS = (CONV_X + 16, CONV_X + 50)     # 12V in on the left, 5V out on the right, both facing the junction
-CONV_GLAND_Z = COVER + CONV_BODY[2] / 2
+CONV_X0 = CONV_X + (CONV_L - CONV_BODY[0]) / 2
+CONV_GLANDS = tuple(CONV_X0 + (a + b) / 2 for a, b in (CONV_WIRES[:2], CONV_WIRES[2:]))   # 12V in, 5V out, facing the junction
+CONV_GLAND_Z = COVER + CONV_WIRE_Z
 
 
 def pi_brackets():
-    """Three flat bars that screw to posts beside the case and press down on its top."""
+    """Three flat bars that screw to posts beside the case and press down on its top. Bars printed before
+    January 2, 2027 have a second, smaller hole for the old N300 case. It stays empty."""
     z0, z1 = PI_BRACKET_Z, PI_BRACKET_Z + PI_BRACKET_T
     hx0, hx1 = PI_X + PI_HOLE_X[0], PI_X + PI_HOLE_X[1]
     hy0, hy1 = PI_Y + PI_HOLE_Y[0], PI_Y + PI_HOLE_Y[1]
     left = box(hx0 - 4, hx0 + 4, hy0 - 5, hy1 + 5, z0, z1)
     for y in (hy0, hy1):
         left += box(PI_X - 14, hx0, y - 5, y + 5, z0, z1)
-    for x, y in ((hx0, hy0), (hx0, hy1), (PI_POSTS[0][0], hy0), (PI_POSTS[1][0], hy1)):
-        left -= cyl(x, y, 3.4 if x < hx0 else 2.9, z0 - 1, z1 + 1)
+    for x, y in PI_POSTS[:2]:
+        left -= cyl(x, y, 3.4, z0 - 1, z1 + 1)
     low = box(hx1 - 5, hx1 + 5, PI_POSTS[2][1] - 5, hy0 + 5, z0, z1)
     high = box(hx1 - 5, hx1 + 3, hy1 - 5, PI_POSTS[3][1] + 5, z0, z1)
-    low -= cyl(hx1, PI_POSTS[2][1], 3.4, z0 - 1, z1 + 1) + cyl(hx1, hy0, 2.9, z0 - 1, z1 + 1)
-    high -= cyl(hx1, PI_POSTS[3][1], 3.4, z0 - 1, z1 + 1) + cyl(hx1, hy1, 2.9, z0 - 1, z1 + 1)
+    low -= cyl(hx1, PI_POSTS[2][1], 3.4, z0 - 1, z1 + 1)
+    high -= cyl(hx1, PI_POSTS[3][1], 3.4, z0 - 1, z1 + 1)
     return left, low, high
 
 
@@ -731,10 +757,11 @@ def pi_case_bottom():
     part = fillet(box(x0, x1, y0, y1, PI_Z0, z1).edges().filter_by(Axis.Z), 3)
     fins = []
     y = y0 + 6
-    while y < y1 - 6:
-        fins.append(box(x0 + 10, x1 - 10, y, y + 2.2, PI_Z0 - 1, PI_Z0 + CASE_FIN - 0.5))
+    while y < y1 - 7:
+        fins.append(box(x0 - 1, x1 + 1, y, y + 2.2, PI_Z0 - 1, PI_Z0 + CASE_FIN - 0.5))
         y += 4.6
-    part -= union(fins)
+    part -= union(fins) + union([box(x - 3.5, x + 3.5, y - 3.5, y + 3.5, PI_Z0 - 1, PI_Z0 + 2) for x, y in PI_HOLES])
+    part += union([cyl(x, y, 4.5, PI_Z0, PI_Z0 + 2.1) - cyl(x, y, 2, PI_Z0 - 1, PI_Z0 + 1.2) for x, y in PI_HOLES])   # the case's own screws
     return part + union([cyl(x, y, 6, z1 - 1, PI_BOARD_Z - PI_BOARD_T) for x, y in PI_HOLES])
 
 
@@ -747,10 +774,10 @@ def pi_case_top():
     part -= box(PI_X + 65.8, x1 + 1, y0 + 2, y1 - 2, z0 - 1, z1 + 1)                    # USB and Ethernet
     part -= box(PI_X + 6.5, PI_X + 58.5, PI_Y + 49.5, y1 + 1, z0 - 1, z1 + 1)           # pin header, open to the edge
     fins = []
-    x = PI_X + 10
-    while x < PI_X + 55:
-        fins.append(box(x, x + 2.2, y0 + 6, PI_Y + 46, z1 - CASE_FIN, z1 + 1))
-        x += 4.6
+    y = y0 + 3.4
+    while y < PI_Y + 46:                                  # the fins run the length of the case
+        fins.append(box(x0 - 1, PI_X + 66, y, y + 2.6, z1 - CASE_FIN, z1 + 1))
+        y += 4.9
     part -= union(fins)
     return part + union([cyl(x, y, 6, PI_BOARD_Z, z0 + 1) for x, y in PI_HOLES])
 
@@ -813,7 +840,7 @@ def cable_plugs():
 
 
 def audio_strap():
-    z0 = COVER + AUDIO_T + 0.3
+    z0 = COVER + AUDIO_T
     bar = box(AUDIO_STRAP_XS[0] - 6, AUDIO_STRAP_XS[1] + 4.2, AUDIO_STRAP_Y - 6, AUDIO_STRAP_Y + 6, z0, z0 + 3)
     for x in AUDIO_STRAP_XS:
         bar -= cyl(x, AUDIO_STRAP_Y, 3.4, z0 - 1, z0 + 4)
@@ -1107,7 +1134,7 @@ def level_shifter():
     z = COVER + 8
     board = box(PERF_X, PERF_X + PERF_S, PERF_Y, PERF_Y + PERF_S, z, z + 1.6)
     for x, y in PERF_POSTS:
-        board -= cyl(x, y, 2.9, z - 1, z + 3)
+        board -= cyl(x, y, 3.0, z - 1, z + 3)
     chip = box(PERF_X + 7, PERF_X + 14, PERF_Y + 8, PERF_Y + 27, z + 1.6, z + 5.6)
     resistor = Pos(PERF_X + 20, PERF_Y + 10, z + 3) * Rot(90, 0, 0) * Cylinder(1.25, 6.5)
     cap = cyl(PERF_X + 21, PERF_Y + 20, 8, z + 1.6, z + 13)
@@ -1115,18 +1142,50 @@ def level_shifter():
 
 
 def converter():
-    """Potted 10A converter (uxcell 64 x 57 x 22 mm), centered in its pocket, with cable stubs
-    toward the 5V junction. Held by the corner stops and two zip ties, so no mounting holes are used."""
+    """Potted 10A converter (uxcell), from John's photos: a base plate with two ears, a solid middle, six tall
+    fins and three low ones. Flat side on the cover, wires facing the 5V junction. The ears aren't used."""
     bl, bw, bt = CONV_BODY
-    x0 = CONV_X + (CONV_L - bl) / 2
-    y0 = CONV_Y + (CONV_W - bw) / 2
-    z0, z1 = COVER, COVER + bt
-    part = box(x0, x0 + bl, y0, y0 + bw, z0, z1)
-    part = fillet(part.edges().filter_by(Axis.Z), 3)
-    part -= box(x0 + 6, x0 + bl - 6, y0 + 6, y0 + bw - 6, z1 - 1, z1 + 1)    # potting recess on top
-    for x in CONV_GLANDS:
-        part += Pos(x, y0 - 2.5, CONV_GLAND_Z) * Rot(90, 0, 0) * Cylinder(3, 5)
+    x0, y0, z0 = CONV_X0, CONV_Y + (CONV_W - bw) / 2, COVER
+
+    def fin(u0, u1, v, top):
+        bar = box(x0 + u0, x0 + u1, y0 + v - 0.8, y0 + v + 0.8, z0, z0 + top)
+        return fillet(bar.edges().filter_by(Axis.Y).group_by(Axis.Z)[-1], 2)
+
+    c, e = 7.0, CONV_FINS[1]
+    plate = prism([(x0 + c, y0), (x0 + bl - c, y0), (x0 + bl, y0 + e), (x0 + bl, y0 + bw - e), (x0 + bl - c, y0 + bw),
+                   (x0 + c, y0 + bw), (x0, y0 + bw - e), (x0, y0 + e)], z0, z0 + CONV_FLANGE)
+    core = box(x0 + CONV_CORE[0], x0 + CONV_CORE[1], y0 + 0.1, y0 + bw - 0.1, z0, z0 + CONV_CORE[2])
+    part = plate + fillet(core.edges().filter_by(Axis.Y).group_by(Axis.Z)[-1], 1.5)
+    for v in CONV_FINS:
+        outer = v in (CONV_FINS[0], CONV_FINS[-1])
+        part += fin(c if outer else 0, bl - c if outer else bl, v, bt)
+    for v in CONV_LOW_FINS:
+        part += fin(CONV_CORE[0] + 2, CONV_CORE[1] - 2, v, CONV_LOW_FIN_Z)
+    for u, v in CONV_PADS:
+        part += cyl(x0 + u, y0 + v, 4.4, z0, z0 + (CONV_LOW_FIN_Z if v in CONV_LOW_FINS else bt))
+    for u in CONV_EAR_X:
+        part += cyl(x0 + u, y0 + bw / 2, 8.8, z0, z0 + CONV_RING)
+        part -= cyl(x0 + u, y0 + bw / 2, CONV_EAR_HOLE, z0 - 1, z0 + CONV_RING + 1)
     return part
+
+
+def converter_tie():
+    """The zip tie around the converter: through the groove and both bridges, then over the solid middle."""
+    left, right = CONV_X - 1 - CONV_BRIDGE_W, CONV_X + CONV_L + 1 + CONV_BRIDGE_W
+    low, high = COVER - 1.3, COVER + CONV_CORE[2] + 0.1
+    c0, c1 = CONV_X0 + CONV_CORE[0], CONV_X0 + CONV_CORE[1]
+
+    def loop(t):
+        outline = [(left - t, low - t + 1.2), (right + t, low - t + 1.2), (right + t, COVER + 5.2), (c1, high + t), (c0, high + t), (left - t, COVER + 5.2)]
+        plane = Plane(origin=(0, CONV_TIE_Y + 1.5, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0))
+        return plane * extrude(Polygon(*outline, align=None), amount=3)
+    return loop(1.2) - loop(0)
+
+
+def converter_leads():
+    """The start of the converter's four wires, where they leave its body."""
+    y = CONV_Y + (CONV_W - CONV_BODY[1]) / 2
+    return union([Pos(CONV_X0 + u, y - 2, CONV_GLAND_Z) * Rot(90, 0, 0) * Cylinder(1.2, 4) for u in CONV_WIRES])
 
 
 def stand_in_parts():
@@ -1143,6 +1202,8 @@ def stand_in_parts():
         "Pi connectors": pi_connectors(),
         "Cable plugs": cable_plugs(),
         "Converter": converter(),
+        "Converter leads": converter_leads(),
+        "Converter zip tie": converter_tie(),
         "USB audio dongle": audio_dongle(),
         "Speaker plug": speaker_plug(),
         "USB cable socket": usb_socket(),
@@ -1279,10 +1340,10 @@ def wire_routes():
     pwr, tch, hdm = screen_uv(130.7, 33.7), screen_uv(53.3, 83.0), screen_uv(109.6, 33.0)
     spk_y = SPK_Y0 + 11
     routes = [
-        dict(name="12V in", colors=[ORG, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
+        dict(name="12V in", colors=[ORG, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5, end_offsets=[-2.25, 2.25],
              start=((JACK_X, JACK_Y0 + JACK_L, COVER + 3.5), Y, X), start_offsets=[-2.54, 2.54], end=((CONV_GLANDS[0], CONV_Y - 5, CONV_GLAND_Z), NY, X),
              via=[(JACK_X, 58, 11), (JACK_X, 195, 11), (CONV_GLANDS[0], 220, CONV_GLAND_Z)]),
-        dict(name="5V converter to junction", colors=[RED, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
+        dict(name="5V converter to junction", colors=[BLK, RED], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5, start_offsets=[-2.25, 2.25],
              start=((CONV_GLANDS[1], CONV_Y - 5, CONV_GLAND_Z), NY, X), end=((JUNCTION[0], 223, jz), NX, Y),
              via=[(CONV_GLANDS[1], 223, jz)], lead=2),
         dict(name="5V to Pi", colors=[RED, BLK], od=3.0, bend=8, kind="USB-C power lead", pitch=1.6, lead=2,
