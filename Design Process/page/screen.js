@@ -5,7 +5,7 @@ const screenPage=(()=>{
   const el=id=>document.getElementById(id), W=1280, H=800, MM=315, EDGE=10, PICTURE=172.2, PICTURE_H=107.6, BEZEL=26;
   const stage=el('sc-stage'), slot=el('sc-slot'), world=el('sc-world'), hold=el('sc-hold'), dim=el('sc-dim'), body=el('sc-body'), glow=el('sc-glow'), halo=el('sc-halo'), mini=el('sc-mini'), root=el('screen'), note=el('sc-note');
   const still=matchMedia('(prefers-reduced-motion:reduce)');
-  let frame=null, layout=null, cols=12, rows=8, leds=null, grid=null, info=null, on=false, view='near', sound=false, late=0, ready=false, tour=null, due=false, big=null, small=null;
+  let frame=null, layout=null, cols=12, rows=8, leds=null, grid=null, info=null, on=false, view='near', sound=false, late=0, ready=false, tour=null, want=null, due=false, big=null, small=null;
   const tell=m=>{if(frame&&frame.contentWindow) frame.contentWindow.postMessage(m,'*');};
 
   function load(){
@@ -24,7 +24,7 @@ const screenPage=(()=>{
     if(!frame||e.source!==frame.contentWindow||!e.data) return;
     const m=e.data;
     if(m.blockP==='hello'){if(!layout){layout=shape(m.layout);cols=m.cols;rows=m.rows;} arrange(); tell({show:on&&!document.hidden});}
-    else if(m.blockP==='ready'){ready=true;clearTimeout(late);say('');root.classList.add('live');}
+    else if(m.blockP==='ready'){ready=true;clearTimeout(late);say('');root.classList.add('live');if(want)tell({open:want});want=null;}
     else if(m.blockP==='lights'){if(m.frame)leds=m.frame;if(m.grid)grid=m.grid;redraw();}
     else if(m.blockP==='info'){
       info=m.info; const off=info.power==='off'; if(ready||off) say(off?'The sign is off.':'',off?'Plug it back in':'');
@@ -190,11 +190,13 @@ const screenPage=(()=>{
   document.addEventListener('visibilitychange',()=>{if(frame)tell({show:on&&!document.hidden});});
   setView('near');
 
-  return show=>{
+  const page=show=>{
     if(show===on) return;
     on=show;
     if(!on){setFull(false);tell({show:false});return;}
     if(!frame) load(); else tell({show:true});
     arrange();
   };
+  page.open=name=>{if(ready)tell({open:name});else want=name;};
+  return page;
 })();

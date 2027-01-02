@@ -300,10 +300,12 @@ const SIGN = (() => {
     else if (t === 'delete_album') { lib.albums = lib.albums.filter(a => a.name !== c.name); return changed(); }
     else if (t === 'wifi_setup') return c.on ? setupStart() : setupStop();
     else if (t === 'wifi_connect') return joinWifi(c);
-    else if (t === 'wifi_forget') return forgetWifi(c.ssid ?? c.name);
+    else if (t === 'wifi_forget') return forgetWifi(c.ssid);
     else if (t === 'wifi_default') {
       if (!net.saved.includes(c.ssid)) return;
       if (c.on) net.preferred = c.ssid; else if (net.preferred === c.ssid) net.preferred = null;
+      toast(c.on ? `${c.ssid} is now the default` : 'No default network now');
+      return say({ type: 'wifi' });
     } else if (t === 'update_downloader') {
       if (updater.status === 'running') return;
       updater = { status: 'running', message: 'Checking for a newer downloader…' }; push();
@@ -332,9 +334,10 @@ const SIGN = (() => {
     if (!net.saved.includes(ssid)) return;
     net.saved = net.saved.filter(s => s !== ssid);
     if (net.preferred === ssid) net.preferred = null;
-    toast('Network forgotten');
-    if (net.current !== ssid) return push();
-    net.current = null;
+    toast(`Forgot ${ssid}`);
+    if (net.current === ssid) net.current = null;
+    say({ type: 'wifi' });
+    if (net.current) return;
     const next = net.list.filter(n => net.saved.includes(n[0])).sort((a, b) => (b[0] === net.preferred) - (a[0] === net.preferred) || b[1] - a[1])[0];
     if (next) await joinWifi({ ssid: next[0] });
     else { wifi = { status: 'idle', ssid: null, message: null }; push(); }

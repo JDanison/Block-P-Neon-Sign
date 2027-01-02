@@ -314,11 +314,40 @@ input[type=text], input[type=url], input[type=number] { width: 100%; padding: 14
 /* Wi-Fi */
 .net { width: 100%; text-align: left; }
 .net .ic { font-size: 24px; }
-.net .tag { color: var(--text-2); font-size: 14px; font-weight: 600; }
-.net .ok { color: #34c759; }
-.wstat { background: var(--tile); border-radius: 20px; padding: 18px 22px; display: flex; gap: 16px; align-items: center; font-size: 18px; }
-.wstat .ic { font-size: 28px; }
+.net > .ic:last-child { color: var(--text-3); font-size: 20px; }
+.net .tag { color: var(--text-2); }
+.net .tag .ic { font-size: 18px; }
+.net .tick { width: 24px; flex: none; color: var(--gold-hi); }
+.net.danger .k { color: #ff6b6b; }
+.net .k { min-width: 0; }
+.net .v { max-width: 50%; }
+.net .name, .net .v { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok { color: #34c759; }
+.wrow { padding: 0 10px 0 0; gap: 4px; flex-wrap: nowrap; }
+.wrow .net { flex: 1; min-width: 0; min-height: 64px; padding: 10px 6px 10px 20px; display: flex; align-items: center; gap: 14px; }
+.item.net:active, .wrow .net:active { background: var(--tile); }
+.wrow.away .name, .wrow.away .bars { opacity: .55; }
+.wrow .info { background: none; color: var(--gold-hi); flex: none; }
+.whead { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 10px; min-height: 42px; }
+.whead h3 { margin: 0; }
+.whead:first-child { margin-top: 0; }
+/* The Wi-Fi sign's own arcs show the strength: dot, then small to large */
+.bars path { opacity: .25; }
+.bars path:nth-child(1), .bars[data-n="1"] path:nth-child(4), .bars[data-n="2"] path:nth-child(n+3), .bars[data-n="3"] path { opacity: 1; }
+.bars[data-n="0"] path { opacity: .25; }
+.netTop { display: flex; align-items: center; gap: 18px; padding: 6px 6px 22px; }
+.netTop .bars .ic { font-size: 44px; }
+.netTop > div { flex: 1; min-width: 0; }
+.netTop b { display: block; font-size: 26px; overflow-wrap: anywhere; }
+.netTop span { color: var(--text-2); font-size: 16px; }
+.netTop .ok { color: #34c759; }
+.wstat { background: var(--tile); border-radius: 20px; padding: 14px 20px; display: flex; gap: 16px; align-items: center; font-size: 17px; margin-bottom: 18px; }
+.wstat .k { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .wstat.bad { color: #ff8a80; }
+.wstat .btn { color: var(--text); flex: none; }
+/* A quick second tap can't land on Delete or Forget the moment its question appears */
+.dialog .btn.danger { animation: unarmed .4s; }
+@keyframes unarmed { from, to { pointer-events: none; } }
 .spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff;
   animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1262,10 +1291,12 @@ const SIGN = (() => {
     else if (t === 'delete_album') { lib.albums = lib.albums.filter(a => a.name !== c.name); return changed(); }
     else if (t === 'wifi_setup') return c.on ? setupStart() : setupStop();
     else if (t === 'wifi_connect') return joinWifi(c);
-    else if (t === 'wifi_forget') return forgetWifi(c.ssid ?? c.name);
+    else if (t === 'wifi_forget') return forgetWifi(c.ssid);
     else if (t === 'wifi_default') {
       if (!net.saved.includes(c.ssid)) return;
       if (c.on) net.preferred = c.ssid; else if (net.preferred === c.ssid) net.preferred = null;
+      toast(c.on ? `${c.ssid} is now the default` : 'No default network now');
+      return say({ type: 'wifi' });
     } else if (t === 'update_downloader') {
       if (updater.status === 'running') return;
       updater = { status: 'running', message: 'Checking for a newer downloader…' }; push();
@@ -1294,9 +1325,10 @@ const SIGN = (() => {
     if (!net.saved.includes(ssid)) return;
     net.saved = net.saved.filter(s => s !== ssid);
     if (net.preferred === ssid) net.preferred = null;
-    toast('Network forgotten');
-    if (net.current !== ssid) return push();
-    net.current = null;
+    toast(`Forgot ${ssid}`);
+    if (net.current === ssid) net.current = null;
+    say({ type: 'wifi' });
+    if (net.current) return;
     const next = net.list.filter(n => net.saved.includes(n[0])).sort((a, b) => (b[0] === net.preferred) - (a[0] === net.preferred) || b[1] - a[1])[0];
     if (next) await joinWifi({ ssid: next[0] });
     else { wifi = { status: 'idle', ssid: null, message: null }; push(); }
@@ -1503,7 +1535,7 @@ function onMessage(m) {
     const first = !app.state;
     const wasConnecting = app.state?.wifi?.status === 'connecting';
     if (m.type === 'state') { app.state = m.state; idleBroken.clear(); } else mergePatch(m.state);
-    if (wasConnecting && app.state.wifi.status !== 'connecting') { loadSystem(); if (app.view === 'wifi') loadWifi(); }
+    if (wasConnecting && app.state.wifi.status !== 'connecting') { loadSystem(); if (['wifi', 'net'].includes(app.view)) loadWifi(true); }
     applyPlayback();
     document.body.classList.toggle('sleeping', !!app.state.sleeping);
     if (first) render(); else stateChanged();
@@ -1521,18 +1553,22 @@ function onMessage(m) {
     onFrame(m.f);
   } else if (m.type === 'asked') {
     waitBox();
+  } else if (m.type === 'wifi') {                     // a network was forgotten, or the default changed
+    const again = () => ['wifi', 'net'].includes(app.view) && !app.wifiLoading && loadWifi(true);
+    loadSystem(); again();
+    setTimeout(again, 4000); setTimeout(again, 12000);   // forgetting the one in use: by then the sign is on another
   } else if (m.type === 'toast') {
     toast(m.text);
   }
 }
 
-// On the sign, pages that redraw in full on every change (Wi-Fi, an album) would redraw about 11
+// On the sign, pages that redraw in full on every change (an album) would redraw about 11
 // times a second while someone drags a slider on a phone, costing video frames under the menu.
 // There they redraw at most every 300 ms, always ending on the latest state. Everywhere else,
 // changes apply at once (those views only patch values; Settings does too now).
 let updateTimer = null, updateLast = 0;
 function stateChanged() {
-  const full = SCREEN && ['wifi', 'album'].includes(app.view);
+  const full = SCREEN && app.view === 'album';
   if (!full) return update();
   const wait = updateLast + 300 - performance.now();
   if (wait <= 0) { updateLast = performance.now(); return update(); }
@@ -1654,7 +1690,7 @@ function syncApproval() {
   if (askShown === (a?.id ?? null)) return;
   askShown = a?.id ?? null;
   $$(a ? '.dialog.approve' : '.dialog.approve, .dialog.waiting').forEach(d => d.remove());
-  if (!a) { if (app.view === 'wifi') setTimeout(loadWifi, 1000); return; }
+  if (!a) return;
   if (!SCREEN) return;
   const d = document.createElement('div'), born = performance.now();
   d.className = 'dialog approve';
@@ -1955,7 +1991,7 @@ function go(view) {
   app.view = view;
   setFullPage(view !== 'home');
   if (view === 'settings' || view === 'phone' || view === 'wifi') loadSystem();
-  if (view === 'wifi' && !app.wifiLoading) loadWifi();
+  if (view === 'wifi' && !app.wifiLoading) loadWifi(true).then(() => { if (app.view === 'wifi') loadWifi(); });
   render();
   bumpAuto();
   syncLightWatch();
@@ -1996,12 +2032,12 @@ async function loadSystem() {
 
 // ---------- rendering ----------
 const TITLES = { library: 'Library', lights: 'Lights', settings: 'Settings', phone: 'Use your phone', add: 'Add',
-  wifi: 'Wi-Fi', join: 'Join a network', album: 'Album', schedule: 'Schedule', event: 'Event',
+  wifi: 'Wi-Fi', join: 'Join a network', net: 'Network details', album: 'Album', schedule: 'Schedule', event: 'Event',
   idle: 'Choose a picture' };
 // Phones, tablets and computers: a header with the sign's name, a live connection badge and tabs
 // (bottom tab bar on phones, top tabs on wider screens). Sub-pages keep a back button.
 const TABS = [['home', 'house', 'Home'], ['library', 'film', 'Library'], ['lights', 'lightbulb', 'Lights'], ['settings', 'settings', 'Settings']];
-const TAB_OF = { home: 'home', library: 'library', add: 'library', lights: 'lights', settings: 'settings', wifi: 'settings', join: 'settings', phone: 'settings', album: 'library',
+const TAB_OF = { home: 'home', library: 'library', add: 'library', lights: 'lights', settings: 'settings', wifi: 'settings', join: 'settings', net: 'settings', phone: 'settings', album: 'library',
   schedule: 'settings', event: 'settings', idle: 'settings' };
 function remoteHeader() {
   const tab = TAB_OF[app.view];
@@ -2044,7 +2080,7 @@ function render() {
   if (!SCREEN && app.shown !== app.view) document.body.scrollTop = 0;
   app.shown = app.view;
   const views = { home: homeView, library: libraryView, lights: lightsView, settings: settingsView, phone: phoneView, add: addView,
-    wifi: wifiView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };
+    wifi: wifiView, net: netView, join: joinView, album: albumView, schedule: scheduleView, event: eventView, idle: idleView };
   sheet.classList.toggle('full', app.view !== 'home' && SCREEN);
   const key = CACHED[app.view]?.();
   let body = key === undefined ? null : viewCache.get(app.view);
@@ -2058,6 +2094,7 @@ function render() {
   if (app.view === 'lights') app.lightsKey = lightsKey();
   if (app.view === 'schedule') app.schedKey = schedKey();
   if (app.view === 'idle') app.idleKey = idleKeyOf();
+  if (app.view === 'wifi' || app.view === 'net') wifiShown = (app.view === 'wifi' ? wifiView : netView)();
   sheetIn.innerHTML = header();
   sheetIn.append(body);
   sheetIn.insertAdjacentHTML('beforeend', '<div class="handle"></div>');
@@ -2075,7 +2112,7 @@ function update(fromRender = false) {
   else if (app.view === 'idle') { if (!fromRender && idleKeyOf() !== app.idleKey) render(); else updateIdle(); }
   else if (app.view === 'settings') updateSettings();
   else if (app.view === 'library' || app.view === 'album') { if (!fromRender) updateLibrary(); }
-  else if (app.view === 'wifi') { if (!fromRender) render(); }
+  else if (app.view === 'wifi' || app.view === 'net') { if (!fromRender) wifiChanged(); }
   else if (app.view === 'album') { if (!fromRender) render(); }
 }
 </script>
@@ -2607,8 +2644,7 @@ const SET_PARTS = {
         <a class="btn" href="/api/photos.zip" download>${icon('image')}Download photos</a></div>
       <div class="item"><div class="k">Restore from a backup<small id="restoreMsg">Choose a blockp-backup file</small></div>
         <label class="btn">${icon('rotate-cw')}Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>`,
-  net: () => `<div class="item"><div class="k">Wi-Fi<small>${esc(app.sys?.wifi || 'Not connected')}</small></div>
-      <button class="btn" data-act="wifi">${icon('wifi')}Change network</button></div>
+  net: () => `<button class="item net" data-act="wifi">${icon('wifi')}<div class="k">Wi-Fi</div><div class="v">${esc(app.sys?.wifi || 'Not connected')}</div>${icon('chevron-right')}</button>
     ${infoItem('Address', 'http://' + (app.sys?.hostname || 'blockp') + '.local')}${infoItem('IP address', app.sys?.ip)}`,
   storage: () => {
     const s = app.sys?.storage;
@@ -2896,38 +2932,88 @@ function addUpFiles(files) {
 app.wifiData = null;
 app.join = { ssid: '', password: '', hidden: false, field: 'password', show: false };
 app.kb = 'lower';
-async function loadWifi() {
-  app.wifiLoading = true;
-  if (app.view === 'wifi') render();
-  try { app.wifiData = await (await fetch('/api/wifi')).json(); } catch { /* keep the last list */ }
+let wifiAsked = 0;
+// quick: what the sign already knows, without a new scan. Opening the page shows that at once, then scans.
+async function loadWifi(quick = false) {
+  const mine = ++wifiAsked;
+  app.wifiLoading = !quick;
+  wifiChanged();
+  let d = null;
+  try { const r = await fetch('/api/wifi' + (quick ? '?scan=0' : '')); if (r.ok) d = await r.json(); } catch { /* keep the last list */ }
+  if (mine !== wifiAsked) return;                 // a newer one is on its way
+  app.wifiData = d || app.wifiData;
   app.wifiLoading = false;
-  if (app.view === 'wifi') render();
+  wifiChanged();
+}
+// These pages redraw only when something on them changed, and never under a finger: its tap would be lost
+let wifiShown = '', wifiTouch = false;
+sheet.addEventListener('pointerdown', () => { wifiTouch = true; });
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { wifiTouch = false; setTimeout(wifiChanged, 50); });
+function wifiChanged() {
+  if (wifiTouch) return;
+  if (app.view === 'net' && app.wifiData && !wifiNet(app.net)) return go('wifi');      // forgotten, or out of range
+  if (app.view === 'wifi' && wifiView() !== wifiShown || app.view === 'net' && netView() !== wifiShown) render();
+}
+// Everything known about one network, in range or only saved
+function wifiNet(ssid) {
+  const d = app.wifiData, near = d?.networks.find(n => n.ssid === ssid), saved = d?.saved.find(s => s.ssid === ssid);
+  return near || saved ? { ssid, secure: true, ...near, near: !!near, saved: !!saved, isDefault: !!saved?.default } : null;
+}
+const wifiBars = n => `<span class="bars" role="img" aria-label="${n.near ? `Signal: ${wifiSignal(n)}` : 'Not in range'}" data-n="${!n.near ? 0 : n.signal > 66 ? 3 : n.signal > 33 ? 2 : 1}">${icon('wifi')}</span>`;
+const wifiSignal = n => n.signal > 66 ? 'Strong' : n.signal > 33 ? 'Fair' : 'Weak';
+const wifiSpinner = '<div class="spin" style="width:22px;height:22px"></div>';
+function wifiRow(n) {
+  const w = app.state.wifi, joining = w.status === 'connecting' && w.ssid === n.ssid;
+  const notes = [joining ? 'Connecting…' : n.connected ? '<span class="ok">Connected</span>' : n.saved && !n.near ? 'Not in range' : '', n.isDefault ? 'Default' : ''].filter(Boolean);
+  return `<div class="item wrow ${n.near ? '' : 'away'}"><button class="net" data-net="${esc(n.ssid)}">
+      <span class="tick">${joining ? wifiSpinner : n.connected ? icon('check') : ''}</span>
+      <div class="k"><span class="name">${esc(n.ssid)}</span>${notes.length ? `<small>${notes.join(' · ')}</small>` : ''}</div>
+      ${n.near && n.secure ? `<span class="tag" role="img" aria-label="Needs a password">${icon('lock')}</span>` : ''}${wifiBars(n)}</button>
+    <button class="round info" data-netinfo="${esc(n.ssid)}" aria-label="Details for ${esc(n.ssid)}">${icon('info')}</button></div>`;
 }
 function wifiView() {
-  const w = app.state.wifi, d = app.wifiData;
-  let status;
-  if (w.status === 'connecting') status = `<div class="wstat"><div class="spin"></div>Connecting to ${esc(w.ssid)}…</div>`;
-  else if (w.status === 'failed') status = `<div class="wstat bad">${icon('x')}${esc(w.message)}</div>`;
-  else if (d?.current) status = `<div class="wstat">${icon('wifi')}<div>Connected to <b>${esc(d.current)}</b>
-    ${app.sys?.ip ? `<div style="color:var(--text-2);font-size:15px">http://${esc(app.sys.hostname || 'blockp')}.local · ${esc(app.sys.ip)}</div>` : ''}</div></div>`;
-  else status = `<div class="wstat bad">${icon('wifi')}Not connected to Wi-Fi. Everything on the sign still works; phones need Wi-Fi to reach it.</div>`;
-  const nets = (d?.networks || []).map(n => {
-    const strength = n.signal > 66 ? 1 : n.signal > 33 ? .7 : .4;
-    return `<button class="item net" data-net="${esc(n.ssid)}"><span style="opacity:${strength}">${icon('wifi')}</span>
-      <div class="k">${esc(n.ssid)}${n.connected ? '<small class="ok">Connected</small>' : n.saved ? '<small>Saved</small>' : ''}</div>
-      ${n.secure ? `<span class="tag">${icon('lock')}</span>` : '<span class="tag">Open</span>'}
-      ${n.connected ? `<span class="ok">${icon('check')}</span>` : icon('chevron-right')}</button>`;
-  }).join('');
-  const saved = (d?.saved || []).map(s => `<div class="item"><div class="k">${esc(s.ssid)}</div>
-    <button class="btn danger" data-forget="${esc(s.name)}">${icon('trash-2')}Forget</button></div>`).join('');
-  return `${status}
-    ${SCREEN ? `<div class="group" style="margin-top:18px"><button class="item net" data-act="wifiPhone">${icon('smartphone')}<div class="k">Set up with a phone<small>Scan a code and type the password there. The sign leaves its Wi-Fi meanwhile.</small></div>${icon('chevron-right')}</button></div>` : ''}
-    ${SCREEN ? '' : '<p style="color:var(--text-2)">Your phone may lose its connection to the sign while it switches networks.</p>'}
-    <div class="row" style="margin:26px 4px 12px"><h3 style="margin:0;flex:1">Networks nearby</h3>
-      <button class="btn" data-act="wifiRefresh">${app.wifiLoading ? '<div class="spin" style="width:20px;height:20px"></div>' : icon('refresh-cw')}Refresh</button></div>
-    <div class="group">${nets || `<div class="item"><div class="k" style="color:var(--text-2)">${app.wifiLoading ? 'Looking for networks…' : 'No networks found'}</div></div>`}
-      <button class="item net" data-act="wifiOther">${icon('plus')}<div class="k">Other network…<small>For a network that hides its name</small></div>${icon('chevron-right')}</button></div>
-    ${saved ? `<h3>Saved networks</h3><div class="group">${saved}</div>` : ''}<div style="height:20px"></div>`;
+  const w = app.state.wifi, d = app.wifiData, rows = list => list.map(wifiRow).join('');
+  const group = (title, html, extra = '') => html ? `<div class="whead"><h3>${title}</h3>${extra}</div><div class="group">${html}</div>` : '';
+  const names = [...new Set([...(d?.networks || []), ...(d?.saved || [])].map(n => n.ssid))], all = names.map(wifiNet);
+  const now = all.filter(n => n.connected), mine = all.filter(n => n.saved && !n.connected), other = all.filter(n => !n.saved && !n.connected);
+  const top = !d ? `<div class="item">${wifiSpinner}<div class="k">Looking for networks…</div></div>` : rows(now)
+    || `<div class="item"><div class="k">${w.status === 'connecting' ? `Connecting to ${esc(w.ssid)}…` : 'Not connected'}<small>Everything on the sign still works. Phones need Wi-Fi to reach it.</small></div></div>`;
+  return `${w.status === 'failed' ? `<div class="wstat bad" role="alert"><div class="k"><b>${esc(w.ssid)}</b><br>${esc(w.message)}</div><button class="btn" data-act="wifiRetry">Try again</button></div>` : ''}
+    ${group('Current network', top)}
+    ${group('Saved networks', rows(mine))}
+    ${group('Other networks', `${rows(other)}${d && !other.length && !app.wifiLoading ? '<div class="item"><div class="k" style="color:var(--text-2)">No others nearby</div></div>' : ''}
+      <button class="item net" data-act="wifiOther"><span class="tick">${icon('plus')}</span><div class="k">Other network…<small>For a network that hides its name</small></div>${icon('chevron-right')}</button>`,
+      `<button class="btn slim" data-act="wifiRefresh" ${app.wifiLoading ? 'disabled' : ''}>${app.wifiLoading ? `${wifiSpinner}Looking` : `${icon('refresh-cw')}Refresh`}</button>`)}
+    ${SCREEN ? group('From your phone', `<button class="item net" data-act="wifiPhone"><span class="tick">${icon('smartphone')}</span><div class="k">Set up with a phone<small>Scan a code and type the password there. The sign leaves its Wi-Fi meanwhile.</small></div>${icon('chevron-right')}</button>`)
+    : '<p class="hint">Your phone may lose the sign while it changes networks. Changes wait for a tap on the sign’s screen.</p>'}<div style="height:20px"></div>`;
+}
+// One network: what there is to know about it, and what can be done with it
+function netView() {
+  const n = wifiNet(app.net), d = app.wifiData, l = n?.connected ? d.link : null, busy = app.state.wifi.status === 'connecting';
+  if (!n) return '';
+  const info = (k, v) => v ? infoItem(k, v) : '';
+  return `<div class="netTop">${wifiBars(n)}<div><b>${esc(n.ssid)}</b><span class="${n.connected ? 'ok' : ''}">${
+      busy && app.state.wifi.ssid === n.ssid ? 'Connecting…' : n.connected ? 'Connected' : !n.near ? 'Saved, not in range' : n.saved ? 'Saved' : 'Not saved'}${n.isDefault ? ' · Default' : ''}</span></div>
+      ${n.near && !n.connected ? `<button class="btn primary" data-act="netJoin" ${busy ? 'disabled' : ''}>Join</button>` : ''}</div>
+    ${n.saved ? `<div class="group"><div class="item"><div class="k" id="defLab">Default network<small>The sign picks this one whenever it has a choice, such as after a restart.</small></div>
+      <button class="toggle ${n.isDefault ? 'on' : ''}" data-act="netDefault" role="switch" aria-checked="${n.isDefault}" aria-labelledby="defLab"></button></div></div>` : ''}
+    <h3>Details</h3><div class="group">
+      ${n.near ? infoItem('Signal', `${wifiSignal(n)} (${n.signal}%)`) + info(n.bands?.length > 1 && !l ? 'Bands' : 'Band', l?.band || n.bands?.join(' and '))
+        + infoItem('Security', n.secure ? n.security?.replace(/ /g, ', ') || 'Password' : 'Open, no password') : infoItem('Signal', 'Not in range')}
+      ${l ? info('IP address', l.ip) + info('Router', l.router) + info('DNS', l.dns) + info('The sign’s Wi-Fi address', l.mac) : ''}</div>
+    ${n.saved ? `<h3>Saved network</h3><div class="group">
+      ${n.near && n.secure ? `<button class="item net" data-act="netPassword"><div class="k">Type a new password</div>${icon('chevron-right')}</button>` : ''}
+      <button class="item net danger" data-act="netForget"><div class="k">Forget this network</div></button></div>` : ''}<div style="height:20px"></div>`;
+}
+async function forgetNet() {
+  const n = wifiNet(app.net);
+  if (!n) return;
+  const others = app.wifiData.saved.length > 1;
+  const text = `The sign will delete its password and stop joining it. ${!n.connected ? '' : others ? 'The sign is using it now, so it will switch to another saved network if one is in range. '
+    : 'It’s the only saved network, so phones can’t reach the sign until it joins another. '}To use it again, you’ll need the password.`;
+  if (!await confirmBox(`Forget “${n.ssid}”?`, text, 'Forget', true)) return;
+  cmd('wifi_forget', { ssid: n.ssid });
+  go('wifi');
 }
 
 // Setup by phone (wifi_setup.py): the sign's screen shows a code for its own temporary Wi-Fi. Phones on
@@ -3045,16 +3131,16 @@ function pressKey(k) {
 function joinWifi() {
   const j = app.join;
   if (!j.ssid.trim()) return toast('Type the network name first');
-  if (j.secure !== false && !j.saved && j.password.length < 8) return toast('Wi-Fi passwords are at least 8 characters');
-  cmd('wifi_connect', { ssid: j.ssid.trim(), password: j.password, hidden: j.hidden });
+  if (j.secure !== false && j.password.length < 8) return toast('Wi-Fi passwords are at least 8 characters');
+  cmd('wifi_connect', { ssid: j.hidden ? j.ssid.trim() : j.ssid, password: j.password, hidden: j.hidden });
   j.password = '';
   go('wifi');
 }
-function startJoin(n) {
-  app.join = { ssid: n?.ssid || '', password: '', hidden: !n, field: n ? 'password' : 'ssid', show: false,
-    secure: n ? n.secure : true, saved: !!n?.saved };
+// n: a network from the list, or null to type a name. retype: ask for the password even if one is saved.
+function startJoin(n, retype = false, ssid = '') {
+  app.join = { ssid: n?.ssid || ssid, password: '', hidden: !n, field: n || ssid ? 'password' : 'ssid', show: false, secure: n ? n.secure : true };
   app.kb = 'lower';
-  if (n && (!n.secure || n.saved)) { cmd('wifi_connect', { ssid: n.ssid }); return go('wifi'); }   // no typing needed
+  if (n && (!n.secure || n.saved && !retype)) { cmd('wifi_connect', { ssid: n.ssid }); return go('wifi'); }   // no typing needed
   go('join');
 }
 </script>
@@ -3116,7 +3202,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-forget],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle],[data-idlemode]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-netinfo],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle],[data-idlemode]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { app.libEdit = false; return go(d.go); }
@@ -3153,17 +3239,11 @@ function bind() {
     if (d.idlemode) return setIdle(d.idlemode === 'off' ? { idle_on: false }
       : idleNow().video ? { idle_on: true, idle_style: d.idlemode } : { idle_on: true });    // one that can't move leaves the style alone
     if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
-    if (d.net) {
-      const n = app.wifiData?.networks.find(x => x.ssid === d.net);
-      if (n && !n.connected && app.state.wifi.status !== 'connecting') startJoin(n);
-      return;
-    }
-    if (d.forget) {
-      if (await confirmBox('Forget this network?', 'The sign won’t join it on its own anymore.', 'Forget', true)) {
-        cmd('wifi_forget', { name: d.forget });
-        setTimeout(loadWifi, 800);
-      }
-      return;
+    if (d.net || d.netinfo) {
+      const n = wifiNet(d.net || d.netinfo);
+      if (!n) return;
+      if (d.netinfo || n.connected || !n.near) { app.net = n.ssid; return go('net'); }
+      return app.state.wifi.status === 'connecting' ? undefined : startJoin(n);
     }
     if (d.field) { app.join.field = d.field; return refreshJoin(); }
     if (d.more) { e.stopPropagation(); return videoMenu(d.more); }
@@ -3196,7 +3276,7 @@ function bind() {
     switch (d.act) {
       case 'close': return closeSheet();
       case 'back': app.libEdit = false; app.presetEdit = false;
-        return go({ add: 'library', join: 'wifi', wifi: 'settings', album: 'library', event: 'schedule', idle: 'settings',
+        return go({ add: 'library', join: 'wifi', net: 'wifi', wifi: 'settings', album: 'library', event: 'schedule', idle: 'settings',
           phone: app.addKind === 'qr-idle' ? 'idle' : 'home',
           schedule: app.schedFrom || 'settings' }[app.view] || 'home');
       // ----- presets -----
@@ -3253,6 +3333,14 @@ function bind() {
       case 'updateDl': return cmd('update_downloader');
       case 'wake': return cmd('sleep', { on: false });
       case 'wifiRefresh': return loadWifi();
+      case 'wifiRetry': {
+        const w = app.state.wifi, n = wifiNet(w.ssid);
+        return startJoin(n?.near ? n : null, /^Wrong password/.test(w.message), w.ssid);
+      }
+      case 'netJoin': return startJoin(wifiNet(app.net));
+      case 'netPassword': return startJoin(wifiNet(app.net), true);
+      case 'netForget': return forgetNet();
+      case 'netDefault': return cmd('wifi_default', { ssid: app.net, on: !wifiNet(app.net)?.isDefault });
       case 'wifiOther': return startJoin(null);
       case 'wifiPhone': closeSheet(); return cmd('wifi_setup', { on: true });
       case 'wifiJoin': return joinWifi();
@@ -3638,6 +3726,7 @@ connect();
     idle: async t => { const now = S().playback.idle_screen; await t(OPEN, '.cc ' + act('settings'), act('idleScreens'), `[data-idle]:not([data-idle="${now}"])`); await wait(700);
       if (currentItem()) await t(act('back'), act('back'), '.cc ' + act('idle')); else await t(act('close')); },
     night: async t => { await t(OPEN, '.cc ' + act('sleep')); await wait(2600); await t('#sleepCover'); },
+    networks: t => t(OPEN, '.cc ' + act('settings'), act('wifi'), '[data-netinfo]'),
     wifi: t => t(OPEN, '.cc ' + act('settings'), act('wifi'), act('wifiPhone')),
   };
   function endTour() { tour++; finger.classList.remove('on', 'press'); tell('tour', { name: null }); }
@@ -3669,6 +3758,12 @@ connect();
       if (!m.show) { idleVid.pause(); pauseSlide(); } else if (app.state) applyPlayback();
     }
     if (typeof m.tour === 'string') startTour(m.tour);
+    if (['library', 'lights', 'settings', 'wifi', 'schedule', 'idle'].includes(m.open) && app.state && SIGN.power === 'on') {
+      endTour();
+      const asleep = app.state.sleeping;
+      if (asleep) cmd('sleep', { on: false });
+      setTimeout(() => isOpen() ? go(m.open) : openSheet(m.open), asleep ? 600 : 0);
+    }
     if (m.plugIn) SIGN.command({ type: 'power', action: 'on' });
   });
   tell('hello', { layout: FACTS.layout, cols: FACTS.lights.cols, rows: FACTS.lights.rows });

@@ -181,6 +181,7 @@ function route(){
   if(name==='build'){if(n)goStep(n-1,true);show('build');return;}
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
+  if(name==='screen'&&rest[0]) screenPage.open(rest[0]);   // #screen-wifi opens the app on that page
 }
 function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}

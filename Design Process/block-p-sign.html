@@ -339,7 +339,7 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
     <h1>Touch the screen</h1>
     <p>This is the sign's own app, so it works just like the one on the wall. Or pick something to watch:</p>
     <div id="sc-tours" role="group" aria-label="Demos">
-      <button data-tour="menu">Open the menu</button><button data-tour="show">Play a halftime show</button><button data-tour="sound">Lights follow the drums</button><button data-tour="screen">Lights match the picture</button><button data-tour="photos">Play the photos</button><button data-tour="idle">Change the idle screen</button><button data-tour="night">Night mode and wake</button><button data-tour="wifi">Set up Wi-Fi by phone</button>
+      <button data-tour="menu">Open the menu</button><button data-tour="show">Play a halftime show</button><button data-tour="sound">Lights follow the drums</button><button data-tour="screen">Lights match the picture</button><button data-tour="photos">Play the photos</button><button data-tour="idle">Change the idle screen</button><button data-tour="night">Night mode and wake</button><button data-tour="networks">Look at a Wi-Fi network</button><button data-tour="wifi">Set up Wi-Fi by phone</button>
     </div>
     <p class="fine">Videos, photos and networks are samples. Nothing here changes your real sign.</p>
   </div>
@@ -1171,7 +1171,7 @@ const screenPage=(()=>{
   const el=id=>document.getElementById(id), W=1280, H=800, MM=315, EDGE=10, PICTURE=172.2, PICTURE_H=107.6, BEZEL=26;
   const stage=el('sc-stage'), slot=el('sc-slot'), world=el('sc-world'), hold=el('sc-hold'), dim=el('sc-dim'), body=el('sc-body'), glow=el('sc-glow'), halo=el('sc-halo'), mini=el('sc-mini'), root=el('screen'), note=el('sc-note');
   const still=matchMedia('(prefers-reduced-motion:reduce)');
-  let frame=null, layout=null, cols=12, rows=8, leds=null, grid=null, info=null, on=false, view='near', sound=false, late=0, ready=false, tour=null, due=false, big=null, small=null;
+  let frame=null, layout=null, cols=12, rows=8, leds=null, grid=null, info=null, on=false, view='near', sound=false, late=0, ready=false, tour=null, want=null, due=false, big=null, small=null;
   const tell=m=>{if(frame&&frame.contentWindow) frame.contentWindow.postMessage(m,'*');};
 
   function load(){
@@ -1190,7 +1190,7 @@ const screenPage=(()=>{
     if(!frame||e.source!==frame.contentWindow||!e.data) return;
     const m=e.data;
     if(m.blockP==='hello'){if(!layout){layout=shape(m.layout);cols=m.cols;rows=m.rows;} arrange(); tell({show:on&&!document.hidden});}
-    else if(m.blockP==='ready'){ready=true;clearTimeout(late);say('');root.classList.add('live');}
+    else if(m.blockP==='ready'){ready=true;clearTimeout(late);say('');root.classList.add('live');if(want)tell({open:want});want=null;}
     else if(m.blockP==='lights'){if(m.frame)leds=m.frame;if(m.grid)grid=m.grid;redraw();}
     else if(m.blockP==='info'){
       info=m.info; const off=info.power==='off'; if(ready||off) say(off?'The sign is off.':'',off?'Plug it back in':'');
@@ -1356,13 +1356,15 @@ const screenPage=(()=>{
   document.addEventListener('visibilitychange',()=>{if(frame)tell({show:on&&!document.hidden});});
   setView('near');
 
-  return show=>{
+  const page=show=>{
     if(show===on) return;
     on=show;
     if(!on){setFull(false);tell({show:false});return;}
     if(!frame) load(); else tell({show:true});
     arrange();
   };
+  page.open=name=>{if(ready)tell({open:name});else want=name;};
+  return page;
 })();
 
 // The page around the 3D model: pages, part list, build steps and tick lists.
@@ -1548,6 +1550,7 @@ function route(){
   if(name==='build'){if(n)goStep(n-1,true);show('build');return;}
   if(VIEWS[name]){show('explore');setView(name);return;}
   show(PAGES.includes(name)?name:page||'sign');
+  if(name==='screen'&&rest[0]) screenPage.open(rest[0]);   // #screen-wifi opens the app on that page
 }
 function see(id){show('explore');setHash(INFO[id]?'part-'+INFO[id][0]:'explore');pick(id,{reveal:true});if(V)V.focus([id]);}
 function jump(name,id){setHash(name);show(name);const el=$(id);if(el){el.scrollIntoView({block:'center'});const f=el.querySelector('input');if(f)f.focus({preventScroll:true});}}

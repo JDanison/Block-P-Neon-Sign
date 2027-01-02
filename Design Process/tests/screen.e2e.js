@@ -70,7 +70,8 @@ const errs = [], net = [];
     await p.click('[data-idlemode=off]'); await p.click('[data-act=idleScreens]'); await p.click('[data-idle]:not(.on)');
     out('picking a picture turns it back on', await settle(p, () => S().playback.idle_on && SIGN.state().settings.playback.idle_on && S().playback.idle_screen !== 'formation'));
     await ev(() => setIdle({ idle_screen: 'formation', idle_style: 'animated', idle_on: true })); out('idle animated moves', await settle(p, () => idleVid.classList.contains('show')));
-    for (const v of ['library', 'lights', 'settings', 'phone', 'wifi', 'schedule', 'idle', 'home']) {
+    await ev(() => { app.net = 'Home'; });
+    for (const v of ['library', 'lights', 'settings', 'phone', 'wifi', 'net', 'schedule', 'idle', 'home']) {
       await ev(v => go(v), v); await p.waitForTimeout(v === 'wifi' ? 1100 : 120);
       const broken = await ev(() => [...$$('#sheet img')].filter(i => i.complete && !i.naturalWidth).length + (/undefined|NaN|\[object/.test($('#sheet').innerText) ? 100 : 0));
       if (broken) out('page ' + v, false, broken);
@@ -89,6 +90,12 @@ const errs = [], net = [];
     out('a wrong password is said so', await ask('wifi_connect', { ssid: 'Upstairs', password: 'wrong-one' }, () => app.state.wifi.status === 'failed' && app.state.wifi.ssid === 'Upstairs' && /Wrong password/.test(app.state.wifi.message)) && (w = await wifi('?scan=0')).current === 'Neighbor' && !w.saved.some(s => s.ssid === 'Upstairs'), JSON.stringify(w));
     for (const ssid of ['Home', 'Home 2.4', 'Nobody', null, '__proto__']) await ask('wifi_default', { ssid, on: true }); await p.waitForTimeout(50);
     w = await wifi('?scan=0'); out('one default at most', w.saved.filter(s => s.default).map(s => s.ssid).join() === 'Home 2.4', JSON.stringify(w.saved));
+    // The details page, by hand: the switch, and Forget with its question
+    await ev(() => go('wifi')); await p.click('[data-netinfo="Home"]'); await p.click('[data-act=netDefault]');
+    out('the default switch takes', await settle(p, () => app.view === 'net' && wifiNet('Home').isDefault && !wifiNet('Home 2.4').isDefault));
+    await ask('wifi_default', { ssid: 'Home 2.4', on: true }); await ev(() => go('wifi')); await p.click('[data-netinfo="Grandma’s house"]'); await p.click('[data-act=netForget]'); await p.waitForTimeout(500); await p.click('.dialog .btn.danger');
+    out('forgetting goes back to a list without it', await settle(p, () => app.view === 'wifi' && !wifiNet('Grandma’s house') && !$('.dialog')), await ev(() => app.view));
+    await ev(() => cmd('wifi_connect', { ssid: 'Upstairs', password: 'wrong-one' })); await settle(p, () => app.state.wifi.status === 'failed'); out('a failed join offers another try', await settle(p, () => $('[data-act=wifiRetry]')));
     out('forgetting the network in use joins the default', await ask('wifi_forget', { ssid: 'Neighbor' }, () => app.state.wifi.status === 'connected' && app.state.wifi.ssid === 'Home 2.4') && (w = await wifi('?scan=0')).current === 'Home 2.4' && !w.saved.some(s => s.ssid === 'Neighbor'), JSON.stringify(w));
     for (const s of w.saved.filter(s => s.ssid !== 'Home 2.4')) await ask('wifi_forget', { ssid: s.ssid });
     await ask('wifi_forget', { ssid: 'Home 2.4' }, () => app.state.wifi.status === 'idle'); w = await wifi('?scan=0'); out('with none left it is on no network', w.current === null && w.link === null && !w.saved.length, JSON.stringify(w));
@@ -145,6 +152,10 @@ const errs = [], net = [];
     const seat = await p.evaluate(want => { const a = document.querySelector('#sc-hold iframe').getBoundingClientRect(), b = document.querySelector('#sc-body').getBoundingClientRect(); return [(a.left + a.width / 2 - b.left) / b.width, (a.top + a.height / 2 - b.top) / b.height].map((v, i) => Math.abs(v - want[i])); }, want);
     out('the screen sits in its opening after frantic clicking', seat.every(v => v < .004), seat);
     await p.evaluate(() => { for (const d of [null, 5, { blockP: 'info' }, { blockP: 'drums' }, { blockP: 'lights', frame: 'x' }]) window.postMessage(d, '*'); });
+    await p.evaluate(() => { location.hash = '#screen-wifi'; }); out('#screen-wifi opens the Wi-Fi page', await settle(f, () => isOpen() && app.view === 'wifi'));
+    await p.evaluate(() => { location.hash = '#screen-constructor'; }); await p.waitForTimeout(200); out('and nothing else strange', await f.evaluate(() => app.view === 'wifi'));
+    await p.click('[data-tour=networks]'); out('the network demo reaches the details', await settle(f, () => app.view === 'net')); await p.waitForTimeout(700);
+    await p.click('[data-tour=wifi]'); out('so does the phone setup one', await settle(f, () => app.state.wifi_setup)); await f.evaluate(() => cmd('wifi_setup', { on: false })); await settle(f, () => !app.state.wifi_setup);
     await p.click('[data-tour=night]'); out('the night tour sleeps', await settle(f, () => app.state.sleeping));
     await p.click('[data-tour=sound]'); await p.click('#sc-sound');
     out('a second tour takes over from it', await settle(f, () => S().lights.mode === 'sound' && !app.state.sleeping) || await settle(f, () => S().lights.mode === 'sound'));
@@ -157,6 +168,7 @@ const errs = [], net = [];
   }
 
   if (PART === 'phone') {
+    { const p = await open('block-p-sign.html#screen-wifi', { ...devices['iPhone 13'] }), f = await inner(p); out('a fresh #screen-wifi link lands on the Wi-Fi page', await settle(f, () => isOpen() && app.view === 'wifi' && $$('.wrow').length >= 5)); await p.context().close(); }
     const p = await open('block-p-sign.html#screen', { ...devices['iPhone 13'] }); const f = await inner(p), cdp = await p.context().newCDPSession(p);
     await p.waitForFunction(() => document.querySelector('#sc-note').hidden);
     const wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('nav a')].every(a => a.scrollWidth <= a.clientWidth + 1 && a.getBoundingClientRect().right <= innerWidth + .5));

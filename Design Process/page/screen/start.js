@@ -95,6 +95,7 @@
     idle: async t => { const now = S().playback.idle_screen; await t(OPEN, '.cc ' + act('settings'), act('idleScreens'), `[data-idle]:not([data-idle="${now}"])`); await wait(700);
       if (currentItem()) await t(act('back'), act('back'), '.cc ' + act('idle')); else await t(act('close')); },
     night: async t => { await t(OPEN, '.cc ' + act('sleep')); await wait(2600); await t('#sleepCover'); },
+    networks: t => t(OPEN, '.cc ' + act('settings'), act('wifi'), '[data-netinfo]'),
     wifi: t => t(OPEN, '.cc ' + act('settings'), act('wifi'), act('wifiPhone')),
   };
   function endTour() { tour++; finger.classList.remove('on', 'press'); tell('tour', { name: null }); }
@@ -126,6 +127,12 @@
       if (!m.show) { idleVid.pause(); pauseSlide(); } else if (app.state) applyPlayback();
     }
     if (typeof m.tour === 'string') startTour(m.tour);
+    if (['library', 'lights', 'settings', 'wifi', 'schedule', 'idle'].includes(m.open) && app.state && SIGN.power === 'on') {
+      endTour();
+      const asleep = app.state.sleeping;
+      if (asleep) cmd('sleep', { on: false });
+      setTimeout(() => isOpen() ? go(m.open) : openSheet(m.open), asleep ? 600 : 0);
+    }
     if (m.plugIn) SIGN.command({ type: 'power', action: 'on' });
   });
   tell('hello', { layout: FACTS.layout, cols: FACTS.lights.cols, rows: FACTS.lights.rows });
