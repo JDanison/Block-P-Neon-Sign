@@ -87,7 +87,7 @@ function updateSettings() {
     if (b.dataset.idlemode === 'animated') b.disabled = !moves;
   });
   const note = $('#idleNote');
-  if (note) note.textContent = mode === 'off' ? 'The screen stays black' : !moves ? 'This picture has no moving version'
+  if (note) note.textContent = mode === 'off' ? (S().playback.idle_clock ? 'A black screen with the time' : 'The screen stays black') : !moves ? 'This picture has no moving version'
     : mode === 'animated' ? 'The picture moves' : 'The picture holds still';
   $('#hsBright')?._set?.(S().display.brightness);
   $$('[data-part]').forEach(g => {
