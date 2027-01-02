@@ -17,7 +17,7 @@ The model still uses estimated sizes for several parts, so print the test pieces
 
 The diffuser snaps on without glue since December 23, 2026. That changed both shells, both diffusers and both corner test pieces, so print the two corners again. Older diffusers and shells don't fit the new ones.
 
-**Don't print the upper back cover yet.** `BLACK_cover_upper_A` changed on December 30, 2026, for the Geekworm P122 case and the real size of the USB dongle. It still uses an expected size for the case and a guess for the level shifter board's holes, so it waits for both to be measured. `BLACK_cover_lower_A` changed on January 1, 2027, and can print now. The adapter's jack size isn't published, so the pocket takes jacks 30 to 38 mm long, up to 14 mm wide and 11.3 to 13 mm high. Three small U-shaped spacers (1, 2 and 4 mm) print beside the cover and fill the gap behind a shorter jack. Put foam tape under the strap if a low jack is loose. The plug hole in `BLACK_shell_lower_A` grew from 11 to 12 mm and moved 0.35 mm. A lower shell printed before that still works if its hole is opened up to fit the plug. Nothing else changed. Option B's upper cover was not updated.
+**Don't print the upper back cover yet.** `BLACK_cover_upper_A` changed on December 30, 2026, for the Geekworm P122 case and the real size of the USB dongle. It still uses an expected size for the case and a guess for the level shifter board's holes, so it waits for both to be measured. `BLACK_cover_lower_A` changed on January 2, 2027, and can print now. Don't use a copy from before that. Its pocket fits the DC jack John has, which measures 38 mm long, 14.5 mm wide and 12.3 mm high in photos, to within about 0.7 mm. The cover no longer comes with spacers, and the jack strap did not change. Put foam tape under the strap if the jack is loose. The plug hole in `BLACK_shell_lower_A` grew from 11 to 12 mm and moved 0.35 mm. A lower shell printed before that still works if its hole is opened up to fit the plug. Nothing else changed. Option B's upper cover was not updated.
 
 Every screw hole is 2.8 mm since December 24, 2026. That changed 6 files: `BLACK_shell_upper`, `BLACK_shell_lower`, `BLACK_cover_upper`, `BLACK_cover_lower`, `BLACK_speaker_mounts` and `BLACK_test_body_corner`. A body corner printed on December 23 with the snap-on rim is still good for testing the diffuser. All other parts are the same as before.
 
@@ -42,7 +42,7 @@ The 4 screen clips changed on December 23, 2026. The right ones are 33 x 22 x 8 
 | P1 | `BLACK_shell_upper_A.stl` | 1 | Top of the sign | Try the speaker mounts first, see above. Left nozzle only. Use a smooth plate for a smooth face |
 | P2 | `BLACK_shell_lower_A.stl` | 1 | Lower stem and foot | Use a smooth plate for a smooth face |
 | P5 | `BLACK_cover_upper_A.stl` | 1 | Back cover, upper | Wait for the Pi case and level shifter board. Left nozzle only |
-| P6 | `BLACK_cover_lower_A.stl` | 1 | Back cover, lower, with 3 jack spacers | Keep the 3 small U-shaped pieces |
+| P6 | `BLACK_cover_lower_A.stl` | 1 | Back cover, lower | |
 | P11, P12 | `BLACK_speaker_mounts_A.stl` | 1 | 4 speaker feet and 4 caps, in one file | They stand upright and need no supports |
 | P7 | `BLACK_screen_clip_top_left_A.stl` | 1 | Screen clip | |
 | P8 | `BLACK_screen_clip_top_right_A.stl` | 1 | Screen clip | |

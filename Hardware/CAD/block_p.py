@@ -134,17 +134,21 @@ AUDIO_X, AUDIO_Y = 276.83, 230.0          # low end, at the speaker header
 AUDIO_W, AUDIO_L, AUDIO_T = 24.5, 53.0, 14.6   # body, plus a USB plug. From the listing and John's ruler photos, widest reading
 AUDIO_PLUG = 13.0
 PERF_X, PERF_Y, PERF_S = 148.0, 303.0, 30.5
-# DC jack: the female 5.5 x 2.1 mm screw-terminal jack that comes with the 12V adapter, held in a pocket
-# on the lower back cover by a screwed strap. The cord's plug goes in through the bottom of the foot.
-# Meiyue doesn't publish its size. Sellers of this type list 30 to 38 x 13.5 to 14 x 11.3 to 13 mm, so the
-# pocket takes all of those. The largest is drawn. Printed spacers fill the gap behind a shorter one.
-JACK_L, JACK_W, JACK_H = 38.0, 14.0, 13.0   # ASSUMED, the largest listed
-JACK_POCKET_L, JACK_POCKET_W = 38.5, 14.8
-JACK_POST_H = 12.0        # strap posts. The strap clamps a taller jack, and foam tape fills in above a shorter one
-JACK_SPACERS = (1.0, 2.0, 4.0)              # any sum from 1 to 7 mm
-JACK_STOP_W = 2.4         # end stops at each side, leaving the middle open for the wires
-JACK_PLUG_D = 12.0        # hole for the cord's plug overmold, ASSUMED. Smaller than the jack, so the wall holds it
-JACK_HOLE_Z = 6.1         # hole center above the cover, midway for jacks 11.3 to 13 mm high
+# DC jack: the female 5.5 x 2.1 mm screw-terminal jack John's dad had, measured from photos against a ruler.
+# The camera was close, so the widths are scaled from the terminal block's standard 5.08 mm screw spacing.
+# A round nose points at the hole in the foot, then come a ribbed taper, a square body and the green terminal block.
+# The strap clamps the square body. The jack is pushed back against two stops behind that body, and a yoke
+# ahead of it catches the taper if the strap ever loosens.
+JACK_L, JACK_W, JACK_H = 38.0, 14.5, 12.3   # good to 0.7, 0.5 and 0.4 mm
+JACK_NOSE_D, JACK_NOSE_L = 9.9, 10.5
+JACK_TAPER = (11.0, 13.0)                   # width at each end of the ribs
+JACK_BODY_Y = (22.0, 33.5)                  # square body, back from the tip of the nose
+JACK_TERM_W, JACK_TERM_H = 10.3, 11.0
+JACK_POCKET_W = 15.6                        # the most that fits between the strap's posts
+JACK_POST_H = 11.6        # strap posts, lower than the thinnest the body can be, so the strap always clamps it
+JACK_YOKE_W = 12.9
+JACK_PLUG_D = 12.0        # hole in the foot for the cord's plug overmold, ASSUMED
+JACK_HOLE_Z = 6.1         # hole center above the cover
 
 
 def inset(points, d):
@@ -197,10 +201,10 @@ FOOT_H = BLACK_BAND + 2 * LED_STEP
 SERIF_Y = H_TOTAL - FOOT_H
 STEM_CX = (STEM_X0 + STEM_X1) / 2
 JACK_X = FOOT_W / 2
-JACK_Y0 = WALL + 0.2                       # jack face against the inside of the foot's bottom wall
+JACK_Y0 = WALL + 1.1                       # tip of the nose, behind the foot's wall with room for error, so the cover can close
 JACK_ZC = COVER + JACK_H / 2               # the jack sits flat on the cover
-JACK_STRAP_Y = JACK_Y0 + 13.5             # clear of the terminal screws on the shortest jack
-JACK_STRAP_XS = (JACK_X - JACK_W / 2 - 6, JACK_X + JACK_W / 2 + 6)
+JACK_STRAP_Y = JACK_Y0 + sum(JACK_BODY_Y) / 2    # over the square body
+JACK_STRAP_XS = (JACK_X - 13, JACK_X + 13)    # matches the printed strap
 O = [(0, 0), (FOOT_W, 0), (FOOT_W, FOOT_H), (STEM_X1, FOOT_H), (STEM_X1, BAND_Y), (W_TOTAL, BAND_Y), (W_TOTAL, H_TOTAL),
      (0, H_TOTAL), (0, SERIF_Y), (STEM_X0, SERIF_Y), (STEM_X0, FOOT_H), (0, FOOT_H)]
 
@@ -539,14 +543,16 @@ def back_covers():
     add.append(box(ax0, AUDIO_X + 5, ay1 + 0.2, ay1 + 2, COVER, COVER + 8))
     add.append(box(AUDIO_X + AUDIO_W - 5, ax1, ay1 + 0.2, ay1 + 2, COVER, COVER + 8))
     add += [cyl(x, AUDIO_STRAP_Y, BOSS_D, COVER, COVER + AUDIO_T + 0.3) for x in AUDIO_STRAP_XS]
-    # DC jack pocket: side rails, and corner stops at the terminal end that leave the middle open for
-    # the wires. Inserting the plug pushes the jack into those stops; pulling it out pulls the jack
-    # against the foot's bottom wall. The strap holds it down.
-    jx0, jx1, jy1 = JACK_X - JACK_POCKET_W / 2, JACK_X + JACK_POCKET_W / 2, JACK_Y0 + JACK_POCKET_L
-    add.append(box(jx0 - 2, jx0, JACK_Y0 + 2, jy1 + 2, COVER, COVER + 7))
-    add.append(box(jx1, jx1 + 2, JACK_Y0 + 2, jy1 + 2, COVER, COVER + 7))
-    add.append(box(jx0, jx0 + JACK_STOP_W, jy1, jy1 + 2, COVER, COVER + 7))
-    add.append(box(jx1 - JACK_STOP_W, jx1, jy1, jy1 + 2, COVER, COVER + 7))
+    # DC jack pocket: side rails, stops behind the square body that leave the terminal block and wires
+    # clear, and the yoke. Inserting the plug pushes the jack into the stops.
+    jx0, jx1 = JACK_X - JACK_POCKET_W / 2, JACK_X + JACK_POCKET_W / 2
+    jb0, jb1 = JACK_Y0 + JACK_BODY_Y[0], JACK_Y0 + JACK_BODY_Y[1]
+    for x0, x1 in ((jx0 - 2, jx0), (jx1, jx1 + 2)):
+        add.append(box(x0, x1, jb0 - 5.5, jb1 + 2.5, COVER, COVER + 7))
+    for x0, x1 in ((jx0, JACK_X - JACK_TERM_W / 2 - 0.6), (JACK_X + JACK_TERM_W / 2 + 0.6, jx1)):
+        add.append(box(x0, x1, jb1, jb1 + 2.5, COVER, COVER + 7))
+    for x0, x1 in ((jx0, JACK_X - JACK_YOKE_W / 2), (JACK_X + JACK_YOKE_W / 2, jx1)):
+        add.append(box(x0, x1, jb0 - 5.5, jb0 - 3.5, COVER, COVER + 7))
     add += [cyl(x, JACK_STRAP_Y, BOSS_D, COVER, COVER + JACK_POST_H) for x in JACK_STRAP_XS]
 
     add += [zip_anchor(x, y, along_x) for _, x, y, along_x in ZIP_CLIPS]
@@ -942,28 +948,25 @@ def speaker_plug():
     return part
 
 
-def jack_spacers():
-    """U-shaped spacers that go behind a jack shorter than its pocket. The wires pass through the U.
-    They print with the lower cover, in the free corner beside the stem."""
-    w, parts = JACK_POCKET_W - 0.4, []
-    for i, t in enumerate(JACK_SPACERS):
-        y = i * 12
-        parts.append(box(0, w, y, y + 7, 0, t) - box(JACK_STOP_W, w - JACK_STOP_W, y + 1.5, y + 8, -1, t + 1))
-    return [Pos(5, FOOT_H + 4, 0) * part for part in parts]
-
-
 def power_jack():
     """Female 5.5 x 2.1 mm DC jack with a 2-way screw terminal, lying in its pocket on the cover.
-    The jack opening faces down through the foot; the terminal screws face the back of the sign."""
-    x0, x1 = JACK_X - JACK_W / 2, JACK_X + JACK_W / 2
-    y0, y1 = JACK_Y0, JACK_Y0 + JACK_L
-    z0, z1 = COVER, COVER + JACK_H
-    body = box(x0, x1, y0, y1, z0, z1)
-    body = fillet(body.edges().filter_by(Axis.Y), 1.5)
-    body -= Pos(JACK_X, y0 + 5, JACK_ZC) * Rot(90, 0, 0) * Cylinder(4.1, 11)        # socket for the plug
-    for dx in (-3.5, 3.5):
-        body -= cyl(JACK_X + dx, y1 - 5, 3.2, z1 - 1.5, z1 + 1)                   # terminal screw heads
-        body -= Pos(JACK_X + dx, y1, JACK_ZC - 1) * Rot(90, 0, 0) * Cylinder(1.4, 6)  # wire entries
+    The opening faces down through the foot; the terminal screws face the front of the sign."""
+    def along(y0, y1, d):
+        return Pos(JACK_X, JACK_Y0 + (y0 + y1) / 2, JACK_ZC) * Rot(90, 0, 0) * Cylinder(d / 2, y1 - y0)
+
+    y0, y1 = JACK_Y0 + JACK_BODY_Y[0], JACK_Y0 + JACK_BODY_Y[1]
+    body = box(JACK_X - JACK_W / 2, JACK_X + JACK_W / 2, y0, y1, COVER, COVER + JACK_H)
+    body = fillet(body.edges().filter_by(Axis.Y), 1.2)
+    body += along(0, 1, 7.5) + along(1, JACK_NOSE_L, JACK_NOSE_D)
+    n, step = 6, (JACK_BODY_Y[0] - JACK_NOSE_L) / 6
+    for i in range(n):
+        d = JACK_TAPER[0] + (JACK_TAPER[1] - JACK_TAPER[0]) * i / (n - 1)
+        body += along(JACK_NOSE_L + i * step, JACK_NOSE_L + (i + 1) * step, min(d, JACK_H))
+    body += box(JACK_X - JACK_TERM_W / 2, JACK_X + JACK_TERM_W / 2, y1 - 1, JACK_Y0 + JACK_L, COVER, COVER + JACK_TERM_H)
+    body -= along(-1, 9, 5.6)                                                         # socket for the plug
+    for dx in (-2.54, 2.54):
+        body -= cyl(JACK_X + dx, JACK_Y0 + JACK_L - 2.3, 3.6, COVER + JACK_TERM_H - 1.5, COVER + JACK_H)   # screw heads
+        body -= Pos(JACK_X + dx, JACK_Y0 + JACK_L, COVER + 3.5) * Rot(90, 0, 0) * Cylinder(1.6, 6)         # wire entries
     return body
 
 
@@ -1145,7 +1148,7 @@ def wire_routes():
     spk_y = SPK_Y0 + 11
     routes = [
         dict(name="12V in", colors=[ORG, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
-             start=((JACK_X, JACK_Y0 + JACK_L, JACK_ZC - 1), Y, X), start_offsets=[-3.5, 3.5], end=((CONV_GLANDS[0], CONV_Y - 5, CONV_GLAND_Z), NY, X),
+             start=((JACK_X, JACK_Y0 + JACK_L, COVER + 3.5), Y, X), start_offsets=[-2.54, 2.54], end=((CONV_GLANDS[0], CONV_Y - 5, CONV_GLAND_Z), NY, X),
              via=[(JACK_X, 58, 11), (JACK_X, 195, 11), (CONV_GLANDS[0], 220, CONV_GLAND_Z)]),
         dict(name="5V converter to junction", colors=[RED, BLK], od=2.4, bend=7.5, kind="18 AWG", pitch=2.5,
              start=((CONV_GLANDS[1], CONV_Y - 5, CONV_GLAND_Z), NY, X), end=((JUNCTION[0], 223, jz), NX, Y),
@@ -1361,8 +1364,6 @@ def main():
               f"{'fits' if footprint[1] <= SIGN_W + 0.01 else 'TOO BIG'}  valid={ok}")
         # Print files lie on the bed: the front face down for shells, the wall face down for covers.
         placed = Rot(0, 180, 0) * shape if face == "front" else shape
-        if name == "cover_lower":
-            placed = Compound(children=[shape, *jack_spacers()])
         low = placed.bounding_box().min
         placed = Pos(-low.X, -low.Y, -low.Z) * placed
         color = "white" if material == "diffuser" else "black"
