@@ -5,7 +5,8 @@ import asyncio, os, re, shutil, socket, subprocess, time
 from pathlib import Path
 
 ENV = dict(os.environ, XDG_RUNTIME_DIR=os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{getattr(os, 'getuid', lambda: 1000)()}"),
-           WAYLAND_DISPLAY=os.environ.get("WAYLAND_DISPLAY", "wayland-0"))
+           WAYLAND_DISPLAY=os.environ.get("WAYLAND_DISPLAY", "wayland-0"),
+           LC_ALL="C.UTF-8")                         # the replies read below are always in English, and names keep their accents
 
 
 async def run(*cmd, timeout=10) -> str:
@@ -200,57 +201,89 @@ async def power(action: str):
 # ---------- Wi-Fi (NetworkManager). A polkit rule (Pi Setup/50-blockp-network.rules) lets pi run nmcli without sudo ----------
 def _fields(line):
     """Split one line of `nmcli -t` output: fields are ':'-separated, with ':' and '\\' escaped."""
-    parts = re.split(r"(?<!\\):", line)
-    return [p.replace("\\:", ":").replace("\\\\", "\\") for p in parts]
+    return [re.sub(r"\\(.)", r"\1", f) for f in re.findall(r"(?:^|:)((?:\\.|[^:\\])*)", line)]
+
+
+DEFAULT = 100                                        # the default network's autoconnect-priority; other networks have 0
 
 
 async def wifi_saved() -> list[dict]:
-    out = await run("nmcli", "-t", "-f", "NAME,TYPE", "con", "show")
-    saved = []
-    for line in out.splitlines():
-        f = _fields(line)
-        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] not in (HOTSPOT, TRIAL):
-            ssid = (await run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "id", f[0])).rstrip("\n")
-            ssid = _fields(ssid)[0] if ssid else ""
-            saved.append({"name": f[0], "ssid": ssid or f[0]})
-    return saved
+    """The saved networks, the default one first. NetworkManager keeps which one that is, and prefers it itself."""
+    found = [f for f in map(_fields, (await run("nmcli", "-t", "-f", "NAME,UUID,TYPE,AUTOCONNECT-PRIORITY", "con", "show")).splitlines())
+             if len(f) >= 4 and f[2] == "802-11-wireless" and f[0] not in (HOTSPOT, TRIAL)]
+    ssids = await asyncio.gather(*(run("nmcli", "-t", "-g", "802-11-wireless.ssid", "con", "show", "uuid", f[1]) for f in found))
+    saved = [{"uuid": f[1], "ssid": _fields(ssid.removesuffix("\n"))[0] or f[0], "priority": int(f[3]) if f[3].lstrip("-").isdigit() else 0}
+             for f, ssid in zip(found, ssids)]
+    top = max((s["priority"] for s in saved), default=0)
+    default = next((s["ssid"] for s in saved if s["priority"] == top >= DEFAULT), None)
+    return sorted(({**s, "default": s["ssid"] == default} for s in saved), key=lambda s: not s["default"])
 
 
-async def wifi_scan(spots=None) -> dict:
-    """spots, if given, is filled with each network's channels for wifi_setup.py, strongest first (1 to 14 are 2.4 GHz)."""
-    out = await run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN", "dev", "wifi", "list",
-                    "ifname", "wlan0", "--rescan", "yes", timeout=30)
-    if spots is not None:
-        for f in sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 5 and f[1]), key=lambda f: -int(f[2] or 0)):
-            if f[4].isdigit():
-                found = spots.setdefault(f[1], [])
-                found += [int(f[4])] if int(f[4]) not in found else []
+async def wifi_default(ssid: str, on: bool = True) -> bool:
+    """Make a saved network the one the sign prefers, or no longer. True if that's how it is afterwards."""
+    async def prefer(s, priority):
+        await run("nmcli", "con", "modify", "uuid", s["uuid"], "connection.autoconnect-priority", str(priority),
+                  *(["connection.autoconnect", "yes"] if priority else []))
     saved = await wifi_saved()
-    saved_ssids = {s["ssid"] for s in saved}
-    nets = {}
-    for line in out.splitlines():
-        f = _fields(line)
-        if len(f) < 4 or not f[1]:
-            continue                                 # hidden networks have no name to show
-        ssid, signal, sec = f[1], int(f[2] or 0), f[3]
-        n = nets.setdefault(ssid, {"ssid": ssid, "signal": 0, "secure": False, "connected": False,
-                                   "saved": ssid in saved_ssids})
-        n["signal"] = max(n["signal"], signal)       # the same network on 2.4 and 5 GHz shows twice
-        n["secure"] = n["secure"] or (sec not in ("", "--"))
-        n["connected"] = n["connected"] or f[0] == "*"
+    mine = [s for s in saved if s["ssid"] == ssid]
+    for s in mine:
+        await prefer(s, DEFAULT if on else 0)
+    if mine and on:                                  # the old default goes last, so a power cut can't leave none
+        for s in saved:
+            if s["ssid"] != ssid and s["priority"] >= DEFAULT:
+                await prefer(s, 0)
+    return bool(mine) and any(s["ssid"] == ssid and s["default"] for s in await wifi_saved()) is on
+
+
+def _band(channel: int) -> str:
+    return "2.4 GHz" if channel <= 14 else "5 GHz"
+
+
+async def wifi_scan(spots=None, rescan=True) -> dict:
+    """spots, if given, is filled with each network's channels for wifi_setup.py, strongest first (1 to 14 are 2.4 GHz).
+    Without rescan it answers at once, with what the last scan found."""
+    out, saved, link = await asyncio.gather(
+        run("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,CHAN", "dev", "wifi", "list",
+            "ifname", "wlan0", "--rescan", "yes" if rescan else "no", timeout=30),
+        wifi_saved(), run("nmcli", "-t", "-f", "GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "dev", "show", "wlan0"))
+    # Hidden networks have no name to show. Names are strangers' text and can even hold a line break, hence the checks
+    found = sorted((f for f in map(_fields, out.splitlines()) if len(f) >= 5 and f[1] and f[2].isdigit()),
+                   key=lambda f: -int(f[2]))
+    nets, band = {}, None
+    for used, ssid, signal, security, channel, *_ in found:      # the same network on 2.4 and 5 GHz shows twice
+        channel = int(channel) if channel.isdigit() else None
+        if spots is not None and channel and channel not in spots.setdefault(ssid, []):
+            spots[ssid].append(channel)
+        n = nets.setdefault(ssid, {"ssid": ssid, "signal": int(signal), "secure": False, "security": "", "bands": [], "connected": False,
+                                   "saved": any(s["ssid"] == ssid for s in saved)})
+        if security not in ("", "--"):
+            n["secure"], n["security"] = True, n["security"] or security
+        if channel:
+            n["bands"] = sorted({*n["bands"], _band(channel)})
+        if used == "*":
+            n["connected"], band = True, channel and _band(channel)
+    if rescan and not nets:                          # the scan didn't work (they can clash): the last one is better than nothing
+        return await wifi_scan(spots, False)
     networks = sorted(nets.values(), key=lambda n: (not n["connected"], -n["signal"]))
-    return {"networks": networks, "saved": saved, "current": next((n["ssid"] for n in networks if n["connected"]), None)}
+    current = next((n["ssid"] for n in networks if n["connected"]), None)
+    info = {}
+    for line in link.splitlines():                   # IP4.ADDRESS[1]:192.168.1.20/24
+        k, _, v = line.partition(":")
+        info.setdefault(k.split("[")[0], v.replace("\\:", ":"))
+    return {"networks": networks, "saved": [{"ssid": x, "default": d} for x, d in {s["ssid"]: s["default"] for s in saved}.items()],
+            "current": current, "link": {"ip": info.get("IP4.ADDRESS", "").split("/")[0], "router": info.get("IP4.GATEWAY", ""),
+                                         "dns": info.get("IP4.DNS", ""), "mac": info.get("GENERAL.HWADDR", ""), "band": band} if current else None}
 
 
 async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot=None) -> tuple[bool, str]:
     """Join a network. Uses the saved profile if there is one and no new password was typed.
     spot: the 2.4 GHz channel to stay on, while the hotspot is there too.
     Returns (ok, message). Never logs the password."""
-    saved = {s["ssid"]: s["name"] for s in await wifi_saved()}
+    saved = {s["ssid"]: s["uuid"] for s in await wifi_saved()}
     if spot or (ssid in saved and password):
         out = await _try_password(saved.get(ssid), ssid, password, hidden, spot)
     elif ssid in saved:
-        out = await run("nmcli", "--wait", "40", "con", "up", "id", saved[ssid], timeout=50)
+        out = await run("nmcli", "--wait", "40", "con", "up", "uuid", saved[ssid], timeout=50)
     else:
         cmd = ["nmcli", "--wait", "40", "dev", "wifi", "connect", ssid, "ifname", "wlan0"]
         if password:
@@ -261,7 +294,7 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot
     if "successfully activated" in out:
         return True, f"Connected to {ssid}"
     if ssid not in saved:                            # don't leave a profile with a wrong password behind
-        await run("nmcli", "con", "delete", "id", ssid)
+        await wifi_forget(ssid)
     low = out.lower()
     if "secrets were required" in low or "password" in low or "802-1x" in low:
         return False, "Wrong password. Try again."
@@ -270,13 +303,13 @@ async def wifi_connect(ssid: str, password: str = "", hidden: bool = False, spot
     return False, "Couldn’t connect. Try again."
 
 
-async def _try_password(name, ssid, password, hidden, spot=None):
+async def _try_password(old, ssid, password, hidden, spot=None):
     """Try a password on a profile that's only in memory until it has worked. "dev wifi connect" can't do two
-    things this can: leave the working password of a saved network (name) alone when the new one is wrong, and
+    things this can: leave the working password of a saved network (old) alone when the new one is wrong, and
     stay on one channel (its "bssid" option didn't, on the Pi)."""
     await run("nmcli", "con", "delete", "id", TRIAL)
-    if name:
-        await run("nmcli", "con", "clone", "--temporary", "id", name, TRIAL)
+    if old:                                          # its copy is also the default network if it was
+        await run("nmcli", "con", "clone", "--temporary", "uuid", old, TRIAL)
     else:
         await run("nmcli", "con", "add", "save", "no", "type", "wifi", "ifname", "wlan0", "con-name", TRIAL, "autoconnect", "no",
                   "ssid", ssid, *(["wifi-sec.key-mgmt", "wpa-psk"] if password else []))        # WPA2 and WPA3
@@ -291,10 +324,8 @@ async def _try_password(name, ssid, password, hidden, spot=None):
         return out
     await run("nmcli", "con", "modify", "id", TRIAL, "connection.id", ssid, "connection.autoconnect", "yes",     # saves it
               *(["802-11-wireless.channel", "", "802-11-wireless.band", ""] if spot else []))
-    for line in (await run("nmcli", "-t", "-f", "UUID,TYPE,NAME,ACTIVE", "con", "show")).splitlines():
-        f = _fields(line)
-        if name and len(f) >= 4 and f[1] == "802-11-wireless" and f[2] == name and f[3] == "no":
-            await run("nmcli", "con", "delete", "uuid", f[0])
+    if old:
+        await run("nmcli", "con", "delete", "uuid", old)
     return out
 
 
@@ -398,8 +429,12 @@ async def _no_forwarding():
     await run("sudo", "-n", "sysctl", "-q", "-w", "net.ipv4.ip_forward=0")
 
 
-async def wifi_forget(name: str):
-    await run("nmcli", "con", "delete", "id", name)
+async def wifi_forget(ssid: str) -> bool:
+    """True once nothing is saved for that network. Only ever removes Wi-Fi networks."""
+    for s in await wifi_saved():
+        if s["ssid"] == ssid:
+            await run("nmcli", "con", "delete", "uuid", s["uuid"], timeout=15)
+    return all(s["ssid"] != ssid for s in await wifi_saved())
 
 
 async def rotate(degrees: int):
