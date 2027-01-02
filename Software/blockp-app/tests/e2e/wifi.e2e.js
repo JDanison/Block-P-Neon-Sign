@@ -45,6 +45,17 @@ const NASTY = '<img src=x onerror=alert(1)>';
   await step('sign: connected, saved and other networks are apart', async () =>
     same([await group(sign, 'Current network'), await group(sign, 'Saved networks'), await group(sign, 'Other networks')],
       [['Home'], ['Home 2.4', "Grandma's house"], [NASTY, 'W'.repeat(32), 'Coffee shop guest']]));
+  await step('sign: a pressed row lights up across its whole width, then fades', async () => {
+    const c = await sign.context().newCDPSession(sign), box = await (await sign.$('[data-net="Home 2.4"]')).boundingBox();
+    const look = () => sign.evaluate(() => { const r = document.querySelector('[data-net="Home 2.4"]').closest('.wrow'); return [getComputedStyle(r).backgroundColor, r.offsetWidth === r.parentElement.offsetWidth]; });
+    const before = await look();
+    await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x + 200, y: box.y + 20, button: 'left', clickCount: 1 });
+    const pressed = await look(); await snap(sign, 'sign-pressed');
+    await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 640, y: 20, button: 'left', clickCount: 1 });
+    await sign.waitForTimeout(450);
+    const after = await look();
+    return (pressed[0] !== before[0] && pressed[1] && after[0] === before[0] && await sign.evaluate(() => app.view === 'wifi')) || [before, pressed, after];
+  });
   await step('sign: details of the connected network', async () => {
     await sign.tap('[data-net="Home"]');
     await snap(sign, 'sign-details');
@@ -52,7 +63,13 @@ const NASTY = '<img src=x onerror=alert(1)>';
     return (/Connected/.test(t) && /192\.0\.2\.32/.test(t) && /5 GHz/.test(t) && /Strong \(82%\)/.test(t) && /WPA2/.test(t) && !await sign.$('[data-act="netJoin"]') && await fits(sign)) || t;
   });
   await step('sign: making it the default shows everywhere', async () => {
-    await sign.tap('[data-act="netDefault"]');
+    const slid = await sign.evaluate(async () => {        // the switch itself moves, rather than being replaced
+      const b = document.querySelector('[data-act="netDefault"]');
+      b.click(); await new Promise(r => setTimeout(r, 120));
+      const x = new DOMMatrix(getComputedStyle(b, '::after').transform).e;
+      return b.isConnected && x > 0 && x <= 24;
+    });
+    if (!slid) return 'the switch jumped';
     await sign.waitForSelector('[data-act="netDefault"][aria-checked="true"]');
     await sign.evaluate(() => go('wifi')); await settled(sign);
     return until(sign, /Connected · Default/);

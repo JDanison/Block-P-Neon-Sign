@@ -102,7 +102,7 @@ def test_wifi_setup_end_to_end(tmp_path):
 
 def test_wifi_page_end_to_end(tmp_path):
     _run(tmp_path, "wifi.e2e.js", lambda port: [str(port), *([os.environ["BLOCKP_PICTURES"]] if "BLOCKP_PICTURES" in os.environ else [])],
-         16, HERE / "e2e" / "wifi_server.py")
+         17, HERE / "e2e" / "wifi_server.py")
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg") and not os.environ.get("BLOCKP_E2E_REQUIRED"), reason="needs ffmpeg")
