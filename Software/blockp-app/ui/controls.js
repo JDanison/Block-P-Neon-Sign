@@ -193,7 +193,15 @@ function bind() {
       case 'netJoin': return startJoin(wifiNet(app.net));
       case 'netPassword': return startJoin(wifiNet(app.net), true);
       case 'netForget': return forgetNet();
-      case 'netDefault': return cmd('wifi_default', { ssid: app.net, on: !wifiNet(app.net)?.isDefault });
+      case 'netDefault': {
+        const on = !wifiNet(app.net)?.isDefault;
+        if (SCREEN) {                                 // slides at once; from a phone, the sign is asked first
+          t.classList.toggle('on', on);
+          app.wifiData.saved.forEach(s => { s.default = s.ssid === app.net ? on : s.default && !on; });
+          holdWifi(300);
+        }
+        return cmd('wifi_default', { ssid: app.net, on });
+      }
       case 'wifiOther': return startJoin(null);
       case 'wifiPhone': closeSheet(); return cmd('wifi_setup', { on: true });
       case 'wifiJoin': return joinWifi();

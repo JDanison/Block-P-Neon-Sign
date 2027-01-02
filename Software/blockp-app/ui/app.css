@@ -316,7 +316,10 @@ input[type=text], input[type=url], input[type=number] { width: 100%; padding: 14
 .ok { color: #34c759; }
 .wrow { padding: 0 10px 0 0; gap: 4px; flex-wrap: nowrap; }
 .wrow .net { flex: 1; min-width: 0; min-height: 64px; padding: 10px 6px 10px 20px; display: flex; align-items: center; gap: 14px; }
-.item.net:active, .wrow .net:active { background: var(--tile); }
+/* A pressed row lights up across its whole width at once, then fades out, as on a phone */
+.item.net, .wrow { transition: background .35s ease-out; }
+.item.net:active, .wrow:has(:active) { background: var(--tile-hi); transition-duration: 0s; }
+.wrow .info:active { transform: none; }
 .wrow.away .name, .wrow.away .bars { opacity: .55; }
 .wrow .info { background: none; color: var(--gold-hi); flex: none; }
 .whead { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 10px; min-height: 42px; }

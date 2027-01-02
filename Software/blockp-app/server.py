@@ -866,6 +866,7 @@ class Sign:
             async def change():
                 if self.wifi_busy():                 # checked now: a phone's question can wait for minutes
                     await self.toast(WIFI_BUSY)
+                    await self.send({"type": "wifi"})            # puts back a switch that already moved
                 elif t == "wifi_connect":
                     self.wifi = {"status": "connecting", "ssid": ssid, "message": None}
                     asyncio.create_task(self.join_wifi(ssid, password, hidden))

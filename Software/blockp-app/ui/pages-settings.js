@@ -335,8 +335,10 @@ async function loadWifi(quick = false) {
 let wifiShown = '', wifiTouch = false;
 sheet.addEventListener('pointerdown', () => { wifiTouch = true; });
 for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { wifiTouch = false; setTimeout(wifiChanged, 50); });
+let wifiHeld = 0;
+function holdWifi(ms) { wifiHeld = performance.now() + ms; setTimeout(wifiChanged, ms + 20); }     // lets an animation finish
 function wifiChanged() {
-  if (wifiTouch) return;
+  if (wifiTouch || performance.now() < wifiHeld) return;
   if (app.view === 'net' && app.wifiData && !wifiNet(app.net)) return go('wifi');      // forgotten, or out of range
   if (app.view === 'wifi' && wifiView() !== wifiShown || app.view === 'net' && netView() !== wifiShown) render();
 }
