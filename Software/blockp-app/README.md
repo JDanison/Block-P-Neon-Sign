@@ -91,6 +91,7 @@ Two effects on the Lights page follow what's playing. There's no microphone, and
 
 - **Library → Edit:** reorder each season with the arrows. **Play all** switches each video in or out of Play all and startup playback; tapping a video still plays it either way. Tapping an album opens it to play, rename (on a phone or PC), delete the album, or delete single photos.
 - **Settings → Downloader → Update:** installs the newest yt-dlp and restarts the server (under a second). Use it when YouTube downloads start failing; automatic updates are off on purpose.
+- **Time zone:** Wi-Fi doesn't say where it is, but phones know. If the phone or computer that opens the page is in a time zone whose clock differs from the sign's, the page asks once whether to switch the sign. **Settings → System** has the same choice later. The sign never asks a website where it is.
 - **Settings → Backup** (on a phone or PC): **Download backup** saves your settings and the video list with source links. **Restore** puts them back and re-downloads missing videos, one at a time. **Download photos** zips every album.
 
 ## Wi-Fi
@@ -104,6 +105,7 @@ To change networks, go to **Settings**, then **Wi-Fi**, then **Change network**.
 3. The sign tries the password. Both screens say when it's connected, or that the password was wrong, and then the phone asks for it again.
 
 - **The phone stays connected meanwhile** if the sign's temporary Wi-Fi is on the same 2.4 GHz channel as the home Wi-Fi, because the Pi's radio can only be on one. The sign picks the channel of the Wi-Fi it was on, or else the strongest one nearby. For any other network, or a hidden one, it has to leave the phone to try the password, and says so. If the password was wrong, it comes back on that network's channel, so the next try keeps the phone.
+- **The sign's clock follows:** the phone also sends its time zone, and the sign switches to it once it has joined.
 - **Back to 5 GHz:** once the phone has seen that it worked, the sign joins again without that limit, which takes a few seconds, so downloads aren't slowed.
 - **It starts by itself** only on a sign with no saved Wi-Fi and no network cable, about 20 seconds after starting.
 - **It closes** after 10 minutes without an answer, or with **Cancel**, and the sign goes back to the Wi-Fi it was on. It's never saved, so a restart or power cut ends it too.

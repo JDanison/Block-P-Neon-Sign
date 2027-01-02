@@ -190,6 +190,7 @@ function bind() {
       case 'idlePhone': app.addKind = 'qr-idle'; return go('phone');
       case 'mute': return cmd('mute');
       case 'updateDl': return cmd('update_downloader');
+      case 'zone': return cmd('timezone', { zone: myZone });
       case 'wake': return cmd('sleep', { on: false });
       case 'wifiRefresh': return loadWifi();
       case 'wifiOther': return startJoin(null);

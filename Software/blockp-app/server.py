@@ -33,6 +33,7 @@ class Sign:
         self.idle_job = None                     # an idle screen being added, or why the last one failed
         self._idle_task = None
         self.setup = wifi_setup.Setup(self)
+        self.timezone = hw.timezone()
         self.clients = set()
         self.light_watchers = {}                 # websocket -> True if it gets the throttled preview rate
         self.display, self.audio = hw.Display(), hw.Audio()
@@ -59,7 +60,7 @@ class Sign:
                 "lights_connected": self.lights.connected, "led_test": self.lights.test_status(),
                 "alerts": self.health["alerts"], "updater": self.updater, "approval": self.approval,
                 "idle_screens": self.idle, "idle_job": self.idle_job, "light_maps": self.maker.status(),
-                "wifi_setup": self.setup.state}
+                "wifi_setup": self.setup.state, "timezone": self.timezone}
 
     SEND_TIMEOUT = 5                             # seconds a screen gets to take a message before it's dropped
 
@@ -581,6 +582,24 @@ class Sign:
                 self.wifi = {"status": "idle", "ssid": None, "message": None}
                 await self.push_state()
 
+    async def use_timezone(self, zone) -> bool:
+        """Move the sign's clock to a phone's time zone (from hw.clean_zone). The night schedule follows at once."""
+        if zone == self.timezone:
+            return True
+        sch = self.settings["schedule"]
+
+        def night():
+            return sch["enabled"] and SCH.in_night(datetime.now(), sch["off"], sch["on"])
+        before = night()
+        if not await hw.set_timezone(zone):
+            return False
+        self.timezone = hw.timezone()
+        print("time zone:", self.timezone, flush=True)
+        if night() != before and not self.setup.active():     # don't go dark on someone setting it up
+            await self.set_sleep(not before)
+        await self.push_state()
+        return True
+
     # ---------- big actions need a tap on the sign ----------
     APPROVAL_SECONDS, APPROVAL_QUIET = 120, 20
 
@@ -815,6 +834,10 @@ class Sign:
                 await self.ask(local, "Forget a Wi-Fi network?",
                                f"A phone or computer wants the sign to forget “{name[:60]}”.", forget, ws)
             return
+        elif t == "timezone":
+            zone = hw.clean_zone(c.get("zone"))
+            ok = bool(zone) and await self.use_timezone(zone)
+            return await self.toast("The sign’s clock is changed" if ok else "The sign couldn’t change its time zone")
         elif t == "update_downloader":
             async def update():
                 asyncio.create_task(self.update_downloader())
@@ -1020,10 +1043,11 @@ async def api_setup_networks(request):
 
 
 async def api_setup_join(request):
-    wanted = wifi_setup.check(await guard.read_json(request))
+    body = await guard.read_json(request)
+    wanted = wifi_setup.check(body)
     if not wanted:
         return web.json_response({"ok": False, "error": "That name or password can’t be right."}, status=400)
-    if not await sign.setup.join(*wanted):
+    if not await sign.setup.join(*wanted, zone=hw.clean_zone(body.get("zone"))):
         return web.json_response({"ok": False, "error": "The sign is busy with another phone."}, status=409)
     return web.json_response({"ok": True, "stays": (sign.setup.state or {}).get("stays")})
 

@@ -50,7 +50,11 @@ const SET_PARTS = {
   },
   sys: () => {
     const sys = app.sys;
-    return `${infoItem('Temperature', sys?.temp_c != null ? sys.temp_c + ' °C' : null)}
+    const zone = app.state.timezone;
+    return `${!zone ? '' : !zoneDiffers() ? infoItem('Time zone', zoneName(zone))
+      : `<div class="item"><div class="k">Time zone<small>${esc(zoneName(zone))}</small></div>
+        <button class="btn" data-act="zone">${icon('clock')}Use ${esc(zoneName(myZone))}</button></div>`}
+      ${infoItem('Temperature', sys?.temp_c != null ? sys.temp_c + ' °C' : null)}
       ${infoItem('Library', sys ? `${sys.videos} videos, ${sys.albums} photo albums` : null)}
       ${infoItem('Running for', sys ? sys.uptime_h + ' hours' : null)}
       ${infoItem('Software', 'Block P ' + app.state.version)}

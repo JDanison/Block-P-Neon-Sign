@@ -1,7 +1,8 @@
 """Runs the browser tests in tests/e2e against a throwaway server with made-up videos and photos:
 library.e2e.js clicks through the Library (phone and sign layouts), and lockdown.e2e.js attacks the
 sign from another website and checks that big actions wait for a tap on the sign, idle.e2e.js picks,
-uploads and deletes idle screens, wifi_setup.e2e.js sets up the Wi-Fi from a phone, and lights.e2e.js
+uploads and deletes idle screens, wifi_setup.e2e.js sets up the Wi-Fi from a phone, timezone.e2e.js
+opens the page from other time zones, and lights.e2e.js
 checks that the sound and screen lights keep time with the video. Skipped where Node or Playwright isn't installed."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
@@ -97,7 +98,11 @@ def test_idle_screens_end_to_end(tmp_path):
 
 
 def test_wifi_setup_end_to_end(tmp_path):
-    _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 18, HERE / "e2e" / "wifi_setup_server.py")
+    _run(tmp_path, "wifi_setup.e2e.js", lambda port: [str(port)], 19, HERE / "e2e" / "wifi_setup_server.py")
+
+
+def test_time_zone_end_to_end(tmp_path):
+    _run(tmp_path, "timezone.e2e.js", lambda port: [str(port)], 10, HERE / "e2e" / "wifi_setup_server.py")
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg") and not os.environ.get("BLOCKP_E2E_REQUIRED"), reason="needs ffmpeg")
