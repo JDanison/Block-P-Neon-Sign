@@ -81,6 +81,7 @@ function onMessage(m) {
     if (first) render(); else stateChanged();
     syncApproval();
     syncSetup();
+    if (first) offerZone();
   } else if (m.type === 'library') {
     app.lib = m.library;
     if (app.view === 'settings') loadSystem();        // storage numbers follow new uploads
@@ -152,6 +153,26 @@ const fmt = s => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
 };
 const clock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+// The sign's clock follows the time zone of a phone that's with it, when its owner says so. Two zones
+// count as the same if their clocks agree all year (Detroit and New York).
+const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function zoneDiffers() {
+  const sign = app.state.timezone;
+  if (SCREEN || !sign || !/\//.test(myZone) || myZone.startsWith('Etc/')) return false;
+  const at = (zone, days) => new Date(Date.now() + days * 864e5).toLocaleString('en-US', { timeZone: zone });
+  try { return [0, 91, 182, 273].some(d => at(sign, d) !== at(myZone, d)); } catch { return false; }
+}
+function zoneName(zone) {
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longGeneric' }).formatToParts().find(p => p.type === 'timeZoneName').value; }
+  catch { return zone; }
+}
+async function offerZone() {
+  const pair = `${app.state.timezone} ${myZone}`;
+  if (!zoneDiffers() || localStorage.zoneKept === pair || document.querySelector('.dialog')) return;
+  const mine = zoneName(myZone);
+  if (await confirmBox(`Switch the sign to ${mine}?`, `This device is on ${mine}, but the sign is on ${zoneName(app.state.timezone)}. Its clock and schedule would follow.`, 'Switch')) cmd('timezone', { zone: myZone });
+  else localStorage.zoneKept = pair;                       // asked once; Settings still has it
+}
 const today = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 function currentItem() {
   const p = app.state?.player;

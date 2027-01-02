@@ -197,6 +197,30 @@ async def power(action: str):
         await run("pkill", "-x", "chromium")          # the kiosk relaunches it within a second
 
 
+# ---------- time zone ----------
+ZONES = "/usr/share/zoneinfo/"
+_ZONE = re.compile(r"(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)(/[A-Za-z0-9_+-]{1,40}){1,2}")
+
+
+def clean_zone(zone):
+    """A time zone's name from a phone, or None if there's no such place. That also turns away plain "UTC",
+    which some browsers say to hide where they are."""
+    if not isinstance(zone, str) or not _ZONE.fullmatch(zone) or not os.path.isfile(ZONES + zone):
+        return None
+    return zone
+
+
+def timezone():
+    """The name of the time zone this computer is on, such as America/Chicago, or None."""
+    return os.path.realpath("/etc/localtime").partition("/zoneinfo/")[2] or None
+
+
+async def set_timezone(zone) -> bool:
+    await run("sudo", "-n", "timedatectl", "set-timezone", zone)
+    time.tzset()                                     # this program keeps the old zone otherwise
+    return timezone() == os.path.realpath(ZONES + zone).partition("/zoneinfo/")[2]
+
+
 # ---------- Wi-Fi (NetworkManager). A polkit rule (Pi Setup/50-blockp-network.rules) lets pi run nmcli without sudo ----------
 def _fields(line):
     """Split one line of `nmcli -t` output: fields are ':'-separated, with ':' and '\\' escaped."""

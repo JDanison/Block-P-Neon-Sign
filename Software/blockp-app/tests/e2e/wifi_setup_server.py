@@ -43,9 +43,14 @@ async def wifi_connect(ssid, password="", hidden=False, spot=None):
     return True, f"Connected to {ssid}"
 
 
+async def set_timezone(zone):
+    hw.timezone = lambda: zone
+    return True
+
+
 async def main():
     web.BaseRequest.remote = property(remote)
-    for f in (wifi_active, wifi_scan, hotspot_start, hotspot_stop, wifi_connect):
+    for f in (wifi_active, wifi_scan, hotspot_start, hotspot_stop, wifi_connect, set_timezone):
         setattr(hw, f.__name__, f)
     runner = web.AppRunner(server.make_app(), shutdown_timeout=2)
     await runner.setup()

@@ -19,7 +19,7 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   // Every address leads to the sign, as on its temporary Wi-Fi
   const pb = await chromium.launch({ args: ['--no-proxy-server', `--host-resolver-rules=MAP * 127.0.0.1:${PORT}`] });
   const sign = watch(await b.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true }));
-  const phone = watch(await pb.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
+  const phone = watch(await pb.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/Chicago' }));
   const snap = async (p, name) => { if (PICTURES) await p.screenshot({ path: `${PICTURES}/${name}.png` }); };
   const says = (p, sel, re) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent || ''), [sel, re.source]).then(() => true);
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -115,6 +115,7 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await sign.waitForFunction(() => !app.state.wifi_setup);
     return Math.abs(a - c) < 1000 || a - c;
   });
+  await step('sign: its clock follows the phone\'s time zone', () => sign.waitForFunction(() => app.state.timezone === 'America/Chicago').then(() => true));
   await step('phone: a hidden network with the right password', async () => {
     await start();
     await phone.goto('http://10.42.0.1/setup');

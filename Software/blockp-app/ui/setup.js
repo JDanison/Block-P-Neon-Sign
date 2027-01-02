@@ -61,7 +61,7 @@ function password(ssid, secure, problem = '') {
     let r;
     try {
       r = await (await fetch('/api/setup/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ssid: net, password: pw.value, hidden: ssid === null }) })).json();
+        body: JSON.stringify({ ssid: net, password: pw.value, hidden: ssid === null, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) })).json();
     } catch { r = { error: 'The sign didn’t answer. Try again.' }; }
     if (!r.ok) { go.disabled = false; go.replaceChildren('Connect'); err.textContent = r.error; return; }
     document.activeElement?.blur();                        // puts the keyboard away

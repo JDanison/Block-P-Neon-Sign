@@ -8,6 +8,7 @@ it gets one page, where someone picks their Wi-Fi and types its password. Then t
   - The phone stays connected while the sign tries the password, if that network has an access point on the
     temporary Wi-Fi's channel. Otherwise the sign has to leave the phone for a moment, and takes that
     network's channel if it comes back.
+  - The phone also says which time zone it's in, and the sign's clock follows once it has joined.
   - If anything goes wrong, or nobody finishes, the sign goes back to the Wi-Fi it was on.
 """
 import asyncio, ipaddress, secrets
@@ -71,11 +72,11 @@ class Setup:
         if task is self.task:                         # unless it was started again meanwhile
             await self._show(None)
 
-    async def join(self, ssid, password, hidden) -> bool:
+    async def join(self, ssid, password, hidden, zone=None) -> bool:
         """What the phone sent. False if another phone got there first. Returns once every screen says "joining"."""
         if not self.state or self.state["status"] != "ready" or self._joins.full():
             return False
-        self._joins.put_nowait((ssid, password, hidden))
+        self._joins.put_nowait((ssid, password, hidden, zone))
         for _ in range(100):
             if (self.state or {}).get("status") != "ready":
                 break
@@ -102,7 +103,7 @@ class Setup:
                     break
                 await self._show("ready", message, phone=phone)
                 try:
-                    ssid, password, hidden = await asyncio.wait_for(self._joins.get(), MINUTES * 60)
+                    ssid, password, hidden, zone = await asyncio.wait_for(self._joins.get(), MINUTES * 60)
                 except asyncio.TimeoutError:
                     end = ("expired", None)
                     break
@@ -113,6 +114,7 @@ class Setup:
                     if joined:
                         end, faster = ("done", message), max(spots[ssid]) > 14
                         await self._show(*end, network=ssid, stays=True)
+                        await self._clock(zone)
                         await asyncio.sleep(SEE_SECONDS)
                         break
                     if message.startswith("Wrong password"):
@@ -125,6 +127,7 @@ class Setup:
                 joined, message = await self._connect(ssid, password, hidden)
                 if joined:
                     end = ("done", message)
+                    await self._clock(zone)
                     break
                 channel = next(iter(_shared(spots, ssid)), channel)
                 await self._show("starting", message)
@@ -139,6 +142,14 @@ class Setup:
                 self._faster = asyncio.create_task(self._go_faster())
         await self._show(*end)
         self._hide = asyncio.get_running_loop().call_later(HIDE_SECONDS, lambda: asyncio.ensure_future(self._show(None)))
+
+    async def _clock(self, zone):
+        """The phone's time zone, if it sent one. Never worth failing the setup for."""
+        try:
+            if zone and not await self.sign.use_timezone(zone):
+                print("wifi setup: couldn't set the time zone", flush=True)
+        except Exception as e:
+            print("wifi setup: time zone failed:", type(e).__name__, flush=True)
 
     @staticmethod
     async def _go_faster():
