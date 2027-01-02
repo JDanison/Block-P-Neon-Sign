@@ -27,6 +27,12 @@ def live_sign(monkeypatch):
 
     async def forget(name):
         s.joined.append(("forget", name))
+        return True
+
+    async def default(ssid, on=True):
+        s.joined.append(("default", ssid))
+        return True
     monkeypatch.setattr(server.hw, "wifi_connect", connect)
     monkeypatch.setattr(server.hw, "wifi_forget", forget)
+    monkeypatch.setattr(server.hw, "wifi_default", default)
     return s
