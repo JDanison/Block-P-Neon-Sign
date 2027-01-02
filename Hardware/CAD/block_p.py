@@ -485,6 +485,15 @@ def joint_report(lower, upper, white_lower, white_upper):
     if white_lower.bounding_box().max.Y > SPLIT_SHELL + 4:
         bad.append("white slope reaches too far")
 
+    # All four white ends at the seam must be held against pulling, sliding sideways and bowing outward
+    ends = {"lower left": (wl, low, STEM_X0 - 1, STEM_X0 + 9, -1), "lower right": (wl, low, STEM_X1 - 9, STEM_X1 + 1, -1),
+            "upper left": (wu, up, STEM_X0 - 1, STEM_X0 + 9, 1), "upper right": (wu, up, STEM_X1, STEM_X1 + 20, 1)}
+    for name, (white, black, x0, x1, side) in ends.items():
+        ys = sorted((SPLIT_SHELL, SPLIT_SHELL + side * 20))
+        end = white & box(x0, x1, ys[0] - 0.1, ys[1], -5, DEPTH + 5)
+        if overlap(Pos(0, 0, 1) * end, black) < 1:
+            bad.append(f"no bead holds the {name} white end")
+
     def play(axis, sign):
         for i in range(1, 41):
             if overlap(Pos(*[sign * i * 0.02 if k == axis else 0 for k in range(3)]) * low, up) > 0.01:
@@ -515,7 +524,12 @@ def snap_layout():
         x1, y1 = O[(i + 1) % len(O)]
         length = abs(x1 - x0) + abs(y1 - y0)
         pieces = [(0, length, SNAP_CORNER, SNAP_CORNER)]
-        if x0 == x1 and min(y0, y1) < SPLIT_SHELL < max(y0, y1):
+        # The seam meets the right side of the stem at a corner. Both diffuser halves end there, so they need a bead close to it
+        if (x0, y0) == (STEM_X1, SPLIT_SHELL):
+            pieces = [(0, length, SNAP_SPLIT, SNAP_CORNER)]
+        elif (x1, y1) == (STEM_X1, SPLIT_SHELL):
+            pieces = [(0, length, SNAP_CORNER, SNAP_SPLIT)]
+        elif x0 == x1 and min(y0, y1) < SPLIT_SHELL < max(y0, y1):
             split = abs(SPLIT_SHELL - y0)
             pieces = [(0, split, SNAP_CORNER, SNAP_SPLIT), (split, length, SNAP_SPLIT, SNAP_CORNER)]
         for a, b, before, after in pieces:
@@ -1416,7 +1430,7 @@ def channel_report():
     print(f"  Strip on edge: {STRIP_W:.0f} mm of the {front - (DEPTH - LED_DEPTH):.0f} mm, {front - STRIP_Z - STRIP_W / 2:.1f} mm to the diffuser front")
     print(f"  Strip height {height:.1f} mm of the {LED_STEP - DIFFUSER_WALL:.0f} mm, {LED_STEP - DIFFUSER_WALL - height:.1f} mm to the diffuser side")
     items = snap_layout()
-    for label, inside in (("upper", lambda y: y > SPLIT_SHELL), ("lower", lambda y: y < SPLIT_SHELL)):
+    for label, inside in (("upper", lambda y: y >= SPLIT_SHELL), ("lower", lambda y: y < SPLIT_SHELL)):
         mine = [k for k, i, s in items if inside(wall_frame(i, s).origin.Y)]
         print(f"  Diffuser {label}: {mine.count('snap')} beads, {mine.count('key')} keys")
     gaps = [abs(a[2] - b[2]) for a, b in zip(items, items[1:]) if a[1] == b[1]]

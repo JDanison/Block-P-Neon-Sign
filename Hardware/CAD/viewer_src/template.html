@@ -144,15 +144,15 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
     <div class="tablewrap"><table>
       <thead><tr><th>Code</th><th>File</th><th>Filament</th><th>Size (mm)</th><th>Job</th></tr></thead>
       <tbody>
-        <tr><td>P1</td><td><code>shell_upper</code></td><td>Black</td><td>315 × 238 × 55</td><td>Top of the sign, screen window, speaker pockets, vents</td></tr>
-        <tr><td>P2</td><td><code>shell_lower</code></td><td>Black</td><td>118 × 139 × 55</td><td>Lower stem and foot, with the hole for the power cord's plug</td></tr>
-        <tr><td>P3</td><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 238 × 15</td><td>Glowing outline, snaps on over the LED channel</td></tr>
-        <tr><td>P4</td><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 139 × 15</td><td>Same, for the lower section</td></tr>
+        <tr><td>P1</td><td><code>shell_upper</code></td><td>Black</td><td>315 × 217 × 55</td><td>Top of the sign, screen window, speaker pockets, vents</td></tr>
+        <tr><td>P2</td><td><code>shell_lower</code></td><td>Black</td><td>118 × 166 × 55</td><td>Lower stem and foot, with the hole for the power cord's plug</td></tr>
+        <tr><td>P3</td><td><code>diffuser_upper</code></td><td>Translucent white</td><td>315 × 217 × 15</td><td>Glowing outline, snaps on over the LED channel</td></tr>
+        <tr><td>P4</td><td><code>diffuser_lower</code></td><td>Translucent white</td><td>118 × 162 × 15</td><td>Same, for the lower section</td></tr>
         <tr><td>P5</td><td><code>cover_upper</code></td><td>Black</td><td>309 × 261 × 24</td><td>Back panel, wall keyholes, Pi and board mounts</td></tr>
         <tr><td>P6</td><td><code>cover_lower</code></td><td>Black</td><td>111 × 109 × 15</td><td>Back panel for the stem and foot</td></tr>
         <tr><td>P7 to P10</td><td>4 <code>screen_clip</code> files</td><td>Black</td><td>33 × 22 × 8</td><td>Hold the screen by its corners, leaving the cable paths open</td></tr>
         <tr><td>P11, P12</td><td><code>speaker_mounts</code></td><td>Black</td><td>50 × 24 × 18</td><td>4 feet and 4 caps that hold the speakers by their rear tabs</td></tr>
-        <tr><td>P13</td><td><code>stem_splice</code></td><td>Black</td><td>25 × 40 × 4</td><td>Joins the two shell sections inside the stem</td></tr>
+        <tr><td>P13</td><td><code>stem_splice</code></td><td>Black</td><td>19 × 40 × 4</td><td>Pulls the two shell sections together inside the stem</td></tr>
         <tr><td>P14</td><td><code>audio_strap</code></td><td>Black</td><td>45 × 12 × 3</td><td>Holds the USB dongle in its cradle</td></tr>
         <tr><td>P15</td><td><code>jack_strap</code></td><td>Black</td><td>38 × 12 × 3</td><td>Holds the DC jack in its pocket on the lower cover</td></tr>
         <tr><td>P16 to P18</td><td><code>pi_bracket_left</code>, <code>pi_bracket_low</code>, <code>pi_bracket_high</code></td><td>Black</td><td>3 mm thick</td><td>Hold the Pi case by its top screw positions</td></tr>
@@ -166,7 +166,7 @@ select{font:16px var(--body);color:var(--fg);background:var(--panel);border:1px 
       <h2>How it goes together</h2>
       <ol>
         <li>Cut the strip into 12 sections, one for each straight wall, cutting only at the strip's cut marks, and stick them to the channel wall. Solder short 3-wire jumpers across the 11 corners, following the arrows on the strip. The two ends finish at the wire holes beside the stem.</li>
-        <li>Join the shell sections with the stem splice and 4 M3 screws, and snap on the diffusers.</li>
+        <li>Join the shell sections with the stem splice and 4 M3 screws, and snap on the diffusers, the lower one first.</li>
         <li>Hook each speaker's two front tabs under the pads, drivers facing the grille, then lower it onto the two rear posts and fit 2 M3 × 10 mm screws. Run a screwdriver in along the inside with the cover off. Do this before fitting the screen.</li>
         <li>Set the screen in from behind, rotated 180° so its ports face down, and screw on the 4 corner clips. The picture is flipped back in software.</li>
         <li>Assemble the Pi in its case. Set it in its corner stops on the upper cover and screw the three brackets down over it. Add the converter and level shifter. Set the USB dongle in its cradle, screw the strap over it, and connect it to the Pi with its short USB cable. Then route and zip-tie the wires.</li>
@@ -468,13 +468,13 @@ try{
   const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
   const inner=['5V converter to junction','5V to Pi','5V to level shifter','Pi GPIO to shifter','USB to dongle'];
   const STEPS=[
-    {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Line up the stem joint and screw on the splice with 4 M3 × 10 mm screws.',
+    {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Slide the lips on the lower section in behind the upper one, until the wedge drops into its notch and the seam closes. Start all 4 M3 × 10 mm screws in the splice, then tighten them a little at a time.',
      add:['shell_upper','shell_lower','stem_splice'],from:{stem_splice:[0,0,-90]},dir:BACK,dist:1.0,
-     tips:['Glue the joint too if you want it stronger. It also helps hide the seam line on the face.']},
+     tips:['The holes in the splice sit slightly closer together than the posts, so the screws pull the seam shut.','Glue the joint too if you want it stronger.']},
     {title:'Stick on the LED strip',text:'Turn the shell face up. Cut the strip into 12 sections, only at its cut marks, and stick them to the channel wall with the arrows all pointing the same way. Solder 3 jumpers across each of the 11 corners: 26 AWG, and 28 AWG at the tight corner under the top-left notch.',
      add:['LED strip','LED chips'],from:{'LED strip':[0,0,70],'LED chips':[0,0,70]},wires:['LED corners'],dir:FRONT,dist:1.0,
      tips:['Solder long leads to both strip ends and feed them through the two holes at the inside corner by the stem.','Push each piece down until its edge rests on the channel floor. That sets the height for you.','Test the strip now, before the diffuser goes on. A bad joint is easiest to fix while the channel is open.']},
-    {title:'Snap on the diffusers',text:'Set each diffuser section over the LED channel so its T-shaped keys drop into the slots in the shell. Then press down with your thumbs, starting at a corner and working around. Each bead clicks into its pocket. No glue is needed.',
+    {title:'Snap on the diffusers',text:'Do the lower section first, because the upper one overlaps it at the stem. Set each section over the LED channel so its T-shaped keys drop into the slots in the shell. Then press down with your thumbs, starting at a corner and working around. Each bead clicks into its pocket. No glue is needed.',
      tips:['To take one off, put a flat screwdriver in the slot under the foot or under the screen section and twist gently. Then work around, lifting as each bead lets go.'],
      add:['diffuser_upper','diffuser_lower'],from:{diffuser_upper:[0,0,90],diffuser_lower:[0,0,90]},dir:FRONT,dist:1.0},
     {title:'Fit the speakers',text:'Turn the shell face down again. On the bench, screw a foot under both rear tabs of each speaker, with a cap over the wide hole. The slotted end of the foot points the way the drivers face. Slide each speaker in from the back, drivers facing the grille and front tabs under the pads. Then screw each foot to the end of the rib under the speaker. That takes 8 M3 × 10 mm screws in all.',

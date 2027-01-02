@@ -8,6 +8,7 @@ const VIEWS={
   pi:{dir:[.3,-.4,1],dist:330,focus:[193,267,-10],off:['shell','diffuser','screen'],on:['wires']},
   leds:{dir:[.7,.5,1],dist:300,focus:[244,344,27.5],off:['diffuser'],on:['wires']},
   ledpower:{dir:[.1,-.15,-1],dist:210,focus:[83,168,14],off:['diffuser','screen','cover'],on:['wires']},
+  seam:{dir:[.35,.3,-1],dist:230,focus:[62,158,30],off:['cover','inside','screen']},
   screenback:{dir:[-.15,-.1,-1],dist:470,focus:[166,270,0],off:['cover','diffuser'],on:['wires']},
 };
 const GROUPS=[

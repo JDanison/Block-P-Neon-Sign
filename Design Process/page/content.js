@@ -7,19 +7,20 @@ const FACTS=[
 ];
 
 // Everything the sign needs printed, one of each file. Keep this a lasting list: no dates or "ready now" notes.
-// codes match INFO in model-data.js.
+// codes match INFO in model-data.js. When a part's shape changes, give it a new rev and say why in changed: the page
+// then asks for it again, and still remembers that the old one was printed. wait: why it should not print yet.
 const PRINTS=[
   {title:'Front shell',about:'Black. Print face down on a smooth plate, with supports under the ledge and the channel floor.',files:[
-    {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 238 × 55',note:'Left nozzle only.'},
-    {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 139 × 55',note:"If the cord's plug doesn't fit the hole in the foot, open it up with a drill or file."},
-    {file:'BLACK_stem_splice_A',codes:['P13'],size:'25 × 40 × 4',note:'Joins the two shells. No supports.'},
+    {file:'BLACK_shell_upper_A',codes:['P1'],size:'315 × 217 × 55',note:'Left nozzle only.',rev:2,changed:'New stem seam, and diffuser clips beside it.'},
+    {file:'BLACK_shell_lower_A',codes:['P2'],size:'118 × 166 × 55',note:"Measure the grip on the cord's plug first. The hole in the foot is 12 mm.",rev:2,changed:'New stem seam, diffuser clips beside it, and a 12 mm plug hole.'},
+    {file:'BLACK_stem_splice_A',codes:['P13'],size:'19 × 40 × 4',note:'Joins the two shells. No supports. The square-cornered plate from the test joint is this exact part, so you can use that one.',rev:2,changed:'Smaller, with new screw positions.'},
   ]},
   {title:'Diffuser',about:'Translucent white. No supports.',files:[
-    {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 238 × 15',note:'Left nozzle only.'},
-    {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 139 × 15'},
+    {file:'WHITE_diffuser_upper_A',codes:['P3'],size:'315 × 217 × 15',note:'Left nozzle only.',rev:2,changed:'Sloped ends, and clips beside the seam.'},
+    {file:'WHITE_diffuser_lower_A',codes:['P4'],size:'118 × 162 × 15',note:'Goes on before the upper one.',rev:2,changed:'Sloped ends, and clips beside the seam.'},
   ]},
   {title:'Back covers',about:'Black.',files:[
-    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 28',note:'Left nozzle only. Shaped around the USB dongle and Pi case.'},
+    {file:'BLACK_cover_upper_A',codes:['P5'],size:'309 × 261 × 28',note:'Left nozzle only. Shaped around the USB dongle and Pi case.',wait:'Measure the Pi case, level shifter board and converter first.'},
     {file:'BLACK_cover_lower_A',codes:['P6'],size:'111 × 109 × 15',note:'Changed January 2, 2027, to fit the DC jack you have. Do not print an older copy.'},
   ]},
   {title:'Mounts and straps',about:'Black. Small, quick prints.',files:[

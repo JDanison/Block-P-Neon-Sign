@@ -38,7 +38,7 @@ __STYLE__
       <select id="closeups" aria-label="Close-up view">
         <option value="" hidden>Close-ups</option>
         <option value="speakers">Speakers</option><option value="dongle">USB dongle</option><option value="pi">Raspberry Pi</option>
-        <option value="leds">LED strip</option><option value="ledpower">LED power</option><option value="screenback">Screen wiring</option>
+        <option value="leds">LED strip</option><option value="ledpower">LED power</option><option value="screenback">Screen wiring</option><option value="seam">Stem joint</option>
       </select>
     </div>
     <button id="layers-open" class="only-explore" aria-expanded="false" aria-controls="layers">Layers</button>
@@ -84,6 +84,8 @@ __STYLE__
 <section id="print" class="doc" hidden>
   <div class="title"><h1>Print</h1><div class="meter" id="print-meter"></div></div>
   <p class="lead">Everything the sign needs: one of each file from <code>Hardware/CAD/print/Option A</code>. They already lie flat, and every name ends in <code>_A</code>.</p>
+  <div id="todo"></div>
+  <p class="note" id="saved" role="status">Checkmarks are saved in this browser.</p>
   <div id="prints"></div>
   <div class="two">
     <div>
@@ -92,7 +94,7 @@ __STYLE__
         <li>The widest parts are 315 mm, which leaves 5 mm of the 320 mm that fits on the H2C for supports.</li>
         <li>Print the upper shell, upper diffuser and upper cover on the left nozzle only.</li>
         <li>The whole sign uses up to about 900 g of filament at full infill, so far less at normal settings.</li>
-        <li>Every screw hole is 2.8 mm. The test pieces in <code>print/Option A/test_pieces</code> check the screw fit, the snap fit and the glow. They are not part of the sign.</li>
+        <li>Every screw hole is 2.8 mm. The test pieces in <code>print/Option A/test_pieces</code> check the screw fit, the snap fit, the glow and the stem joint. They are not part of the sign, except the square-cornered joining plate.</li>
       </ul>
     </div>
     <div>
@@ -201,6 +203,7 @@ __STYLE__
   <details>
     <summary>Design change log</summary>
     <ul>
+      <li><strong>January 2, 2027, stem seam:</strong> it moved up 21 mm, in line with the bottom of the P. A hidden lip backs it, a wedge centers the halves, and the splice pulls them tight. The diffuser ends overlap on a slope, with a clip 12 mm from every end.</li>
       <li><strong>December 24, 2026, holes and gap:</strong> every screw hole is 2.8 mm, from the printed test. The diffuser's front edge sits closer to the body.</li>
       <li><strong>December 23, 2026, snap-on diffuser:</strong> it clicks on with 26 beads and 17 keys, so there is no glue. The strip rests on the channel floor.</li>
       <li><strong>Speaker mounts:</strong> 4 printed feet and 4 caps now hold the rear tabs, which brings the sign to 50 screws.</li>
