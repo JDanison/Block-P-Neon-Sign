@@ -67,9 +67,10 @@ function frost() {
   if (!SCREEN) return;
   const photo = photos.find(p => p.classList.contains('show'));
   const src = vid.classList.contains('show') ? vid : photo?._img ? photo._img
-    : idleVid.classList.contains('show') ? idleVid : idleImg;
+    : idleVid.classList.contains('show') ? idleVid : idleImg.classList.contains('show') ? idleImg : null;
   for (const [id, filter] of Object.entries(FROST)) {
     const c = $('#' + id), ctx = c.getContext('2d');
+    if (!src) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height); continue; }   // the idle screen is off
     ctx.filter = filter;
     // drawn 4 px past each edge, so the blur doesn't fade the edges to black
     try { ctx.drawImage(src, -4, -4, c.width + 8, c.height + 8); } catch { /* nothing loaded yet */ }
@@ -141,7 +142,7 @@ async function loadSystem() {
 // ---------- rendering ----------
 const TITLES = { library: 'Library', lights: 'Lights', settings: 'Settings', phone: 'Use your phone', add: 'Add',
   wifi: 'Wi-Fi', join: 'Join a network', net: 'Network details', album: 'Album', schedule: 'Schedule', event: 'Event',
-  idle: 'Idle screen' };
+  idle: 'Choose a picture' };
 // Phones, tablets and computers: a header with the sign's name, a live connection badge and tabs
 // (bottom tab bar on phones, top tabs on wider screens). Sub-pages keep a back button.
 const TABS = [['home', 'house', 'Home'], ['library', 'film', 'Library'], ['lights', 'lightbulb', 'Lights'], ['settings', 'settings', 'Settings']];

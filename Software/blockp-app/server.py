@@ -225,8 +225,10 @@ class Sign:
             key = None
         elif item:
             key = (mode, item["kind"], item["id"], item["url"])
-        else:
+        elif self.settings["playback"]["idle_on"]:
             key = (mode, "idle", self.settings["playback"]["idle_screen"], None)
+        else:                                            # a black screen: the lights rest in their own colour
+            key = None
         if key != self._show_key:
             self._show_key = key
             if key:
@@ -295,7 +297,10 @@ class Sign:
             await self.toast(why)
             return None
         self.idle_job, self.idle = None, idle.screens()
-        self.settings["playback"]["idle_screen"] = new
+        pb = self.settings["playback"]
+        pb.update(idle_screen=new, idle_on=True)         # whoever added it wants to see it, and a video moving
+        if what != "photo":
+            pb["idle_style"] = "animated"
         self.save_soon()
         await self.push_state()
         await self.toast("Your idle screen is ready")

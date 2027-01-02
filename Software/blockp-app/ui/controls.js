@@ -55,7 +55,7 @@ function bindSlider(el, { min = 0, max = 100, vertical = false, live, commit, ta
 function bind() {
   const s = S();
   sheet.onclick = async e => {
-    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-netinfo],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle]');
+    const t = e.target.closest('[data-act],[data-tab],[data-play],[data-more],[data-album],[data-mode],[data-color],[data-tog],[data-seg],[data-step],[data-power],[data-clear],[data-addk],[data-net],[data-netinfo],[data-field],[data-go],[data-move],[data-rot],[data-del],[data-openalbum],[data-delphoto],[data-photo],[data-albumact],[data-renphoto],[data-idledel],[data-idle],[data-idlemode]');
     if (!t) return;
     const d = t.dataset;
     if (d.go) { app.libEdit = false; return go(d.go); }
@@ -86,9 +86,11 @@ function bind() {
       return;
     }
     if (d.idle) {
-      setSetting('playback.idle_screen', d.idle);
+      setIdle({ idle_screen: d.idle, idle_on: true });      // picking one turns a switched-off idle screen back on
       return currentItem() ? toast('Saved. It shows when nothing is playing') : undefined;
     }
+    if (d.idlemode) return setIdle(d.idlemode === 'off' ? { idle_on: false }
+      : idleNow().video ? { idle_on: true, idle_style: d.idlemode } : { idle_on: true });    // one that can't move leaves the style alone
     if (d.play && app.libEdit) return;                // editing: taps on a card don't start it
     if (d.net || d.netinfo) {
       const n = wifiNet(d.net || d.netinfo);

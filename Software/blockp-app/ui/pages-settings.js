@@ -9,8 +9,8 @@
 // every system refresh rebuilt the whole page (~70 ms on the Pi).
 const infoItem = (k, v) => `<div class="item"><div class="k">${k}</div><div class="v">${esc(v ?? '—')}</div></div>`;
 const SET_PARTS = {
-  idle: () => `<div class="item"><img class="idleMini" src="${esc(idleNow().thumb)}" alt=""><div class="k">${esc(idleNow().name)}<small>Shows when nothing is playing</small></div>
-      <button class="btn" data-act="idleScreens">${icon('image')}Change</button></div>`,
+  idle: () => `<div class="item"><img class="idleMini" src="${esc(idleNow().thumb)}" alt=""><div class="k">${esc(idleNow().name)}<small>${S().playback.idle_on ? 'The picture it shows' : 'Hidden while this is off'}</small></div>
+      <button class="btn" data-act="idleScreens">${icon('image')}Choose picture</button></div>`,
   sched: () => {
     const evs = S().events.filter(e => e.enabled), next = evs.map(e => nextRun(e)).filter(Boolean).sort((a, b) => a - b)[0];
     return `<div class="item"><div class="k">Scheduled events<small>${evs.length
@@ -79,6 +79,15 @@ function updateSettings() {
     const v = $('.v', st), t = String(get($('[data-step]', st).dataset.step));
     if (v.textContent !== t) v.textContent = t;
   });
+  const mode = idleMode(), moves = !!idleNow().video;
+  $$('[data-idlemode]').forEach(b => {
+    b.classList.toggle('on', b.dataset.idlemode === mode);
+    b.setAttribute('aria-pressed', b.dataset.idlemode === mode);
+    if (b.dataset.idlemode === 'animated') b.disabled = !moves;
+  });
+  const note = $('#idleNote');
+  if (note) note.textContent = mode === 'off' ? 'The screen stays black' : !moves ? 'This picture has no moving version'
+    : mode === 'animated' ? 'The picture moves' : 'The picture holds still';
   $('#hsBright')?._set?.(S().display.brightness);
   $$('[data-part]').forEach(g => {
     const name = g.dataset.part, h = SET_PARTS[name]();
@@ -98,7 +107,10 @@ function settingsView() {
       ${seg('Screen direction', 'screen.rotation', [[180, 'Mounted'], [0, 'Bench']], 'Mounted is upside down to match the sign')}
       ${seg('Close the menu after', 'screen.auto_close', [[10, '10 s'], [15, '15 s'], [30, '30 s'], [0, 'Never']])}
     </div>
-    <h3>Idle screen</h3>${setPart('idle')}<div class="group" style="margin-top:12px">
+    <h3>Idle screen</h3><div class="group">
+      <div class="item"><div class="k">When nothing is playing<small id="idleNote"></small></div><div class="seg">${
+        [['animated', 'Animated'], ['still', 'Still'], ['off', 'Off']].map(([v, t]) => `<button data-idlemode="${v}">${t}</button>`).join('')}</div></div>
+      <div data-part="idle">${partHtml.idle = SET_PARTS.idle()}</div>
       ${tog('Show the time', 'playback.idle_clock')}
     </div>
     <h3>Playback</h3><div class="group">
@@ -128,6 +140,15 @@ function settingsView() {
 // The page is built once per list of screens; what's picked, and how an upload is going, are patched in
 // place, so a file being sent from a phone isn't disturbed by other changes.
 const idleNow = () => app.state.idle_screens.find(s => s.id === S().playback.idle_screen) || app.state.idle_screens[0];
+// Animated, Still or Off, as it really looks: a picture with no moving version is always Still
+const idleMode = () => !S().playback.idle_on ? 'off' : idleNow().video && S().playback.idle_style === 'animated' ? 'animated' : 'still';
+const idleTitle = () => S().playback.idle_on ? idleNow().name : 'Off';
+// Several idle settings in one message, so no screen ever shows half a change
+function setIdle(changes) {
+  cmd('settings', { patch: { playback: changes } });
+  Object.assign(S().playback, changes);           // at once, as in setSetting
+  stateChanged();
+}
 const idleKeyOf = () => app.state.idle_screens.map(s => s.id).join();
 const IDLE_TYPES = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.mkv,.mov,.m4v';
 app.idleUp = null;                               // share of the file sent so far, while this phone is sending one
@@ -136,8 +157,7 @@ function idleView() {
     <div class="cap"><b>${esc(s.name)}</b><span>${s.video ? 'Moving' : 'Still picture'}</span></div>
     ${s.own ? `<button class="round danger idleDel" data-idledel="${s.id}" aria-label="Delete" title="Delete">${icon('trash-2')}</button>` : ''}</div>`;
   const all = app.state.idle_screens, own = all.filter(s => s.own);
-  return `<div id="idleStyle" class="row" style="margin-bottom:18px"><span style="color:var(--text-2)">Band formation</span>
-      <div class="seg"><button data-seg="playback.idle_style" data-v="animated">Animated</button><button data-seg="playback.idle_style" data-v="still">Still</button></div></div>
+  return `<p class="hint" id="idleHint" style="margin:0 0 18px"></p>
     <div class="grid">${all.filter(s => !s.own).map(card).join('')}</div>
     <h3>Your own</h3>
     ${SCREEN ? `<button class="btn" data-act="idlePhone">${icon('smartphone')}Add from your phone</button>`
@@ -151,8 +171,10 @@ function updateIdle() {
   const now = idleNow(), job = app.state.idle_job, box = $('#idleJob');
   if (!box) return;
   $$('[data-idle]').forEach(c => c.classList.toggle('on', c.dataset.idle === now.id));
-  $('#idleStyle').hidden = now !== app.state.idle_screens[0];
-  $$('[data-seg]').forEach(b => b.classList.toggle('on', String(get(b.dataset.seg)) === b.dataset.v));
+  const { idle_on: on, idle_style: style } = S().playback, hint = $('#idleHint');
+  hint.textContent = !on ? 'The idle screen is off. Picking a picture turns it back on.'
+    : style === 'still' ? 'Moving ones hold still, because Settings is on Still.' : '';
+  hint.hidden = !hint.textContent;
   const sending = app.idleUp !== null, busy = sending || (job && job.status !== 'failed');
   const pct = sending ? app.idleUp : job?.progress || 0;
   box.hidden = !busy && !job;

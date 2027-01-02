@@ -26,7 +26,8 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   // What the sign is really showing: the file on screen, and whether it has loaded (or is moving)
   const shown = () => sign.evaluate(() => {
     const v = idleVid.classList.contains('show'), i = idleImg.classList.contains('show');
-    if (v === i) return 'both or neither';
+    if (!v && !i) return idleVid.paused ? 'black' : 'black, but the video still runs';
+    if (v && i) return 'both';
     return v ? `${idleVid.getAttribute('src')} ${!idleVid.paused && idleVid.readyState > 1 ? 'moving' : 'stuck'}`
       : `${idleImg.getAttribute('src')} ${idleImg.naturalWidth ? 'loaded' : 'blank'}`;
   });
@@ -43,7 +44,7 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await step(`phone: picking ${id} shows it on the sign`, async () => {
       await phone.tap(`[data-idle="${id}"]`);
       const r = await until(new RegExp(`^/ui/idle/${id}\\.jpg loaded`));
-      return r === true ? await picked(phone) === id && await phone.isHidden('#idleStyle') : r;
+      return r === true ? await picked(phone) === id : r;
     });
   }
   await step('sign: Settings names it, and the page picks by touch', async () => {
@@ -55,11 +56,76 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     await sign.tap('[data-idle="formation"]');
     return until(/^\/idle\.mp4 moving/);
   });
-  await step('sign: Still and Animated', async () => {
-    await sign.tap('#idleStyle [data-v="still"]');
-    const a = await until(/^\/idle\.png loaded/);
-    await sign.tap('#idleStyle [data-v="animated"]');
-    return a === true ? until(/^\/idle\.mp4 moving/) : a;
+  // The Animated, Still and Off buttons as a page shows them: the one that's lit, then any grayed out
+  const modes = p => p.$$eval('[data-idlemode]', e => e.map(b => b.classList.contains('on') ? b.textContent : b.disabled ? `(${b.textContent})` : '').filter(Boolean).join(' '));
+  const settings = async p => { await p.evaluate(() => { go('settings'); document.querySelector('[data-idlemode]').scrollIntoView({ block: 'center' }); }); await wait(200); };
+  await step('sign: Animated, Still and Off are on the Settings page', async () => {
+    await settings(sign);
+    if (await modes(sign) !== 'Animated') return await modes(sign);
+    for (const [mode, want] of [['still', /^\/idle\.png loaded/], ['off', /^black$/], ['animated', /^\/idle\.mp4 moving/], ['off', /^black$/], ['still', /^\/idle\.png loaded/], ['animated', /^\/idle\.mp4 moving/]]) {
+      await sign.tap(`[data-idlemode="${mode}"]`);
+      const r = await until(want);
+      if (r !== true || (await modes(sign)).toLowerCase() !== mode) return [mode, r, await modes(sign)];
+    }
+    return true;
+  });
+  await step('phone: a picture that can\'t move is Still, with Animated grayed out', async () => {
+    await settings(phone);
+    await phone.evaluate(() => setIdle({ idle_screen: 'neon_p' })); await until(/neon_p\.jpg loaded/);
+    if (await modes(phone) !== '(Animated) Still' || await modes(sign) !== '(Animated) Still') return [await modes(phone), await modes(sign)];
+    await phone.tap('[data-idlemode="animated"]', { force: true }); await wait(200);
+    if (await modes(phone) !== '(Animated) Still') return 'the grayed-out button did something';
+    await phone.tap('[data-idlemode="off"]');
+    const off = await until(/^black$/);
+    if (off !== true || await modes(phone) !== '(Animated) Off') return [off, await modes(phone)];
+    await phone.tap('[data-idlemode="still"]');
+    const on = await until(/neon_p\.jpg loaded/);
+    await phone.evaluate(() => setIdle({ idle_screen: 'formation' }));
+    return on === true ? until(/^\/idle\.mp4 moving/) : on;     // and the formation still moves, as it did before
+  });
+  await step('off: the clock, the menu\'s glass and the home page follow', async () => {
+    await phone.evaluate(() => { setIdle({ idle_on: false }); setSetting('playback.idle_clock', true); });
+    const r = await until(/^black$/); await wait(1200);
+    const s = await sign.evaluate(() => { frost(); go('home'); return { clock: document.querySelector('#idleClock').classList.contains('show'),
+      glass: Math.max(...document.querySelector('#frost').getContext('2d').getImageData(0, 0, 160, 100).data.filter((_, i) => i % 4 < 3)), now: document.querySelector('#now .t').textContent }; });
+    await phone.evaluate(() => setSetting('playback.idle_clock', false));
+    return r === true && s.clock && s.glass === 0 && s.now === 'Off' || [r, s];
+  });
+  await step('off stays off after the sign\'s screen restarts, a stop, and a night', async () => {
+    await sign.reload(); await sign.waitForFunction(() => app.state); await wait(500);
+    const a = await shown();
+    await sign.evaluate(() => cmd('stop')); await wait(300);
+    const b = await shown();
+    await sign.evaluate(() => cmd('sleep', { on: true })); await wait(300); await sign.evaluate(() => cmd('sleep', { on: false })); await wait(500);
+    return [a, b, await shown()].every(s => s === 'black') || [a, b, await shown()];
+  });
+  await step('phone: the picker says it\'s off, and picking turns it back on', async () => {
+    await phone.evaluate(() => go('idle')); await wait(200);
+    if (!/is off/.test(await phone.textContent('#idleHint'))) return 'nothing says so';
+    await phone.tap('[data-idle="formation"]');                   // the one already picked
+    const r = await until(/^\/idle\.mp4 moving/);
+    return r === true ? await phone.isHidden('#idleHint') : r;
+  });
+  await step('300 random taps on two devices: the sign always shows what the settings say', async () => {
+    await settings(phone);
+    let seed = 7;
+    const rnd = n => (seed = seed * 48271 % 2147483647) % n;
+    for (let i = 1; i <= 300; i++) {
+      const p = rnd(2) ? phone : sign, what = rnd(3) ? ['animated', 'still', 'off'][rnd(3)] : null, id = ['formation', 'neon_p', 'drum_1921'][rnd(3)];
+      await p.evaluate(([what, id]) => {
+        if (app.view !== (what ? 'settings' : 'idle')) go(what ? 'settings' : 'idle');
+        document.querySelector(what ? `[data-idlemode="${what}"]` : `[data-idle="${id}"]`).click();
+      }, [what, id]);
+      if (i % 30) continue;
+      await wait(400);
+      const s = await sign.evaluate(() => S().playback), same = await phone.evaluate(() => JSON.stringify(S().playback));
+      const want = !s.idle_on ? /^black$/ : s.idle_screen !== 'formation' ? new RegExp(`${s.idle_screen}\\.jpg loaded`) : s.idle_style === 'still' ? /^\/idle\.png loaded/ : /^\/idle\.mp4 moving/;
+      const r = await until(want);
+      if (r !== true || same !== JSON.stringify(s)) return [i, r, s, same];
+    }
+    await phone.evaluate(() => { setIdle({ idle_screen: 'formation', idle_on: true, idle_style: 'animated' }); go('idle'); });
+    await sign.evaluate(() => { openSheet('home'); go('idle'); });       // the menu closed when its screen restarted
+    return until(/^\/idle\.mp4 moving/);
   });
   await step('sign: adding shows a code that opens the idle page, and Back returns', async () => {
     await sign.tap('[data-act="idlePhone"]'); await wait(200);
@@ -82,7 +148,8 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     return until(/^\/idle\.mp4 moving/);
   });
   let photoId;
-  await step('phone: a photo uploads, shows, and is picked', async () => {
+  await step('phone: a photo uploads, shows, and is picked, even with the idle screen off', async () => {
+    await phone.evaluate(() => setIdle({ idle_on: false })); await until(/^black$/);
     await phone.setInputFiles('#idleFile', PHOTO);
     const r = await until(/^\/media\/idle\/u\w+\.jpg loaded/);
     photoId = await picked(phone);
@@ -94,10 +161,17 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
     return await own() === 1 && await picked(phone) === photoId && await until(/^\/media\/idle\/u\w+\.jpg loaded/);
   });
   if (VIDEO !== '-') {
-    await step('phone: a video converts and plays', async () => {
+    await step('phone: a video converts and plays, even with Still on', async () => {
+      await phone.evaluate(() => setIdle({ idle_style: 'still' }));
       await phone.setInputFiles('#idleFile', VIDEO);
       const r = await until(/^\/media\/idle\/u\w+\.mp4 moving/, 60000);
       return r === true ? await own() === 2 : r;
+    });
+    await step('your own video holds still on Still, and moves again on Animated', async () => {
+      await phone.evaluate(() => setIdle({ idle_style: 'still' }));
+      const a = await until(/^\/media\/idle\/u\w+\.jpg loaded/), hint = await phone.textContent('#idleHint');
+      await phone.evaluate(() => setIdle({ idle_style: 'animated' }));
+      return a === true && /hold still/.test(hint) ? until(/^\/media\/idle\/u\w+\.mp4 moving/) : [a, hint];
     });
     await step('it loops', async () => {
       await sign.evaluate(() => { idleVid.currentTime = idleVid.duration - 0.3; }); await wait(1200);
@@ -108,8 +182,12 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
       if (!await sign.evaluate(() => vid.classList.contains('show') && !idleVid.classList.contains('show') && idleVid.paused)) return 'video not showing';
       await phone.tap('[data-idle="neon_p"]'); await wait(300);
       if (await sign.evaluate(() => idleImg.classList.contains('show'))) return 'idle screen showed over the video';
+      await phone.evaluate(() => setIdle({ idle_on: false })); await wait(300);
+      if (!await sign.evaluate(() => vid.classList.contains('show') && !vid.paused)) return 'turning it off stopped the video';
       await sign.evaluate(() => cmd('stop'));
-      return until(/neon_p\.jpg loaded/);
+      const off = await until(/^black$/);
+      await phone.evaluate(() => setIdle({ idle_on: true }));
+      return off === true ? until(/neon_p\.jpg loaded/) : off;
     });
   }
   await step('phone: deleting the one showing goes back to the formation', async () => {
@@ -136,7 +214,8 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   if (process.env.SHOTS) {
     await phone.reload(); await wait(800); await phone.screenshot({ path: process.env.SHOTS + '/phone.png', fullPage: true });
     await sign.tap('#tapzone'); await wait(700); await sign.evaluate(() => go('idle')); await wait(600); await sign.screenshot({ path: process.env.SHOTS + '/sign.png' });
-    await sign.evaluate(() => go('settings')); await wait(400); await sign.evaluate(() => document.querySelector('[data-part="idle"]').scrollIntoView({ block: 'center' })); await wait(300);
+    await sign.evaluate(() => go('settings')); await wait(400); await phone.evaluate(() => { go('settings'); document.querySelector('[data-part="idle"]').scrollIntoView({ block: 'center' }); }); await wait(300); await phone.screenshot({ path: process.env.SHOTS + '/phone-settings.png' });
+    await sign.evaluate(() => document.querySelector('[data-part="idle"]').scrollIntoView({ block: 'center' })); await wait(300);
     await sign.screenshot({ path: process.env.SHOTS + '/settings.png' });
   }
   await b.close();

@@ -131,7 +131,10 @@ Converting a 60 fps video takes about 2.5 times its length, once, after it downl
 
 ## Idle screens
 
-**Settings → Idle screen → Change** picks what shows when nothing is playing: the band formation (animated or still), four other built-in pictures, or your own.
+**Settings → Idle screen** sets what shows when nothing is playing:
+
+- **Animated, Still or Off.** Off is plain black, with the time if **Show the time** is on, and the **Match screen** lights rest in their own color. Animated is grayed out for a picture with no moving version.
+- **Choose picture** picks the band formation, four other built-in pictures, or your own. Picking or adding one turns the idle screen back on if it was off.
 
 - **Add your own** from a phone or computer: a JPEG, PNG or WebP photo up to 60 MB, or an MP4, MOV, WebM or MKV video up to 500 MB. The sign keeps 12.
 - **Photos** fill the screen if that hides no more than a quarter of them. Otherwise the whole photo shows over a dim, blurred copy.

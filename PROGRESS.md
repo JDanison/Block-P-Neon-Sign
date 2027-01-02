@@ -86,6 +86,7 @@ Step 2 of the plan for signs given as gifts. Tested on a computer and on the Pi,
 - Five built-in idle screens to pick from, on the sign or a phone
 - Upload your own photo or a video of up to 30 seconds from a phone or computer
 - Broken, huge or fake files are turned away, and the band formation always stays as the fallback
+- January 2, 2027: Animated, Still and Off sit right on the Settings page, and **Choose picture** replaces **Change**. Still works for your own videos too. Tested on a computer, not on the Pi yet
 
 ## Wi-Fi setup by phone (December 23, 2026)
 
