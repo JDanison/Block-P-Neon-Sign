@@ -20,7 +20,8 @@ DEFAULTS = {
         "ken_burns": True,            # slow pan and zoom on photos
         "show_titles": True,          # show the title for a few seconds when a video starts
         "idle_screen": "formation",   # an id from idle.py; if it's gone, the formation shows
-        "idle_style": "animated",     # animated | still, for the formation
+        "idle_on": True,              # off: plain black when nothing is playing
+        "idle_style": "animated",     # animated | still, for a picture that can move
         "idle_clock": False,          # small clock on the idle screen
     },
     # Which videos Shuffle picks from (also used by Shuffle at startup and by scheduled shuffles).
