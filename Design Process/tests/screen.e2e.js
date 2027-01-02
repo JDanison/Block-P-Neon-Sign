@@ -175,6 +175,13 @@ const errs = [], net = [];
     out('nothing is too wide', await wide());
     for (const width of [320, 360, 430]) { await p.setViewportSize({ width, height: 700 }); await p.waitForTimeout(80); if (!await wide()) out('fits ' + width, false); }
     await p.setViewportSize({ width: 390, height: 664 });
+    // The demo's dot: it must press where it stands, and never be seen crossing from a corner
+    const seen = f.evaluate(() => new Promise(r => { const o = [], t0 = performance.now(), e = $('#finger'); (function k() { const q = e.getBoundingClientRect(); o.push([e.className, q.x + q.width / 2, q.y + q.height / 2, +getComputedStyle(e).opacity]); performance.now() - t0 < 2600 ? setTimeout(k, 20) : r(o); })(); }));
+    await p.tap('[data-tour=networks]'); const path = await seen, first = path.find(d => d[3] > .02);
+    let lunge = 0, from = null; for (const d of path) { if (!/press/.test(d[0])) { from = d; continue; } if (from) lunge = Math.max(lunge, Math.hypot(d[1] - from[1], d[2] - from[2])); }
+    out('the dot presses where it stands', path.some(d => /press/.test(d[0])) && lunge < 4, lunge);
+    out('the dot appears beside its first tap', first && Math.hypot(first[1] - 640, first[2] - 330) < 130, first);
+    await settle(f, () => app.view === 'net'); await f.evaluate(() => closeSheet()); await p.waitForTimeout(900);
     await p.tap('#sc-full'); await p.waitForTimeout(400);
     const r = await p.locator('#sc-hold iframe').boundingBox();
     out('full screen turns sideways and fits', r.height > r.width && r.y >= 0 && r.y + r.height <= 664 && r.x >= 0 && r.x + r.width <= 391, JSON.stringify(r));

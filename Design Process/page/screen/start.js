@@ -69,7 +69,10 @@
     if (!shown(el)) throw new Error('not there: ' + sel);
     if (el.id !== 'tapzone') el.scrollIntoView({ block: 'nearest' });
     const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = el.id === 'tapzone' ? 330 : r.top + Math.min(r.height / 2, 90);
-    finger.style.transform = `translate(${x}px,${y}px)`; finger.classList.add('on');
+    if (!finger.classList.contains('on')) {                 // it appears beside the first thing it taps, not from a corner
+      finger.style.transition = 'none'; finger.style.translate = `${x + 70}px ${y + 90}px`; finger.offsetWidth; finger.style.transition = '';
+    }
+    finger.style.translate = `${x}px ${y}px`; finger.classList.add('on');
     await wait(520); if (run !== tour) throw 0;
     if (!el.isConnected) el = $(sel);                        // the page was drawn again meanwhile
     if (!el) throw new Error('gone: ' + sel);
