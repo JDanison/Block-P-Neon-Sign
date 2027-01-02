@@ -119,71 +119,92 @@ const SHOWS = (() => {
   // ---------- picture ----------
   // From the press box: the far side is smaller and higher up
   const project = (x, y) => { const z = 1 / (1 + y * .0135), k = 14.6 * z; return [W / 2 + (x - 50) * k, 690 - y * 15.2 * z, k]; };
-  let field = null;
+  let field = null, lens = null;
+  const paper = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   function drawField() {
-    field = document.createElement('canvas'); field.width = W; field.height = H;
-    const g = field.getContext('2d'), r = rng(7);
-    g.fillStyle = '#07080d'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) {                         // the crowd
-      const y = r() * 205, c = r();
-      g.fillStyle = c < .25 ? '#5d4c22' : c < .5 ? '#3b3b46' : c < .6 ? '#7c7466' : '#1b1c25';
-      g.globalAlpha = .35 + .5 * y / 205; g.fillRect(r() * W, y, 3, 4);
+    let g; const r = rng(7); [field, g] = paper(W, H);
+    const sky = g.createLinearGradient(0, 0, 0, 215); sky.addColorStop(0, '#05060b'); sky.addColorStop(1, '#10131d');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 5200; i++) {                         // the crowd, tier by tier, with a phone light here and there
+      const y = 26 + r() * 172, c = r(), lit = c > .985;
+      g.fillStyle = lit ? '#fff4d8' : c < .22 ? '#8a7344' : c < .5 ? '#3d4150' : c < .58 ? '#8d8a86' : '#1d212d';
+      g.globalAlpha = lit ? .9 : (.16 + .42 * y / 200) * (Math.floor(y / 29) % 2 ? 1 : .72); g.beginPath(); g.arc(r() * W, y, lit ? 1.3 : 1.2 + y / 190, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
     const quad = (x0, y0, x1, y1, fill) => {
       g.beginPath(); [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => { const p = project(x, y); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); });
       g.closePath(); g.fillStyle = fill; g.fill();
     };
-    quad(-40, -6, 140, 62, '#123017');
-    for (let i = -10; i < 110; i += 10) quad(i, 0, i + 10, 53.3, i < 0 || i >= 100 ? '#2b2414' : i / 10 % 2 ? '#1c4a24' : '#20552a');
-    for (let i = 0; i <= 100; i += 5) quad(i - .12, 0, i + .12, 53.3, 'rgba(235,240,235,.55)');
-    quad(-10, -.5, 110, 0, '#cfd6cf'); quad(-10, 53.3, 110, 53.9, '#aab0aa');
-    for (let i = 1; i < 100; i++) { quad(i - .1, 20, i + .1, 21, 'rgba(235,240,235,.4)'); quad(i - .1, 32.5, i + .1, 33.5, 'rgba(235,240,235,.4)'); }
-    g.textAlign = 'center'; g.fillStyle = 'rgba(235,240,235,.6)';
+    quad(-60, -6, 160, 62, '#0c1d14');
+    for (let i = -10; i < 110; i += 5) quad(i, 0, i + 5.05, 53.3, i < 0 || i >= 100 ? '#1d1a12' : i / 5 % 2 ? '#123322' : '#163b28');
+    for (let i = 0; i <= 100; i += 5) quad(i - .09, 0, i + .09, 53.3, `rgba(226,234,228,${i % 10 ? .24 : .42})`);
+    quad(-10, -.4, 110, 0, '#aab3ac'); quad(-10, 53.3, 110, 53.8, '#8d958f');
+    for (let i = 1; i < 100; i++) { quad(i - .08, 20, i + .08, 20.8, 'rgba(226,234,228,.28)'); quad(i - .08, 32.5, i + .08, 33.3, 'rgba(226,234,228,.28)'); }
+    g.textAlign = 'center'; g.fillStyle = 'rgba(226,234,228,.34)';
     for (let i = 10; i < 100; i += 10) for (const y of [7, 44]) {
-      const p = project(i, y); g.font = `800 ${p[2] * 2.9}px Inter, sans-serif`; g.fillText(String(50 - Math.abs(50 - i)), p[0], p[1]);
+      const p = project(i, y); g.font = `700 ${p[2] * 2.5}px Inter, sans-serif`; g.fillText(String(50 - Math.abs(50 - i)), p[0], p[1]);
     }
+    // The floodlights: a pool of light on the middle of the field, and the glare of each bank of lamps
+    const glow = (x, y, w, h, c) => { g.save(); g.translate(x, y); g.scale(w, h); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, `rgba(${c},1)`); f.addColorStop(.35, `rgba(${c},.36)`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore(); };
+    g.globalCompositeOperation = 'screen';
+    g.globalAlpha = .2; glow(W / 2, 440, 760, 330, '214,232,214');
+    for (const x of [150, 430, 850, 1130]) {
+      g.globalAlpha = .34; glow(x, 30, 210, 120, '196,214,255');
+      g.globalAlpha = .95; for (let i = 0; i < 7; i++) glow(x - 39 + i * 13, 26, 9, 9, '250,250,255');
+    }
+    // What the lens does: darker towards the corners
+    [lens, g] = paper(W / 4, H / 4);
+    const v = g.createRadialGradient(W / 8, H / 7, H / 11, W / 8, H / 7, W / 6.4); v.addColorStop(0, 'rgba(2,3,8,0)'); v.addColorStop(1, 'rgba(2,3,8,.74)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
+  // One marcher, drawn large and shrunk: black uniform, gold sash and cuffs, white plume, a horn that catches the light
   const person = (() => {
-    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 24; c.height = 48;
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(12, 45, 10, 3, 0, 0, 7); g.fill();
-    g.fillStyle = '#0c0c0f'; g.fillRect(7, 28, 4, 17); g.fillRect(13, 28, 4, 17); g.fillRect(5, 14, 14, 16);
-    g.fillStyle = '#e8be5f'; g.beginPath(); g.moveTo(5, 14); g.lineTo(9, 14); g.lineTo(19, 27); g.lineTo(19, 30); g.lineTo(16, 30); g.fill();
-    g.fillStyle = '#d9a37a'; g.fillRect(9, 9, 6, 5);
-    g.fillStyle = '#111'; g.fillRect(8, 4, 8, 6); g.fillStyle = '#fff'; g.fillRect(10, 0, 4, 5);
-    g.fillStyle = '#f4d98a'; g.fillRect(1, 17, 5, 5);
+    const [big, g] = paper(96, 192), part = (c, ...p) => { g.fillStyle = c; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+    const pill = (c, x, y, w, h, r) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.fill(); };
+    const ground = g.createRadialGradient(0, 0, 0, 0, 0, 1); ground.addColorStop(0, 'rgba(0,0,0,.6)'); ground.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save(); g.translate(50, 180); g.scale(44, 11); g.fillStyle = ground; g.fillRect(-1, -1, 2, 2); g.restore();
+    pill('#08080b', 31, 104, 15, 76, 5); pill('#08080b', 50, 104, 15, 76, 5); pill('#e9e6df', 30, 172, 17, 9, 4); pill('#e9e6df', 49, 172, 17, 9, 4);
+    pill('#15151b', 25, 52, 46, 66, 13); pill('#3a3a46', 27, 53, 42, 9, 4.5); pill('#101016', 17, 58, 13, 42, 6); pill('#101016', 66, 58, 13, 42, 6);
+    part('#d6b264', 29, 58, 41, 54, 69, 104, 69, 116, 60, 116);
+    pill('#d6b264', 17, 90, 13, 8, 3); pill('#d6b264', 66, 90, 13, 8, 3);
+    pill('#c99873', 37, 32, 22, 20, 9); pill('#0b0b0f', 34, 14, 28, 23, 5); pill('#d6b264', 34, 30, 28, 4, 2); pill('#f6f4ee', 43, 0, 10, 20, 5);
+    const horn = g.createLinearGradient(0, 62, 0, 84); horn.addColorStop(0, '#fff0bf'); horn.addColorStop(1, '#a87c2c'); pill(horn, 6, 64, 30, 15, 7);
+    const [c, q] = paper(48, 96); q.imageSmoothingQuality = 'high'; q.drawImage(big, 0, 0, 48, 96);
     return c;
   })();
   const spots = new Map();
   function spot(hue) {                                       // one coloured spotlight pool, kept
     if (!spots.has(hue)) {
-      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128;
-      const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      f.addColorStop(0, `hsla(${hue},100%,60%,1)`); f.addColorStop(.5, `hsla(${hue},100%,52%,.55)`); f.addColorStop(1, `hsla(${hue},95%,50%,0)`);
+      const [c, g] = paper(128, 128), f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      for (const [at, a] of [[0, 1], [.25, .8], [.5, .42], [.75, .12], [1, 0]]) f.addColorStop(at, `hsla(${hue},92%,55%,${a})`);
       g.fillStyle = f; g.fillRect(0, 0, 128, 128); spots.set(hue, c);
     }
     return spots.get(hue);
   }
-  function draw(g, show, t, w = W, h = H, near = 1) {
+  const moment = (show, t) => { const stops = plan(show), k = Math.max(0, Math.min(stops.length - 2, Math.floor(t / STEP))); return [stops, k, ease(Math.min(1, Math.max(0, (t - k * STEP - HOLD) / MOVE)))]; };
+  // The field and its lights, without the band
+  function scene(g, show, t, w, h, near) {
     if (!field) drawField();
-    const stops = plan(show), k = Math.min(stops.length - 2, Math.floor(t / STEP)), in_ = t - k * STEP;
-    const go = ease(Math.min(1, Math.max(0, (in_ - HOLD) / MOVE))), a = stops[Math.max(0, k)], b = stops[k + 1];
-    const zoom = near * (1.04 + .05 * Math.sin(t / 9)), pan = 26 * Math.sin(t / 13);
-    g.save();
+    const [, k, go] = moment(show, t), zoom = near * (1.04 + .05 * Math.sin(t / 9)), pan = 26 * Math.sin(t / 13);
     g.scale(w / W, h / H);
     g.translate(W / 2 + pan, H * .56); g.scale(zoom, zoom); g.translate(-W / 2, -H * .56);
     g.drawImage(field, 0, 0);
     // Spotlights: each move brings the next colour, and they sweep along the sides
     g.globalCompositeOperation = 'screen';
-    const hue = show.hues[Math.max(0, k) % show.hues.length], next = show.hues[(k + 1) % show.hues.length];
-    const beat = .75 + .25 * Math.exp(-(t * BPM / 60 % 1) * 4);
-    for (const [hu, al] of [[hue, 1 - go], [next, go]]) {
+    const beat = .8 + .2 * Math.exp(-(t * BPM / 60 % 1) * 4);
+    const hue = i => spot(show.hues[i % show.hues.length]);
+    for (const [i, al] of [[k, 1 - go], [k + 1, go]]) {
       if (al < .01) continue;
-      g.globalAlpha = al * beat; const s = spot(hu);
-      g.drawImage(s, -420 + 120 * Math.sin(t / 2.3), 60, 800, 800); g.drawImage(s, 900 + 120 * Math.cos(t / 2.7), 60, 800, 800);
-      g.globalAlpha = al * .8; g.drawImage(s, 200, -260, 880, 460);
+      const side = hue(i), ends = hue(i + 1);                // one colour from the sides, another from behind and in front
+      g.globalAlpha = al * beat; g.drawImage(side, -430 + 90 * Math.sin(t / 2.3), 0, 900, 900); g.drawImage(side, 810 + 90 * Math.cos(t / 2.7), 0, 900, 900);
+      g.globalAlpha = al * .85; g.drawImage(ends, 40, -250, 1200, 480); g.drawImage(ends, 40, 480, 1200, 480);
     }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  function draw(g, show, t, w = W, h = H, near = 1) {
+    const [stops, k, go] = moment(show, t), a = stops[k], b = stops[k + 1];
+    g.save();
+    scene(g, show, t, w, h, near);
     const ppl = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * go, p[1] + (b[i][1] - p[1]) * go]).sort((p, q) => q[1] - p[1]);
     const moving = go > 0 && go < 1, step = t * BPM / 60 * Math.PI;
     ppl.forEach(([x, y], i) => {
@@ -191,7 +212,10 @@ const SHOWS = (() => {
       g.drawImage(person, px - s * .5, py - s * 1.95 - (moving ? Math.abs(Math.sin(step + (i & 1) * .2)) * z * .22 : 0), s, s * 2);
     });
     g.restore();
+    g.drawImage(lens, 0, 0, w, h);
   }
+  // A glance at the picture, for the lights: reading the large one back from the graphics chip would make it stutter
+  function glance(g, show, t, w, h) { g.save(); scene(g, show, t, w, h, 1); g.restore(); }
 
   // ---------- drums ----------
   // What's hit when, as [seconds, drum, how hard]. The lights and the sound are both made from this.
@@ -220,7 +244,7 @@ const SHOWS = (() => {
     }
     return maps.get(show.id);
   }
-  return { LIST, W, H, draw, drums, soundMap, byId: id => LIST.find(s => s.id === id) };
+  return { LIST, W, H, draw, glance, drums, soundMap, byId: id => LIST.find(s => s.id === id) };
 })();
 
 // Turns a <canvas> into something the app can use as its <video>

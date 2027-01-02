@@ -33,10 +33,13 @@
       rotation: s.settings.screen.rotation, playing: SIGN.item()?.kind === 'video' };
     if (JSON.stringify(info) !== told) { told = JSON.stringify(info); tell('info', { info }); }
   };
-  let frames = 0;
-  SIGN.onframe = f => {
-    const grid = frames++ % 3 ? null : SIGN.power === 'on' && !SIGN.state().sleeping ? SIGN.picture()?.grid : new Uint8Array(FACTS.lights.cols * FACTS.lights.rows * 3);
-    tell('lights', { frame: f, grid });
+  let frames = 0, sent = '', sentGrid = null;
+  const night = new Uint8Array(FACTS.lights.cols * FACTS.lights.rows * 3);
+  SIGN.onframe = f => {                                      // only what changed: steady lights cost nothing
+    const grid = frames++ % 6 ? sentGrid : SIGN.power === 'on' && !SIGN.state().sleeping ? SIGN.picture()?.grid || sentGrid : night, now = f.join();
+    if (now === sent && grid === sentGrid) return;
+    tell('lights', { frame: now === sent ? null : f, grid: grid === sentGrid ? null : grid });
+    sent = now; sentGrid = grid;
   };
   // Drum hits, a quarter of a second ahead so they land on time
   let list = [], next = 0, upTo = -1;
@@ -66,17 +69,17 @@
     if (el.id !== 'tapzone') el.scrollIntoView({ block: 'nearest' });
     const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = el.id === 'tapzone' ? 330 : r.top + Math.min(r.height / 2, 90);
     finger.style.transform = `translate(${x}px,${y}px)`; finger.classList.add('on');
-    await wait(750); if (run !== tour) throw 0;
+    await wait(520); if (run !== tour) throw 0;
     if (!el.isConnected) el = $(sel);                        // the page was drawn again meanwhile
     if (!el) throw new Error('gone: ' + sel);
     finger.classList.add('press');
     const at = { bubbles: true, clientX: x, clientY: y, pointerId: 99, isPrimary: true };
     el.dispatchEvent(new PointerEvent('pointerdown', at));
-    await wait(160);
+    await wait(110);
     el.dispatchEvent(new PointerEvent('pointerup', at)); finger.classList.remove('press');
     if (run !== tour) throw 0;
     el.click();
-    await wait(700); if (run !== tour) throw 0;
+    await wait(520); if (run !== tour) throw 0;
   }
   const act = a => `[data-act="${a}"]`, OPEN = '#tapzone', show = ['.cc ' + act('videos'), '[data-play]'];
   const follow = mode => async t => {

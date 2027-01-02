@@ -121,24 +121,41 @@ dt{color:var(--gold)} dd{margin:0}
 .tick{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 
 /* The Screen page: the sign's app in a drawing of the sign (screen.js). */
-#screen{height:100%;display:grid;grid-template:minmax(0,1fr)/360px minmax(0,1fr);background:#0b0a09}
-#sc-stage{grid-area:1/2;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 42%,#1d1a17,#0b0a09 75%)}
-#sc-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#sc-glow{filter:blur(26px) brightness(1.15);opacity:.85}
-#sc-hold iframe{position:absolute;left:0;top:0;width:1280px;height:800px;border:0;transform-origin:0 0;background:#000}
-#sc-note{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;font-size:20px;background:#000c}
+#screen{--side:clamp(200px,18vw,290px);position:relative;height:100%;overflow:hidden;background:#09090a}
+#sc-stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(75% 70% at 50% 42%,#1b1a1b,#09090a)}
+#sc-slot{position:absolute;inset:26px var(--side) 88px;pointer-events:none}
+#sc-stage canvas{position:absolute;pointer-events:none} #sc-world,#sc-hold{position:absolute;left:0;top:0;transform-origin:0 0}
+#sc-world{pointer-events:none} #sc-halo{opacity:.5}
+#sc-hold{width:1280px;height:800px;background:#000;border-radius:8px}
+#sc-hold::before{content:"";position:absolute;inset:-26px;border-radius:32px;background:linear-gradient(160deg,#171617,#050505 40%);box-shadow:0 0 0 1.5px #ffffff26,0 50px 110px -20px #000}
+#sc-hold iframe{position:absolute;inset:0;width:1280px;height:800px;border:0;border-radius:8px;background:#000;opacity:0;transition:opacity .7s}
+#screen.live #sc-hold iframe{opacity:1}
+#sc-hold i{position:absolute;inset:0;pointer-events:none;border-radius:8px} #sc-dim{background:#000;opacity:0} #sc-glass{background:linear-gradient(118deg,#ffffff12,#ffffff05 26%,#fff0 26.2%)}
+#screen[data-view=near] #sc-world,#screen[data-view=far] #sc-halo{opacity:0;visibility:hidden} #screen[data-view=far] #sc-hold::before,#screen.full #sc-hold::before,#screen.full #sc-glass{opacity:0}
+#screen.glide :is(#sc-world,#sc-hold){transition:transform .75s cubic-bezier(.32,.72,.16,1),opacity .4s,visibility .4s} #screen.glide #sc-halo{transition:opacity .5s,visibility .5s} #screen.glide #sc-hold::before{transition:opacity .35s}
+#sc-note{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;font-size:18px;color:#ffffffb3}
+#sc-note button{pointer-events:auto}
+#screen button{font-family:var(--body);border-radius:999px} #screen :is(#sc-bar,#sc-note,#sc-exit) button,#sc-exit{background:#ffffff12;border:0;color:#fffc}
+#sc-bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:#1a191bf2;box-shadow:0 0 0 1px #ffffff14,0 14px 40px #0009;z-index:1}
+#screen #sc-bar button{min-height:40px;padding:0 15px;gap:8px;font-size:15px;color:#ffffffa6;background:none;transition:color .2s,background .2s} #screen #sc-bar button:hover{color:#fff;background:#ffffff0f}
+#screen #sc-bar .seg{background:#ffffff0d;border:0;border-radius:999px} #screen #sc-bar .seg button[aria-pressed=true]{background:#f3efe8;color:#141314} #screen #sc-bar #sc-sound[aria-pressed=true]{color:var(--gold)}
+#sc-bar svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round} #sc-sound[aria-pressed=false] svg{opacity:.55}
+#sc-side{position:absolute;left:0;top:0;bottom:0;width:var(--side);overflow-y:auto;display:flex;flex-direction:column;padding:24px 20px 24px max(26px,var(--l))} #sc-side::before,#sc-side::after{content:"";flex:1}
+#sc-side h1{font:600 27px/1.15 var(--body);letter-spacing:-.01em;text-transform:none;color:#fff;margin-bottom:10px} #sc-side p{color:#ffffff99;font-size:15px;line-height:1.45}
+#sc-tours{display:grid;margin:14px 0 18px} #screen #sc-tours button{position:relative;justify-content:flex-start;white-space:normal;text-align:left;min-height:40px;margin-left:-12px;padding:6px 12px 6px 28px;border:0;background:none;color:#ffffffc7;font-size:16px;font-weight:400;transition:color .2s,background .2s}
+#sc-tours button::before{content:"";position:absolute;left:12px;width:6px;height:6px;border-radius:50%;background:#ffffff40;transition:background .2s}
+#screen #sc-tours button:hover{color:#fff;background:#ffffff0d} #screen #sc-tours button[aria-pressed=true]{color:var(--gold);font-weight:600} #sc-tours button[aria-pressed=true]::before{background:var(--bright);animation:sc-on 1.1s ease-in-out infinite alternate}
+@keyframes sc-on{to{opacity:.3}}
+#screen #sc-side .fine{font-size:13px;color:#ffffff80}
+#screen #sc-live{position:absolute;right:0;top:50%;width:var(--side);transform:translateY(calc(-50% - 31px));display:grid;justify-items:center;gap:10px;padding:16px 20px;border:0;border-radius:20px;background:none;color:#ffffff8c;font-size:14px;font-weight:400} #screen #sc-live:hover{color:#fff}
+#sc-mini{width:min(150px,76%);aspect-ratio:331/393} #screen[data-view=far] #sc-live{visibility:hidden}
 #sc-exit{display:none}
-#sc-panel{grid-area:1/1;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:24px 20px 24px max(24px,var(--l));display:flex;flex-direction:column;gap:18px}
-.sc-head{display:grid;gap:10px} .sc-head h1{font-size:44px}
-.sc-views{display:flex;flex-wrap:wrap;gap:8px} .sc-views .seg{flex:1 0 100%} .sc-views .seg button,.sc-views>button{flex:1}
-#sc-mini{width:100%;height:240px;flex:none;background:#0b0a09;border-radius:6px}
-#screen[data-view=far] #sc-mini{display:none}
-.sc-tours{display:grid;gap:10px} .sc-tours h2{font-size:26px} .sc-tours div{display:grid;gap:6px} .sc-tours button{justify-content:flex-start;min-height:42px}
-#sc-panel .note button{min-height:34px;padding:0 10px;margin-left:4px}
 #screen.full{position:fixed;inset:0;z-index:20;display:block;background:#000;height:auto}
-#screen.full #sc-panel{display:none} #screen.full #sc-stage{position:absolute;height:auto;background:#000;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#screen.full :is(#sc-side,#sc-bar,#sc-live,#sc-world,#sc-halo){display:none} #screen.full #sc-stage{position:absolute;height:auto;background:#000;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)} #screen.full #sc-slot{inset:0}
 #screen.full #sc-exit{display:inline-flex;position:absolute;left:50%;bottom:5px;transform:translateX(-50%);min-height:42px;z-index:2;white-space:pre}
 #screen.full.beside #sc-exit{left:auto;right:4px;bottom:50%;transform:translateY(50%);padding:0 8px;min-width:54px} #screen.full.beside #sc-exit span{display:none}
+@media(max-width:1180px){#sc-bar>button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(prefers-reduced-motion:reduce){#sc-tours button::before{animation:none!important}}
 
 /* The reading pages. */
 .doc{max-width:1160px;margin:0 auto;padding:36px var(--r) 72px var(--l);display:grid;gap:18px}
@@ -194,8 +211,11 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
   #studio[data-mode=sign]{height:auto;min-height:100%;grid-template:min(56dvh,520px) auto auto/minmax(0,1fr)}
   #studio[data-mode=sign] #stage{grid-column:1} #dock{grid-area:2/1;padding:12px var(--r) 4px var(--l)} #studio[data-mode=sign] #panel{grid-area:3/1;align-self:start}
   #pane-sign{padding:14px var(--r) 28px var(--l)} #pane-sign h1{font-size:44px} #dock .seg button{padding:0 9px;font-size:14px}
-  #screen{display:block;overflow-y:auto} #sc-stage{height:min(66vw + 24px,46dvh);position:sticky;top:0;z-index:2} #sc-panel{border:0;border-top:1px solid var(--line);overflow:visible;padding:16px var(--r) 28px var(--l)}
-  #screen[data-view=far] #sc-stage{height:52dvh} .sc-head h1{font-size:34px} .sc-tours div{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))} .sc-tours button{white-space:normal;text-align:left;min-height:46px}
+  #screen{overflow-y:auto} #sc-stage{position:sticky;top:0;inset-inline:auto;height:calc(62.5vw + 26px);z-index:2} #screen[data-view=far] #sc-stage{height:54dvh} #sc-slot{inset:14px 12px} #sc-stage::after{content:"";position:absolute;inset:auto 0 0;height:22px;background:linear-gradient(#09090a00,#09090a);pointer-events:none}
+  #screen.full #sc-stage::after{display:none}
+  #sc-bar{position:relative;left:auto;bottom:auto;transform:none;width:max-content;max-width:calc(100% - 16px);margin:10px auto 0} #screen #sc-bar button{min-height:44px;padding:0 14px} #screen #sc-bar>button{min-width:44px;padding:0 11px}
+  #sc-side{position:static;width:auto;overflow:visible;padding:20px var(--r) 0 var(--l)} #sc-side::before,#sc-side::after{display:none} #sc-tours{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));column-gap:20px} #screen #sc-tours button{min-height:46px}
+  #screen #sc-live{position:static;width:100%;transform:none;padding:16px 16px 28px} #screen[data-view=far] #sc-live{display:none}
 }
 /* A phone on its side: the panel beside the model, with slimmer bars. */
 @media(min-width:481px) and (max-height:500px){
@@ -203,7 +223,8 @@ details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px} summar
   #facts,#pane-sign>p:not(.go){display:none} #pane-sign{padding-bottom:24px} #pane-sign h1{font-size:44px}
   #dock{gap:6px;padding:0 62px 10px 8px} #dock .seg button{min-height:36px;padding:0 9px;font-size:14px} #dock #lights button{gap:4px}
   #zoom{padding-right:env(safe-area-inset-right,0px)} #studio[data-mode=sign] #zoom{grid-auto-flow:row}
-  #screen{grid-template-columns:clamp(230px,33%,300px) minmax(0,1fr)} #sc-panel{padding:14px 12px 20px var(--l)} .sc-head h1{font-size:32px} #sc-mini{height:170px}
+  #sc-slot{inset:10px max(12px,env(safe-area-inset-right,0px)) 58px calc(250px + env(safe-area-inset-left,0px))} #screen #sc-live{display:none} #sc-side{width:calc(244px + env(safe-area-inset-left,0px));padding:14px 8px 14px var(--l)} #sc-side h1{font-size:22px}
+  #sc-bar{left:calc(50% + 119px);bottom:6px;padding:3px} #screen #sc-bar button{min-height:38px;padding:0 11px;font-size:14px}
   #stepper{padding-block:6px} .doc{padding-top:20px}
 }
 @media(max-width:600px){

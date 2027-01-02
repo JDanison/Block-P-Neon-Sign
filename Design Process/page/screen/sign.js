@@ -43,6 +43,9 @@ const SIGN = (() => {
   function shrink(src, w, h) {
     const k = Math.max(small.width / w, small.height / h);
     sg.drawImage(src, (small.width - w * k) / 2, (small.height - h * k) / 2, w * k, h * k);
+    return average();
+  }
+  function average() {
     const d = sg.getImageData(0, 0, small.width, small.height).data, C = F.lights.cols, sum = new Float32Array(C * F.lights.rows * 3);
     for (let y = 0, i = 0; y < small.height; y++) for (let x = 0; x < small.width; x++, i += 4) {
       const z = 3 * ((y >> 3) * C + (x >> 3));
@@ -69,7 +72,7 @@ const SIGN = (() => {
     const it = item();
     if (it?.kind !== 'video') return still(it ? it.url : (idle.find(s => s.id === settings.playback.idle_screen) || idle[0]).image);
     if (!vid.show) return null;
-    if (!pic || Math.abs(vid.currentTime - picAt) >= .1) { picAt = vid.currentTime; pic = shrink(vid, SHOWS.W, SHOWS.H); }
+    if (!pic || Math.abs(vid.currentTime - picAt) >= .1) { picAt = vid.currentTime; const w = small.height * SHOWS.W / SHOWS.H; sg.save(); sg.translate((small.width - w) / 2, 0); SHOWS.glance(sg, vid.show, picAt, w, small.height); sg.restore(); pic = average(); }
     return pic;
   }
   const lights = new SimLights({

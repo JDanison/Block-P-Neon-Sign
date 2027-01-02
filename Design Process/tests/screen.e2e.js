@@ -100,11 +100,32 @@ const errs = [], net = [];
     const until = async (ok) => { let v; for (let i = 0; i < 40; i++) { v = await px(); if (ok(v)) break; await p.waitForTimeout(100); } return v; };
     const before = await until(v => v[0] > 500 && v[1] < 50); await f.evaluate(() => cmd('lights', { color: '#2a7bff' })); const after = await until(v => v[0] < 50 && v[1] > 500);
     out('the drawn lights follow the app', before[0] > 500 && before[1] < 50 && after[0] < 50 && after[1] > 500, JSON.stringify([before, after]));
+    // Steady lights must cost nothing, and a light must never be drawn twice in one frame
+    const draws = ms => p.evaluate(async ms => { const P = CanvasRenderingContext2D.prototype, was = P.clearRect; let n = 0, f = 0, go = true; P.clearRect = function (...a) { n++; return was.apply(this, a); }; requestAnimationFrame(function k() { f++; if (go) requestAnimationFrame(k); }); await new Promise(r => setTimeout(r, ms)); go = false; P.clearRect = was; return [n, f]; }, ms);
+    await p.waitForTimeout(900); const calm = await draws(700); out('steady lights are not redrawn', calm[0] <= 2, calm);
+    await f.evaluate(() => cmd('lights', { mode: 'rainbow' })); await p.waitForTimeout(200); const busy = await draws(700); out('moving lights are, at most 30 times a second', busy[0] > 2 && busy[0] <= 2 * 24, busy);
+    await f.evaluate(() => cmd('lights', { mode: 'solid' }));
+    await p.click('.seg [data-sc-view=near]'); await p.waitForTimeout(900);
+    for (const [width, height] of [[1920, 950], [1536, 730], [1280, 600], [1024, 768], [900, 1000], [830, 560], [700, 900], [844, 390], [667, 330]]) {
+      await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+      const bad = await p.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, scr = box('#sc-hold iframe');
+        return [...['#sc-side', '#sc-bar', '#sc-live'].filter(s => getComputedStyle(document.querySelector(s)).display !== 'none' && hit(scr, box(s))), ...(scr.left < 0 || scr.right > innerWidth ? ['screen cut off'] : []), ...(scr.width < 290 ? ['too small ' + scr.width] : []), ...(document.documentElement.scrollWidth > innerWidth ? ['too wide'] : []), ...(hit(box('#sc-side'), box('#sc-bar')) ? ['bar on the text'] : [])].join();
+      });
+      if (bad) out(`laid out at ${width} x ${height}`, false, bad);
+    }
+    await p.setViewportSize({ width: 1280, height: 760 }); await p.waitForTimeout(150);
+    await p.click('#sc-live'); await p.waitForTimeout(900); out('the small sign opens the whole one', await p.evaluate(() => document.querySelector('#screen').dataset.view === 'far' && getComputedStyle(document.querySelector('#sc-world')).opacity === '1' && getComputedStyle(document.querySelector('#sc-live')).visibility === 'hidden'));
+    for (let i = 0; i < 25; i++) await p.evaluate(i => document.querySelector(['.seg [data-sc-view=near]', '.seg [data-sc-view=far]', '#sc-full', '#sc-exit'][i * 7 % 4]).click(), i);
+    await p.evaluate(() => { document.querySelector('#sc-exit').click(); document.querySelector('.seg [data-sc-view=far]').click(); }); await p.waitForTimeout(900);
+    const want = await f.evaluate(() => { const s = FACTS.layout.screen; return [s[0] + s[2] / 2, s[1] + s[3] / 2]; });
+    const seat = await p.evaluate(want => { const a = document.querySelector('#sc-hold iframe').getBoundingClientRect(), b = document.querySelector('#sc-body').getBoundingClientRect(); return [(a.left + a.width / 2 - b.left) / b.width, (a.top + a.height / 2 - b.top) / b.height].map((v, i) => Math.abs(v - want[i])); }, want);
+    out('the screen sits in its opening after frantic clicking', seat.every(v => v < .004), seat);
     await p.evaluate(() => { for (const d of [null, 5, { blockP: 'info' }, { blockP: 'drums' }, { blockP: 'lights', frame: 'x' }]) window.postMessage(d, '*'); });
     await p.click('[data-tour=night]'); out('the night tour sleeps', await settle(f, () => app.state.sleeping));
     await p.click('[data-tour=sound]'); await p.click('#sc-sound');
     out('a second tour takes over from it', await settle(f, () => S().lights.mode === 'sound' && !app.state.sleeping) || await settle(f, () => S().lights.mode === 'sound'));
-    out('the sound button is on', await p.evaluate(() => document.querySelector('#sc-sound').textContent === 'Sound on'));
+    out('the sound button is on', await p.evaluate(() => document.querySelector('#sc-sound').textContent.trim() === 'Sound on'));
     await p.click('nav a[href="#print"]'); await p.waitForTimeout(200); const t1 = await f.evaluate(() => vid.currentTime); await p.waitForTimeout(400);
     out('another page holds the show', t1 > 0 && t1 === await f.evaluate(() => vid.currentTime) && await p.evaluate(() => document.querySelector('#screen').hidden && !document.querySelector('#print').hidden));
     await p.click('nav a[href="#screen"]'); out('coming back carries on', await settle(f, t => vid.currentTime > t, t1));
