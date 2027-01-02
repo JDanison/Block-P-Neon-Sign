@@ -325,7 +325,10 @@ input[type=text], input[type=url], input[type=number] { width: 100%; padding: 14
 .ok { color: #34c759; }
 .wrow { padding: 0 10px 0 0; gap: 4px; flex-wrap: nowrap; }
 .wrow .net { flex: 1; min-width: 0; min-height: 64px; padding: 10px 6px 10px 20px; display: flex; align-items: center; gap: 14px; }
-.item.net:active, .wrow .net:active { background: var(--tile); }
+/* A pressed row lights up across its whole width at once, then fades out, as on a phone */
+.item.net, .wrow { transition: background .35s ease-out; }
+.item.net:active, .wrow:has(:active) { background: var(--tile-hi); transition-duration: 0s; }
+.wrow .info:active { transform: none; }
 .wrow.away .name, .wrow.away .bars { opacity: .55; }
 .wrow .info { background: none; color: var(--gold-hi); flex: none; }
 .whead { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 10px; min-height: 42px; }
@@ -2704,7 +2707,7 @@ function updateSettings() {
     if (b.dataset.idlemode === 'animated') b.disabled = !moves;
   });
   const note = $('#idleNote');
-  if (note) note.textContent = mode === 'off' ? 'The screen stays black' : !moves ? 'This picture has no moving version'
+  if (note) note.textContent = mode === 'off' ? (S().playback.idle_clock ? 'A black screen with the time' : 'The screen stays black') : !moves ? 'This picture has no moving version'
     : mode === 'animated' ? 'The picture moves' : 'The picture holds still';
   $('#hsBright')?._set?.(S().display.brightness);
   $$('[data-part]').forEach(g => {
@@ -2953,8 +2956,10 @@ async function loadWifi(quick = false) {
 let wifiShown = '', wifiTouch = false;
 sheet.addEventListener('pointerdown', () => { wifiTouch = true; });
 for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { wifiTouch = false; setTimeout(wifiChanged, 50); });
+let wifiHeld = 0;
+function holdWifi(ms) { wifiHeld = performance.now() + ms; setTimeout(wifiChanged, ms + 20); }     // lets an animation finish
 function wifiChanged() {
-  if (wifiTouch) return;
+  if (wifiTouch || performance.now() < wifiHeld) return;
   if (app.view === 'net' && app.wifiData && !wifiNet(app.net)) return go('wifi');      // forgotten, or out of range
   if (app.view === 'wifi' && wifiView() !== wifiShown || app.view === 'net' && netView() !== wifiShown) render();
 }
@@ -3344,7 +3349,15 @@ function bind() {
       case 'netJoin': return startJoin(wifiNet(app.net));
       case 'netPassword': return startJoin(wifiNet(app.net), true);
       case 'netForget': return forgetNet();
-      case 'netDefault': return cmd('wifi_default', { ssid: app.net, on: !wifiNet(app.net)?.isDefault });
+      case 'netDefault': {
+        const on = !wifiNet(app.net)?.isDefault;
+        if (SCREEN) {                                 // slides at once; from a phone, the sign is asked first
+          t.classList.toggle('on', on);
+          app.wifiData.saved.forEach(s => { s.default = s.ssid === app.net ? on : s.default && !on; });
+          holdWifi(300);
+        }
+        return cmd('wifi_default', { ssid: app.net, on });
+      }
       case 'wifiOther': return startJoin(null);
       case 'wifiPhone': closeSheet(); return cmd('wifi_setup', { on: true });
       case 'wifiJoin': return joinWifi();
