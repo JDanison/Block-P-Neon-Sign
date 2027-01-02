@@ -32,8 +32,12 @@ const INFO={
   'Pi connectors':['E9','Raspberry Pi ports','USB, network, HDMI and power ports, and the pins that send the LED signal.'],
   'Cable plugs':['E11','Raspberry Pi plugs','The ends of the USB, HDMI and power cables.'],
   'Converter':['E12','12V to 5V converter','Turns the 12V from the wall into the 5V that everything inside uses.'],
-  'Converter leads':['E12','Converter wires','Left to right with the wires pointing down: red is 12V in, black is ground in, black is ground out, yellow is 5V out. Check the tags before you connect them.'],
-  'Converter zip tie':['H1','Converter zip tie','Holds the converter down. It runs under the converter in a groove, through a printed bridge at each end, and over the middle. Use one tie 10 in or longer, or join two or three small ones.'],
+  'Converter wire 12V':['E12','Converter wire, 12V in','The red wire takes 12V from the DC jack. Check its tag before you connect it.'],
+  'Converter wires ground':['E12','Converter wires, ground','The two black wires. The left one goes to the DC jack and the right one to the 5V junction. Check their tags before you connect them.'],
+  'Converter wire 5V':['E12','Converter wire, 5V out','The yellow wire sends 5V to the junction. Check its tag before you connect it.'],
+  'Converter zip tie':['E23','Converter zip tie','Holds the converter down. It runs under the converter in a groove, through a printed bridge at each end, and over the middle. Use one tie 10 in or longer, or join two or three small ones.'],
+  'Bench zip ties':['E24','Wire zip ties','Small ties in the 8 clips on the back covers. Each goes through the slot in its clip and around the wire. Tighten until snug, then trim the end.'],
+  'Closing zip ties':['E24','Wire zip ties','Small ties in the 8 clips on the back covers. Each goes through the slot in its clip and around the wire. Tighten until snug, then trim the end.'],
   'USB audio dongle':['E13','USB audio dongle','Turns sound from the Pi into a signal for the speakers.'],
   'Speaker plug':['E14','Speaker plug','Connects both speakers to the USB audio dongle.'],
   'USB cable socket':['E15','USB cable end','The short cable that connects the USB audio dongle to the Pi.'],
@@ -47,10 +51,10 @@ const INFO={
   'LED chips':['E22','LED strip','The strip behind the glowing outline, in 12 pieces joined at the corners.'],
 };
 
-const COLORS={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0xb4b7ba,'Converter leads':0x26272b,'Converter zip tie':0xf2f2ee,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
+const COLORS={'Screen':0x15161a,'Screen board':0x1f55b8,'Screen ports':0xb9bdc4,'Screen ribbon':0xc9a24a,'Screen plugs':0x34363c,'LED strip':0xf0ece2,'Pi case bottom':0x1d1e22,'Pi case top':0x26272c,'Pi board':0x1f7a4a,'Pi connectors':0xb9bdc4,'Converter':0xb4b7ba,'Converter wire 12V':0xd9342b,'Converter wires ground':0x1b1b1d,'Converter wire 5V':0xf0c020,'Converter zip tie':0xf2f2ee,'Bench zip ties':0xf2f2ee,'Closing zip ties':0xf2f2ee,'USB audio dongle':0x2b2d33,'Speaker plug':0xf0ece0,'USB cable socket':0x34363c,'Level shifter board':0x3f8a4e,'Level shifter parts':0x202226,'5V junction':0xc23b32,'Cable plugs':0x34363c,'Speaker left':0x3a3550,'Speaker right':0x3a3550,'Power jack':0xb0a89a};
 
 const STRIPS=['LED strip','LED chips'];
-const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const COVER_MOUNTED = ['Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter wire 12V','Converter wires ground','Converter wire 5V','Converter zip tie','Bench zip ties','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction','Closing zip ties'];
 
 function explodeOffset(p){
   const up=p.name.endsWith('upper')?18:p.name.endsWith('lower')?-18:0;
@@ -71,7 +75,7 @@ function explodeOffset(p){
 
 const BACK=[.12,.1,-1], FRONT=[.25,.12,1];
 // Parts that ride on the back cover, and the wires that stay with it.
-const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter leads','Converter zip tie','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
+const hold=['cover_upper','pi_bracket_left','pi_bracket_low','pi_bracket_high','audio_strap','Pi case bottom','Pi case top','Pi board','Pi connectors','Cable plugs','Converter','Converter wire 12V','Converter wires ground','Converter wire 5V','Converter zip tie','Bench zip ties','USB audio dongle','Speaker plug','USB cable socket','Level shifter board','Level shifter parts','5V junction'];
 const inner=['5V converter to junction','5V to Pi','5V to level shifter','Pi GPIO to shifter','USB to dongle'];
 const STEPS=[
   {title:'Join the two shell sections',text:'Lay both shell sections face down on a soft cloth. Slide the lips on the lower section in behind the upper one, until the wedge drops into its notch and the seam closes. Start all 4 M3 × 10 mm screws in the splice, then tighten them a little at a time.',
@@ -102,7 +106,7 @@ const STEPS=[
   {title:'Test it with the cover open',text:'Power it up before closing anything. Check the video, sound, touch and LEDs, then run vcgencmd get_throttled to confirm there are no low-voltage warnings.',
    add:[],hold:true,dir:[1,.3,.1],dist:1.25,focus:[166,226,-60]},
   {title:'Fold the cover closed',text:'Unplug the power. Fold the cover closed, guiding the loose wires into the channels behind the screen and above the speakers. Then set the DC jack in its pocket on the lower cover, opening facing down, and screw its strap over it with 2 M3 × 10 mm screws. Connect the 12V leads to its screw terminals, + to + and − to −, then fit the lower cover and all the cover screws. The power cord plugs in through the hole in the bottom of the foot.',
-   add:['cover_lower','Power jack','jack_strap'],from:{...Object.fromEntries(hold.map(n=>[n,[0,0,-170]])),cover_lower:[0,0,-170],'Power jack':[0,0,-170],jack_strap:[0,0,-200]},wires:['*'],dir:BACK,dist:1.0,
+   add:['cover_lower','Power jack','jack_strap','Closing zip ties'],from:{'Closing zip ties':[0,0,-170],...Object.fromEntries(hold.map(n=>[n,[0,0,-170]])),cover_lower:[0,0,-170],'Power jack':[0,0,-170],jack_strap:[0,0,-200]},wires:['*'],dir:BACK,dist:1.0,
    tips:['The wires appear here in their final positions.','Do not force the cover. If it will not seat, a wire is in the way.','The upper cover bridges the joint between the shells, which makes the sign stronger.','Pushing the plug in presses the jack into the stops at its terminal end. The strap holds it when you pull the plug out, and two small ridges in front of its square body stop it if it slips.']},
   {title:'Hang it on the wall',text:'Stick on the 4 rubber bumpers, set 2 wall screws 196 mm apart, and hang the sign on its keyholes. Plug in the power cord at the foot.',
    add:[],wires:['*'],dir:FRONT,dist:1.0},

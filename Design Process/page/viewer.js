@@ -6,16 +6,17 @@ const VIEWS={
   speakers:{dir:[.1,.75,-1],dist:300,focus:[196,191,0],off:['cover','hardware'],on:['wires']},
   dongle:{dir:[.2,.1,1],dist:260,focus:[277,285,0],off:['shell','diffuser'],on:['wires']},
   pi:{dir:[.3,-.4,1],dist:330,focus:[193,267,-10],off:['shell','diffuser','screen'],on:['wires']},
+  converter:{dir:[-.45,-.75,1],dist:185,focus:[75,268,-15],off:['shell','diffuser','screen'],hide:['LED strip']},
   leds:{dir:[.7,.5,1],dist:300,focus:[244,344,27.5],off:['diffuser'],on:['wires']},
   ledpower:{dir:[.1,-.15,-1],dist:210,focus:[83,168,14],off:['diffuser','screen','cover'],on:['wires']},
-  seam:{dir:[.35,.3,-1],dist:230,focus:[62,158,30],off:['cover','inside','screen']},
+  seam:{dir:[.35,.3,-1],dist:230,focus:[62,158,30],off:['cover','inside','screen','ties']},
   screenback:{dir:[-.15,-.1,-1],dist:470,focus:[166,270,0],off:['cover','diffuser'],on:['wires']},
 };
 const GROUPS=[
   ['shell','Shell',n=>n.startsWith('shell')],['diffuser','Diffuser',n=>n.startsWith('diffuser')],
   ['cover','Back covers',n=>n.startsWith('cover')],
   ['hardware','Clamps',n=>/^(screen_clip|stem_splice|audio_strap|jack_strap|pi_bracket|speaker_)/.test(n)],
-  ['screen','Screen',n=>n.startsWith('Screen')],['inside','Electronics',()=>true],['wires','Wires',()=>false],
+  ['screen','Screen',n=>n.startsWith('Screen')],['ties','Zip ties',n=>/zip tie/.test(n)],['inside','Electronics',()=>true],['wires','Wires',()=>false],
 ];
 const LIGHTS={gold:[1.9,1.15,.28],white:[1.5,1.45,1.35],red:[2,.16,.1],green:[.2,1.5,.35],blue:[.2,.5,2.2]};
 const PERSON_X=-600, FOOT_HEIGHT=1300;   // mm: where the 5'10" figure stands, and how high the sign hangs
@@ -311,7 +312,7 @@ async function createViewer(host,on){
     sign(o){const move='scene'in o||'angle'in o;Object.assign(S,o);apply();paint();if(move){moved=false;frame();}},
     view(id,instant){
       const v=VIEWS[id]; moved=false;
-      Object.assign(S,{view:id,explode:v.explode||0,cut:1,solo:null}); S.hidden.clear(); clip.constant=FAR;
+      Object.assign(S,{view:id,explode:v.explode||0,cut:1,solo:null}); S.hidden=new Set((v.hide||[]).map(keyOf)); clip.constant=FAR;
       for(const [g] of GROUPS) S.shown[g]=g==='wires'?!!v.on:!(v.off||[]).includes(g);
       apply(); frame(instant);
     },

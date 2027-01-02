@@ -72,7 +72,7 @@ const BUY=[
     {id:'wire',name:'26 and 28 AWG stranded wire',url:search('28+AWG+stranded+silicone+wire'),spec:'Short lengths',qty:'33 jumpers',why:'3 at each of 11 corners. 26 AWG carries the strip power, and 28 AWG fits the tight corner under the top-left notch.',show:'wire:LED corners'},
     {id:'wire22',name:'22 AWG wire, red and black',spec:'Short lengths',qty:'1 pair',why:'5V and ground from the junction to the level shifter.',show:'wire:5V to level shifter'},
     {id:'cap',name:'0.1 µF ceramic capacitor',url:search('0.1uF+ceramic+capacitor+through+hole'),spec:'Through-hole',qty:'1',why:'Steadies the level shifter power.',show:'Level shifter parts'},
-    {id:'ties',name:'Small zip ties',spec:'3.6 mm wide or narrower',qty:'8',why:'For the wire clips on the back cover. The converter takes one more, 10 in or longer, or two or three small ones joined.'},
+    {id:'ties',name:'Small zip ties',spec:'3.6 mm wide or narrower',qty:'8',why:'For the wire clips on the back cover. The converter takes one more, 10 in or longer, or two or three small ones joined.',show:'Bench zip ties'},
     {id:'wall',name:'Wall screws',spec:'Heads under 9 mm, shafts under 5 mm',qty:'2',why:'For the keyholes, 196 mm apart.'},
     {id:'foam',name:'Thin foam tape',spec:'',qty:'',why:'Goes under the USB dongle strap. The diffusers snap on, so there is no glue to buy.'},
   ]},

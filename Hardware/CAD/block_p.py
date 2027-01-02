@@ -1182,10 +1182,44 @@ def converter_tie():
     return loop(1.2) - loop(0)
 
 
-def converter_leads():
-    """The start of the converter's four wires, where they leave its body."""
+def converter_lead(*which):
+    """The start of the converter's wires, where they leave its body. 0 to 3, from the left."""
     y = CONV_Y + (CONV_W - CONV_BODY[1]) / 2
-    return union([Pos(CONV_X0 + u, y - 2, CONV_GLAND_Z) * Rot(90, 0, 0) * Cylinder(1.2, 4) for u in CONV_WIRES])
+    return union([Pos(CONV_X0 + CONV_WIRES[i], y - 2, CONV_GLAND_Z) * Rot(90, 0, 0) * Cylinder(1.2, 4) for i in which])
+
+
+BENCH_TIES = ("5V junction", "USB to dongle")         # these hold parts and wires that go in before the cover closes
+
+
+def zip_ties(routes, bench):
+    """A closed zip tie in each wire clip: through the clip's slot and snug around the wire it holds."""
+    ties = []
+    for name, x, y, along_x in ZIP_CLIPS:
+        if (name in BENCH_TIES) != bench:
+            continue
+        across = 0 if along_x else 1                  # the axis the tie runs along
+        here = (x, y)
+        if name == "5V junction":
+            left, right, top = JUNCTION[0] - x - 0.4, JUNCTION[1] - x + 0.4, COVER + 10.3
+        else:
+            # every wire this clip holds. One can climb as it passes, so clear its highest point there
+            held = [(q[across] - here[across], q[2], max(r["r"], len(r["paths"]) * r["r"] * 0.9) + 0.5) for r in routes for q in r["center"]
+                    if abs(q[1 - across] - here[1 - across]) < 3 and abs(q[across] - here[across]) < 5 and q[2] < COVER + 15]
+            left, right = min(a - reach for a, _, reach in held), max(a + reach for a, _, reach in held)
+            top = max(z + reach for _, z, reach in held)
+
+        def loop(t):
+            outline = [(-6.4 - t, COVER + 1.2 - t), (6.4 + t, COVER + 1.2 - t), (6.4 + t, COVER + 5.3), (max(right, 6.4) + t, COVER + 5.4), (right + t, top + t),
+                       (left - t, top + t), (min(left, -6.4) - t, COVER + 5.4), (-6.4 - t, COVER + 5.3)]
+            if along_x:
+                plane = Plane(origin=(x, y + 1.25, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0))
+            else:
+                plane = Plane(origin=(x - 1.25, y, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
+            return plane * extrude(Polygon(*outline, align=None), amount=2.5)
+        # its square head, beside the clip
+        head = box(x + 6.4, x + 9, y - 2.2, y + 2.2, COVER + 1.5, COVER + 5) if along_x else box(x - 2.2, x + 2.2, y - 9, y - 6.4, COVER + 1.5, COVER + 5)
+        ties.append(loop(1.0) - loop(0) + head)
+    return union(ties)
 
 
 def stand_in_parts():
@@ -1202,7 +1236,9 @@ def stand_in_parts():
         "Pi connectors": pi_connectors(),
         "Cable plugs": cable_plugs(),
         "Converter": converter(),
-        "Converter leads": converter_leads(),
+        "Converter wire 12V": converter_lead(0),
+        "Converter wires ground": converter_lead(1, 2),
+        "Converter wire 5V": converter_lead(3),
         "Converter zip tie": converter_tie(),
         "USB audio dongle": audio_dongle(),
         "Speaker plug": speaker_plug(),
@@ -1574,12 +1610,14 @@ def main():
             manifest.append({"name": name, "file": f"models/{name}.stl", "kind": material, "z": face})
 
     stand_ins = stand_in_parts()
+    routes = wire_routes()
+    stand_ins["Bench zip ties"] = zip_ties(routes, True)
+    stand_ins["Closing zip ties"] = zip_ties(routes, False)
     for name, shape in stand_ins.items():
         slug = name.lower().replace(" ", "_")
         export_stl(shape, str(OUT / "viewer" / f"part_{slug}.stl"), tolerance=0.15, angular_tolerance=0.6)
         manifest.append({"name": name, "file": f"models/part_{slug}.stl", "kind": "part", "z": "inside"})
     boards, chips, led_count = led_strip()
-    routes = wire_routes()
     jumpers = led_jumpers()
     export_stl(boards, str(OUT / "viewer" / "part_led_strip.stl"), tolerance=0.2, angular_tolerance=0.6)
     export_stl(chips, str(OUT / "viewer" / "part_led_chips.stl"), tolerance=0.2, angular_tolerance=0.6)
