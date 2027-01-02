@@ -70,6 +70,7 @@ const SIGN = (() => {
   let pic = null, picAt = -1;
   function picture() {
     const it = item();
+    if (!it && !settings.playback.idle_on) return null;      // a black screen: the lights rest in their own colour
     if (it?.kind !== 'video') return still(it ? it.url : (idle.find(s => s.id === settings.playback.idle_screen) || idle[0]).image);
     if (!vid.show) return null;
     if (!pic || Math.abs(vid.currentTime - picAt) >= .1) { picAt = vid.currentTime; const w = small.height * SHOWS.W / SHOWS.H; sg.save(); sg.translate((small.width - w) / 2, 0); SHOWS.glance(sg, vid.show, picAt, w, small.height); sg.restore(); pic = average(); }

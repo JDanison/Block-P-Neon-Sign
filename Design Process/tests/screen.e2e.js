@@ -58,6 +58,18 @@ const errs = [], net = [];
     await ev(() => { for (const c of [{ type: 'lights', mode: 'evil', speed: 1e9, color: 'x' }, { type: 'settings', patch: { playback: { slide_seconds: 'NaN', idle_style: {} }, __proto__: { a: 1 }, nope: 1 } }, { type: 'brightness', value: 'x' }, { type: 'play_video', id: null }, { type: 'event_save', event: {} }, { type: 'event_save', event: { time: '10:00', date: '2027-02-31', action: { type: 'idle' } } }, { type: '' }]) cmd(c.type, c); });
     await p.waitForTimeout(200);
     out('nonsense changes nothing', await ev(() => { const s = SIGN.state().settings; return s.lights.speed <= 5 && FACTS.layout.modes.includes(s.lights.mode) && s.playback.slide_seconds === 8 && s.display.brightness > 0 && s.events.length === 2 && !('nope' in s); }));
+    // The idle screen's three settings, on the app's own buttons
+    await ev(() => { cmd('stop'); cmd('lights', { on: true, mode: 'screen', color: 'gold', brightness: 100, speed: 5 }); go('settings'); });
+    await settle(p, () => app.state.player.mode === 'idle');
+    const shows = () => [idleVid, idleImg].filter(e => e.classList.contains('show')).length;
+    await p.click('[data-idlemode=off]');
+    out('idle off is black', await settle(p, () => !S().playback.idle_on && ![idleVid, idleImg].some(e => e.classList.contains('show')) && SIGN.picture() === null), await ev(shows));
+    await p.waitForTimeout(2500); const rest = await ev(async () => { const was = SIGN.onframe, f = await new Promise(r => { SIGN.onframe = f => { was(f); r([...f]); }; }); SIGN.onframe = was; return [...new Set(Array.from({ length: f.length / 3 }, (_, i) => f.slice(3 * i, 3 * i + 3).join()))]; });
+    out('and the lights rest in one colour', rest.length === 1 && rest[0] !== '0,0,0', rest.slice(0, 4));
+    await p.click('[data-idlemode=still]'); out('idle still holds still', await settle(p, () => S().playback.idle_on && idleImg.classList.contains('show') && !idleVid.classList.contains('show') && SIGN.picture()));
+    await p.click('[data-idlemode=off]'); await p.click('[data-act=idleScreens]'); await p.click('[data-idle]:not(.on)');
+    out('picking a picture turns it back on', await settle(p, () => S().playback.idle_on && SIGN.state().settings.playback.idle_on && S().playback.idle_screen !== 'formation'));
+    await ev(() => setIdle({ idle_screen: 'formation', idle_style: 'animated', idle_on: true })); out('idle animated moves', await settle(p, () => idleVid.classList.contains('show')));
     for (const v of ['library', 'lights', 'settings', 'phone', 'wifi', 'schedule', 'idle', 'home']) {
       await ev(v => go(v), v); await p.waitForTimeout(v === 'wifi' ? 1100 : 120);
       const broken = await ev(() => [...$$('#sheet img')].filter(i => i.complete && !i.naturalWidth).length + (/undefined|NaN|\[object/.test($('#sheet').innerText) ? 100 : 0));

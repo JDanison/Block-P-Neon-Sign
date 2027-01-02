@@ -9,8 +9,9 @@
     const tiny = document.createElement('canvas'); tiny.width = 32; tiny.height = 20;
     window.frost = () => {
       const photo = photos.find(p => p.classList.contains('show'));
-      const src = vid.classList.contains('show') ? vid : photo?._img || (idleVid.classList.contains('show') ? idleVid : idleImg);
-      try { tiny.getContext('2d').drawImage(src, 0, 0, 32, 20); } catch { return; }
+      const src = vid.classList.contains('show') ? vid : photo?._img || (idleVid.classList.contains('show') ? idleVid : idleImg.classList.contains('show') ? idleImg : null);
+      const t = tiny.getContext('2d');
+      if (src) try { t.drawImage(src, 0, 0, 32, 20); } catch { return; } else { t.fillStyle = '#000'; t.fillRect(0, 0, 32, 20); }   // black: the idle screen is off
       for (const [id, dim] of [['frost', .2], ['sheetFrost', .42]]) {
         const c = $('#' + id), g = c.getContext('2d');
         g.imageSmoothingQuality = 'high'; g.drawImage(tiny, -4, -4, c.width + 8, c.height + 8);
@@ -36,7 +37,7 @@
   let frames = 0, sent = '', sentGrid = null;
   const night = new Uint8Array(FACTS.lights.cols * FACTS.lights.rows * 3);
   SIGN.onframe = f => {                                      // only what changed: steady lights cost nothing
-    const grid = frames++ % 6 ? sentGrid : SIGN.power === 'on' && !SIGN.state().sleeping ? SIGN.picture()?.grid || sentGrid : night, now = f.join();
+    const grid = frames++ % 6 ? sentGrid : SIGN.power === 'on' && !SIGN.state().sleeping && (SIGN.item() || SIGN.state().settings.playback.idle_on) ? SIGN.picture()?.grid || sentGrid : night, now = f.join();
     if (now === sent && grid === sentGrid) return;
     tell('lights', { frame: now === sent ? null : f, grid: grid === sentGrid ? null : grid });
     sent = now; sentGrid = grid;
