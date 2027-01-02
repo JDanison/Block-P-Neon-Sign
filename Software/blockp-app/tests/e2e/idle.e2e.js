@@ -86,6 +86,8 @@ const step = async (name, fn) => { try { const r = await fn(); out(name, r === t
   await step('off: the clock, the menu\'s glass and the home page follow', async () => {
     await phone.evaluate(() => { setIdle({ idle_on: false }); setSetting('playback.idle_clock', true); });
     const r = await until(/^black$/); await wait(1200);
+    const note = () => phone.evaluate(() => { go('settings'); return document.querySelector('#idleNote').textContent; });
+    if (!/with the time/.test(await note())) return 'the note leaves out the clock';
     const s = await sign.evaluate(() => { frost(); go('home'); return { clock: document.querySelector('#idleClock').classList.contains('show'),
       glass: Math.max(...document.querySelector('#frost').getContext('2d').getImageData(0, 0, 160, 100).data.filter((_, i) => i % 4 < 3)), now: document.querySelector('#now .t').textContent }; });
     await phone.evaluate(() => setSetting('playback.idle_clock', false));
